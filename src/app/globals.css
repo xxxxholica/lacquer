@@ -1,0 +1,115 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+:root {
+  --lacquer-canvas: #fafafa;
+  --lacquer-grid: #e5e5e5;
+  --lacquer-surface: #ffffff;
+  --lacquer-ink: #111111;
+  --lacquer-muted: #666666;
+  --lacquer-hairline: #d4d4d4;
+}
+
+@theme inline {
+  --color-lacquer-canvas: var(--lacquer-canvas);
+  --color-lacquer-grid: var(--lacquer-grid);
+  --color-lacquer-surface: var(--lacquer-surface);
+  --color-lacquer-ink: var(--lacquer-ink);
+  --color-lacquer-muted: var(--lacquer-muted);
+  --color-lacquer-hairline: var(--lacquer-hairline);
+  --font-sans: var(--font-noto-sans-jp), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Master Disc Spec Sheet: strict 0px default geometry */
+*,
+*::before,
+*::after {
+  border-radius: 0px;
+}
+
+html,
+body {
+  background-color: var(--lacquer-canvas);
+  color: var(--lacquer-ink);
+}
+
+input:not([type="range"]):focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: -1px;
+}
+
+/* Native <dialog> modal scroll containment (no html/body overflow locks) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(17, 17, 17, 0.58);
+}
+
+/* Sharp range input for playback scrubber */
+input[type="range"].lacquer-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].lacquer-scrubber::-webkit-slider-runnable-track {
+  height: 2px;
+  background: #d4d4d4;
+  border: none;
+}
+
+input[type="range"].lacquer-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 8px;
+  height: 12px;
+  margin-top: -5px;
+  background: #111111;
+  border: none;
+}
+
+input[type="range"].lacquer-scrubber::-moz-range-track {
+  height: 2px;
+  background: #d4d4d4;
+  border: none;
+}
+
+input[type="range"].lacquer-scrubber::-moz-range-thumb {
+  width: 8px;
+  height: 12px;
+  background: #111111;
+  border: none;
+  border-radius: 0px;
+}
+
+/* React Flow crisp spec sheet overrides */
+.react-flow__edge-path {
+  shape-rendering: geometricPrecision;
+}
+
+.react-flow__pane,
+.react-flow__pane.draggable,
+.react-flow__pane::before,
+.react-flow__pane.draggable::before {
+  cursor: default !important;
+}
+
+.lacquer-mobile-scroll,
+.lacquer-mobile-scroll .react-flow__pane,
+.lacquer-mobile-scroll .react-flow__renderer,
+.lacquer-mobile-scroll .react-flow__edges,
+.lacquer-mobile-scroll .react-flow__node,
+.lacquer-mobile-scroll .react-flow__edgelabel-renderer {
+  touch-action: pan-y !important;
+}
+
+.react-flow__node-addRootSlot {
+  pointer-events: none !important;
+}

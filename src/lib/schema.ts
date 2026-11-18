@@ -1,0 +1,192 @@
+import { z } from "zod";
+import {
+  MAX_DISC_GROOVES,
+  MAX_EDGE_NOTE_LENGTH,
+  MAX_NOTE_LENGTH,
+} from "@/constants/presets";
+import { hasAnyCycle, normalizeOrphanRoots } from "@/lib/dag";
+import { isSafeHttpsUrl } from "@/lib/urlSafety";
+import { YOUTUBE_ID_REGEX } from "@/lib/youtube";
+import type { LacquerDisc, LacquerEdge, TrackNode } from "@/types/lacquer";
+
+const ITUNES_ID_REGEX = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_DISC_JSON_LENGTH = 200_000;
+
+const optionalHttpsUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .optional()
+  .transform((v) => (v ? v : undefined))
+  .refine(
+    (v) => v === undefined || isSafeHttpsUrl(v),
+    "URLはhttps形式のみ対応しています"
+  );
+
+const TrackNodeSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64),
+    sourceType: z.enum(["itunes", "youtube"]),
+    sourceId: z.string().trim().min(1).max(64),
+    title: z.string().trim().min(1).max(200),
+    artist: z.string().trim().min(1).max(200),
+    year: z.string().trim().min(1).max(12),
+    artworkUrl: z
+      .string()
+      .trim()
+      .max(2048)
+      .refine(
+        (v) => v === "" || isSafeHttpsUrl(v),
+        "画像URLはhttps形式のみ対応しています"
+      ),
+    previewUrl: optionalHttpsUrlSchema,
+    youtubeUrl: optionalHttpsUrlSchema,
+    externalUrl: optionalHttpsUrlSchema,
+    isRoot: z.boolean(),
+    note: z.string().max(MAX_NOTE_LENGTH),
+    createdAt: z.string().trim().min(1).max(64),
+  })
+  .superRefine((node, ctx) => {
+    if (node.sourceType === "youtube" && !YOUTUBE_ID_REGEX.test(node.sourceId)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sourceId"],
+        message: "YouTubeの動画ID形式が不正です",
+      });
+    } else if (
+      node.sourceType === "itunes" &&
+      !ITUNES_ID_REGEX.test(node.sourceId)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sourceId"],
+        message: "iTunesのトラックID形式が不正です",
+      });
+    }
+  });
+
+const LacquerEdgeSchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  fromNodeId: z.string().trim().min(1).max(64),
+  toNodeId: z.string().trim().min(1).max(64),
+  category: z.enum(["structural", "serendipity"]),
+  note: z.string().max(MAX_EDGE_NOTE_LENGTH).optional().default(""),
+});
+
+export const LacquerDiscSchema = z
+  .object({
+    username: z
+      .string()
+      .trim()
+      .min(1, "ユーザー名は必須です")
+      .max(32, "ユーザー名は32文字以内で入力してください"),
+    bio: z.string().max(160).optional(),
+    nodes: z
+      .array(TrackNodeSchema)
+      .max(MAX_DISC_GROOVES, `曲数は最大${MAX_DISC_GROOVES}曲までです`),
+    edges: z
+      .array(LacquerEdgeSchema)
+      .max(66, "接続数が上限を超えています"),
+    updatedAt: z.string().trim().min(1).max(64),
+  })
+  .superRefine((disc, ctx) => {
+    const nodeIds = new Set<string>();
+    for (const node of disc.nodes) {
+      if (nodeIds.has(node.id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `重複したノードID (${node.id}) が含まれています`,
+        });
+      }
+      nodeIds.add(node.id);
+    }
+
+    const edgePairs = new Set<string>();
+    for (const edge of disc.edges) {
+      if (!nodeIds.has(edge.fromNodeId) || !nodeIds.has(edge.toNodeId)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `存在しないノードを参照しているエッジ (${edge.id}) があります`,
+        });
+      }
+      if (edge.fromNodeId === edge.toNodeId) {
+        ctx.addIssue({
+          code: "custom",
+          message: "同一曲への自己ループは禁止されています",
+        });
+      }
+      const pairKey = `${edge.fromNodeId}->${edge.toNodeId}`;
+      if (edgePairs.has(pairKey)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `重複した接続ペア (${pairKey}) があります`,
+        });
+      }
+      edgePairs.add(pairKey);
+    }
+
+    if (hasAnyCycle(disc.nodes, disc.edges)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "系譜グラフに循環参照（サイクル）が含まれています",
+      });
+    }
+  });
+
+export type DiscValidationResult =
+  | { success: true; data: LacquerDisc }
+  | { success: false; error: string };
+
+export function validateDiscObject(input: unknown): DiscValidationResult {
+  const parsed = LacquerDiscSchema.safeParse(input);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
+    return {
+      success: false,
+      error: firstIssue
+        ? `${firstIssue.path.join(".") || "disc"}: ${firstIssue.message}`
+        : "JSONスキーマが不正です",
+    };
+  }
+
+  const normalizedEdges: LacquerEdge[] = parsed.data.edges.map((edge) => ({
+    id: edge.id,
+    fromNodeId: edge.fromNodeId,
+    toNodeId: edge.toNodeId,
+    category: edge.category,
+    note: edge.note.trim().slice(0, MAX_EDGE_NOTE_LENGTH),
+  }));
+
+  const normalizedNodes: TrackNode[] = normalizeOrphanRoots(
+    parsed.data.nodes,
+    normalizedEdges
+  );
+
+  const normalized: LacquerDisc = {
+    username: parsed.data.username,
+    bio: parsed.data.bio,
+    nodes: normalizedNodes,
+    updatedAt: parsed.data.updatedAt,
+    edges: normalizedEdges,
+  };
+
+  return { success: true, data: normalized };
+}
+
+export function validateDiscJson(raw: string): DiscValidationResult {
+  if (raw.length > MAX_DISC_JSON_LENGTH) {
+    return {
+      success: false,
+      error: "JSONサイズが大きすぎます。",
+    };
+  }
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return validateDiscObject(parsed);
+  } catch {
+    return {
+      success: false,
+      error: "JSONの構文解析に失敗しました。形式を確認してください。",
+    };
+  }
+}
