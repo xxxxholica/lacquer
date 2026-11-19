@@ -73,7 +73,7 @@ export interface YTPlayerInstance {
   destroy: () => void;
 }
 
-export interface YTNamespace {
+interface YTNamespace {
   Player: new (
     element: HTMLElement | string,
     options: {

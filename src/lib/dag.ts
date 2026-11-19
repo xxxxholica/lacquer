@@ -5,7 +5,7 @@ type EdgeRef = Pick<LacquerEdge, "fromNodeId" | "toNodeId">;
 /**
  * Check if `targetId` is reachable from `startId` following directed edges.
  */
-export function canReach(
+function canReach(
   edges: EdgeRef[],
   startId: string,
   targetId: string

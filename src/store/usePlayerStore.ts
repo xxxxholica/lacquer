@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export interface TransitionOverlayState {
+interface TransitionOverlayState {
   fromTitle: string;
   toTitle: string;
   note: string;

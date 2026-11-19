@@ -67,6 +67,7 @@ export function YouTubePlayerBox({
             modestbranding: 1,
             playsinline: 1,
             autoplay: isPlayingRef.current ? 1 : 0,
+            origin: window.location.origin,
           },
           events: {
             onReady: (event) => {

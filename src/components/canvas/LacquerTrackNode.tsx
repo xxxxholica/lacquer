@@ -5,12 +5,14 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { Play, Pause, Plus, Pencil, Disc3 } from "lucide-react";
 import { useCanvasActions } from "@/components/canvas/CanvasContext";
 import type { LacquerFlowNode } from "@/lib/layout/elkLayout";
+import { sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
 function LacquerTrackNodeComponent({ data }: NodeProps<LacquerFlowNode>) {
   const { track, direction = "DOWN" } = data;
-  const { onSelectTrack, onCutNextFromNode, onEditNode } = useCanvasActions();
+  const { readOnly, onSelectTrack, onCutNextFromNode, onEditNode } =
+    useCanvasActions();
 
   const isSelected = useDiscStore((s) => s.selectedNodeId === track.id);
 
@@ -21,6 +23,7 @@ function LacquerTrackNodeComponent({ data }: NodeProps<LacquerFlowNode>) {
   const togglePlay = usePlayerStore((s) => s.togglePlay);
 
   const isFocused = isSelected || isThisNodePlaying;
+  const safeArtworkUrl = sanitizeHttpsUrl(track.artworkUrl);
 
   return (
     <div
@@ -39,12 +42,13 @@ function LacquerTrackNodeComponent({ data }: NodeProps<LacquerFlowNode>) {
 
       {/* Vinyl Jacket: Grayscale unless selected or actively playing */}
       <div className="relative w-full h-[132px] border-b border-[#E5E5E5] bg-[#111111] overflow-hidden shrink-0">
-        {track.artworkUrl ? (
+        {safeArtworkUrl ? (
           <img
-            src={track.artworkUrl}
+            src={safeArtworkUrl}
             alt={`${track.title} — ${track.artist}`}
             loading="lazy"
             decoding="async"
+            referrerPolicy="no-referrer"
             className={`w-full h-full object-cover transition-[filter] duration-300 ${
               isFocused
                 ? "grayscale-0 contrast-100"
@@ -58,18 +62,20 @@ function LacquerTrackNodeComponent({ data }: NodeProps<LacquerFlowNode>) {
         )}
 
         {/* Edit Trigger (Top-Right) */}
-        <button
-          type="button"
-          aria-label={`${track.title} を編集`}
-          title="楽曲を編集"
-          onClick={(e) => {
-            e.stopPropagation();
-            onEditNode(track.id);
-          }}
-          className="nodrag nopan absolute top-1 right-1 w-7 h-7 flex items-center justify-center border border-[#111111] bg-white/95 text-[#111111] hover:bg-[#111111] hover:text-white transition-colors"
-        >
-          <Pencil className="w-3.5 h-3.5" />
-        </button>
+        {!readOnly ? (
+          <button
+            type="button"
+            aria-label={`${track.title} を編集`}
+            title="楽曲を編集"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEditNode(track.id);
+            }}
+            className="nodrag nopan absolute top-1 right-1 w-7 h-7 flex items-center justify-center border border-[#111111] bg-white/95 text-[#111111] hover:bg-[#111111] hover:text-white transition-colors"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+        ) : null}
 
         {/* Quick Play Trigger (Bottom-Right) */}
         <button
@@ -99,18 +105,20 @@ function LacquerTrackNodeComponent({ data }: NodeProps<LacquerFlowNode>) {
         </button>
 
         {/* Add Next Groove Trigger (Bottom-Left) */}
-        <button
-          type="button"
-          aria-label={`${track.title} から次の曲を繋げる`}
-          title="次の曲を繋げる"
-          onClick={(e) => {
-            e.stopPropagation();
-            onCutNextFromNode(track.id);
-          }}
-          className="nodrag nopan absolute bottom-1 left-1 w-7 h-7 flex items-center justify-center border border-[#111111] bg-white/95 text-[#111111] hover:bg-[#111111] hover:text-white transition-colors"
-        >
-          <Plus className="w-3.5 h-3.5" />
-        </button>
+        {!readOnly ? (
+          <button
+            type="button"
+            aria-label={`${track.title} から次の曲を繋げる`}
+            title="次の曲を繋げる"
+            onClick={(e) => {
+              e.stopPropagation();
+              onCutNextFromNode(track.id);
+            }}
+            className="nodrag nopan absolute bottom-1 left-1 w-7 h-7 flex items-center justify-center border border-[#111111] bg-white/95 text-[#111111] hover:bg-[#111111] hover:text-white transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        ) : null}
       </div>
 
       {/* Minimal Track Caption */}

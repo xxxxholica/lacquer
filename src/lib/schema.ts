@@ -3,14 +3,20 @@ import {
   MAX_DISC_GROOVES,
   MAX_EDGE_NOTE_LENGTH,
   MAX_NOTE_LENGTH,
+  MAX_ROOT_GROOVES,
 } from "@/constants/presets";
 import { hasAnyCycle, normalizeOrphanRoots } from "@/lib/dag";
-import { isSafeHttpsUrl } from "@/lib/urlSafety";
+import { isValidHandle } from "@/lib/handle";
+import {
+  isSafeAvatarUrl,
+  isSafeHttpsUrl,
+  MAX_AVATAR_DATA_URL_LENGTH,
+} from "@/lib/urlSafety";
 import { YOUTUBE_ID_REGEX } from "@/lib/youtube";
 import type { LacquerDisc, LacquerEdge, TrackNode } from "@/types/lacquer";
 
 const ITUNES_ID_REGEX = /^[A-Za-z0-9_-]{1,64}$/;
-const MAX_DISC_JSON_LENGTH = 200_000;
+export const MAX_DISC_JSON_LENGTH = 300_000;
 
 const optionalHttpsUrlSchema = z
   .string()
@@ -21,6 +27,17 @@ const optionalHttpsUrlSchema = z
   .refine(
     (v) => v === undefined || isSafeHttpsUrl(v),
     "URLはhttps形式のみ対応しています"
+  );
+
+const optionalAvatarUrlSchema = z
+  .string()
+  .trim()
+  .max(MAX_AVATAR_DATA_URL_LENGTH)
+  .optional()
+  .transform((v) => (v ? v : undefined))
+  .refine(
+    (v) => v === undefined || isSafeAvatarUrl(v),
+    "アイコンURLまたはプリセット指定が不正です"
   );
 
 const TrackNodeSchema = z
@@ -73,14 +90,19 @@ const LacquerEdgeSchema = z.object({
   note: z.string().max(MAX_EDGE_NOTE_LENGTH).optional().default(""),
 });
 
-export const LacquerDiscSchema = z
+const LacquerDiscSchema = z
   .object({
     username: z
       .string()
       .trim()
       .min(1, "ユーザー名は必須です")
-      .max(32, "ユーザー名は32文字以内で入力してください"),
+      .max(32, "ユーザー名は32文字以内で入力してください")
+      .refine(
+        isValidHandle,
+        "ユーザー名は半角英数字・_・-のみ（予約語不可）で指定してください"
+      ),
     bio: z.string().max(160).optional(),
+    avatarUrl: optionalAvatarUrlSchema,
     nodes: z
       .array(TrackNodeSchema)
       .max(MAX_DISC_GROOVES, `曲数は最大${MAX_DISC_GROOVES}曲までです`),
@@ -101,8 +123,16 @@ export const LacquerDiscSchema = z
       nodeIds.add(node.id);
     }
 
+    const edgeIds = new Set<string>();
     const edgePairs = new Set<string>();
     for (const edge of disc.edges) {
+      if (edgeIds.has(edge.id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `重複したエッジID (${edge.id}) が含まれています`,
+        });
+      }
+      edgeIds.add(edge.id);
       if (!nodeIds.has(edge.fromNodeId) || !nodeIds.has(edge.toNodeId)) {
         ctx.addIssue({
           code: "custom",
@@ -133,7 +163,7 @@ export const LacquerDiscSchema = z
     }
   });
 
-export type DiscValidationResult =
+type DiscValidationResult =
   | { success: true; data: LacquerDisc }
   | { success: false; error: string };
 
@@ -162,9 +192,17 @@ export function validateDiscObject(input: unknown): DiscValidationResult {
     normalizedEdges
   );
 
+  if (normalizedNodes.filter((n) => n.isRoot).length > MAX_ROOT_GROOVES) {
+    return {
+      success: false,
+      error: `nodes: 原点（ROOT）は最大${MAX_ROOT_GROOVES}曲までです`,
+    };
+  }
+
   const normalized: LacquerDisc = {
     username: parsed.data.username,
     bio: parsed.data.bio,
+    avatarUrl: parsed.data.avatarUrl,
     nodes: normalizedNodes,
     updatedAt: parsed.data.updatedAt,
     edges: normalizedEdges,

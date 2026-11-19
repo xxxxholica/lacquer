@@ -1,8 +1,37 @@
-import { SAMPLE_DISC } from "@/constants/sampleDisc";
+import {
+  CURATED_DISCS,
+  DEFAULT_MY_USERNAME,
+  getCuratedDiscByUsername,
+} from "@/constants/catalogDiscs";
 import { validateDiscObject } from "@/lib/schema";
-import type { LacquerDisc } from "@/types/lacquer";
+import type { CatalogDiscEntry, LacquerDisc } from "@/types/lacquer";
 
-const STORAGE_KEY = "lacquer:mvp:disc:v2";
+const MY_DISC_STORAGE_KEY = "lacquer:my-disc:v1";
+const LEGACY_STORAGE_KEY = "lacquer:mvp:disc:v2";
+const MY_DISC_UPDATED_EVENT = "lacquer:my-disc-updated";
+
+export function subscribeToMyDiscStorage(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(MY_DISC_UPDATED_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(MY_DISC_UPDATED_EVENT, onStoreChange);
+  };
+}
+
+export function getMyDiscStorageSnapshot(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return (
+      window.localStorage.getItem(MY_DISC_STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_STORAGE_KEY) ??
+      ""
+    );
+  } catch {
+    return "";
+  }
+}
 
 function isDefaultLegacySample(rawParsed: unknown): boolean {
   if (!rawParsed || typeof rawParsed !== "object") return false;
@@ -20,42 +49,128 @@ function isDefaultLegacySample(rawParsed: unknown): boolean {
   );
 }
 
-export interface DiscRepository {
-  load(): LacquerDisc | null;
-  save(disc: LacquerDisc): void;
+function createStarterMyDisc(): LacquerDisc {
+  return {
+    username: DEFAULT_MY_USERNAME,
+    bio: "",
+    avatarUrl: undefined,
+    nodes: [],
+    edges: [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function hasSubstantiveDisc(disc: LacquerDisc | null): boolean {
+  if (!disc) return false;
+  return (
+    disc.nodes.length > 0 ||
+    Boolean(disc.bio?.trim()) ||
+    Boolean(disc.avatarUrl) ||
+    disc.username.toLowerCase() !== DEFAULT_MY_USERNAME
+  );
+}
+
+interface DiscRepository {
+  loadMyDisc(): LacquerDisc | null;
+  saveMyDisc(disc: LacquerDisc): void;
+  listCatalogEntries(): CatalogDiscEntry[];
+  findDiscByUsername(
+    username: string
+  ): { disc: LacquerDisc; isOwner: boolean } | null;
 }
 
 class LocalStorageDiscRepository implements DiscRepository {
-  load(): LacquerDisc | null {
+  loadMyDisc(): LacquerDisc | null {
     if (typeof window === "undefined") return null;
     try {
-      const rawV2 = window.localStorage.getItem(STORAGE_KEY);
-      if (!rawV2) return null;
+      const rawV1 = window.localStorage.getItem(MY_DISC_STORAGE_KEY);
+      if (rawV1) {
+        const parsed = JSON.parse(rawV1) as unknown;
+        const validated = validateDiscObject(parsed);
+        if (validated.success) return validated.data;
+      }
 
-      const parsed = JSON.parse(rawV2) as unknown;
-      if (
-        isDefaultLegacySample(parsed) &&
-        typeof (parsed as { updatedAt?: unknown }).updatedAt === "string" &&
-        (parsed as { updatedAt: string }).updatedAt < SAMPLE_DISC.updatedAt
-      ) {
-        window.localStorage.removeItem(STORAGE_KEY);
+      const rawLegacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (!rawLegacy) return null;
+
+      const parsedLegacy = JSON.parse(rawLegacy) as unknown;
+      if (isDefaultLegacySample(parsedLegacy)) {
         return null;
       }
 
-      const validated = validateDiscObject(parsed);
-      return validated.success ? validated.data : null;
+      const validatedLegacy = validateDiscObject(parsedLegacy);
+      if (!validatedLegacy.success) return null;
+
+      // Migrate customized legacy disc so user retains their edits under the new multi-disc model.
+      const migrated: LacquerDisc =
+        validatedLegacy.data.username.toLowerCase() === "master_cut"
+          ? { ...validatedLegacy.data, username: DEFAULT_MY_USERNAME }
+          : validatedLegacy.data;
+      this.saveMyDisc(migrated);
+      return migrated;
     } catch {
       return null;
     }
   }
 
-  save(disc: LacquerDisc): void {
-    if (typeof window === "undefined") return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(disc));
-    } catch {
-      // Ignore quota / private mode storage errors in prototype
+  saveMyDisc(disc: LacquerDisc): void {
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(MY_DISC_STORAGE_KEY, JSON.stringify(disc));
+        window.dispatchEvent(new Event(MY_DISC_UPDATED_EVENT));
+      } catch {
+        // Ignore quota / private mode storage errors in prototype
+      }
     }
+  }
+
+  listCatalogEntries(): CatalogDiscEntry[] {
+    const savedMine = this.loadMyDisc();
+    const hasOwn = hasSubstantiveDisc(savedMine);
+    const myLower = hasOwn && savedMine ? savedMine.username.toLowerCase() : null;
+    const curatedEntries: CatalogDiscEntry[] = CURATED_DISCS.filter(
+      (d) => d.username.toLowerCase() !== myLower
+    ).map((disc) => ({
+      disc,
+      isOwner: false,
+      isCurated: true,
+    }));
+
+    if (!hasOwn || !savedMine) {
+      return curatedEntries;
+    }
+
+    return [
+      {
+        disc: savedMine,
+        isOwner: true,
+        isCurated: false,
+      },
+      ...curatedEntries,
+    ];
+  }
+
+  findDiscByUsername(
+    username: string
+  ): { disc: LacquerDisc; isOwner: boolean } | null {
+    const target = username.trim().toLowerCase();
+    if (!target) return null;
+
+    const savedMine = this.loadMyDisc();
+    if (savedMine && savedMine.username.toLowerCase() === target) {
+      return { disc: savedMine, isOwner: true };
+    }
+
+    const curated = getCuratedDiscByUsername(target);
+    if (curated) {
+      return { disc: curated, isOwner: false };
+    }
+
+    if (!savedMine && target === DEFAULT_MY_USERNAME) {
+      return { disc: createStarterMyDisc(), isOwner: true };
+    }
+
+    return null;
   }
 }
 

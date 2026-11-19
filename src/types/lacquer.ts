@@ -29,9 +29,16 @@ export interface LacquerEdge {
 export interface LacquerDisc {
   username: string;
   bio?: string;
+  avatarUrl?: string;
   nodes: TrackNode[];
   edges: LacquerEdge[];
   updatedAt: string;
+}
+
+export interface CatalogDiscEntry {
+  disc: LacquerDisc;
+  isOwner: boolean;
+  isCurated: boolean;
 }
 
 export interface CatalogCandidate {

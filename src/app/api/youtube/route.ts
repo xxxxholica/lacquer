@@ -71,8 +71,8 @@ export async function GET(request: Request) {
     const candidate: CatalogCandidate = {
       sourceType: "youtube",
       sourceId: videoId,
-      title: data.title?.trim() || `YouTube Video (${videoId})`,
-      artist: data.author_name?.trim() || "YouTube",
+      title: (data.title?.trim() || `YouTube Video (${videoId})`).slice(0, 200),
+      artist: (data.author_name?.trim() || "YouTube").slice(0, 200),
       year: String(new Date().getFullYear()),
       artworkUrl:
         sanitizeHttpsUrl(data.thumbnail_url) ??

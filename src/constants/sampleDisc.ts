@@ -3,6 +3,7 @@ import type { LacquerDisc } from "@/types/lacquer";
 export const SAMPLE_DISC: LacquerDisc = {
   username: "master_cut",
   bio: "電子音楽の設計美とブラックミュージックのうねりが、深夜の都市ポップへ合流するまでの10溝。",
+  avatarUrl: "preset:vinyl",
   updatedAt: "2026-11-18T07:55:00.000Z",
   nodes: [
     {

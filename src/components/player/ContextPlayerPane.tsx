@@ -9,12 +9,14 @@ import {
 import { formatTimecode } from "@/lib/playbackActions";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { TrackArtwork } from "@/components/ui/TrackArtwork";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { YouTubePlayerBox } from "@/components/player/YouTubePlayerBox";
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import type { LacquerEdge, TrackNode } from "@/types/lacquer";
 
 interface ContextPlayerPaneProps {
+  readOnly?: boolean;
   onCutNextFromNode: (parentNodeId: string) => void;
   onEditNode: (nodeId: string) => void;
   onOpenAddRoot: () => void;
@@ -22,6 +24,7 @@ interface ContextPlayerPaneProps {
 }
 
 export function ContextPlayerPane({
+  readOnly = false,
   onCutNextFromNode,
   onEditNode,
   onOpenAddRoot,
@@ -43,24 +46,65 @@ export function ContextPlayerPane({
   const selectedNode =
     disc.nodes.find((n) => n.id === selectedNodeId) ?? disc.nodes[0] ?? null;
 
+  const showOwnerStrip = Boolean(disc.bio?.trim()) || readOnly;
+
+  const ownerStrip = showOwnerStrip ? (
+    <div className="px-3.5 sm:px-4 py-2.5 border-b border-[#E5E5E5] bg-[#FAFAFA] flex items-center gap-2.5">
+      <UserAvatar
+        username={disc.username}
+        avatarUrl={disc.avatarUrl}
+        sizeClass="w-8 h-8"
+        decorative={true}
+      />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <span className="font-mono text-[11px] font-bold text-[#111111] truncate">
+            @{disc.username}
+          </span>
+          {readOnly ? (
+            <span className="px-1 py-0.5 border border-[#111111] bg-white font-mono text-[8px] tracking-widest text-[#555555] uppercase shrink-0">
+              VIEW
+            </span>
+          ) : null}
+        </div>
+        {disc.bio?.trim() ? (
+          <p className="text-[11px] text-[#555555] leading-snug line-clamp-2 mt-0.5">
+            {disc.bio}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  ) : null;
+
   if (!selectedNode) {
     return (
-      <aside className="h-full bg-white flex flex-col justify-center p-6">
-        <div className="border border-[#111111] p-5 bg-[#FAFAFA]">
-          <p className="text-sm font-bold text-[#111111] mb-2">
-            まだ曲がありません
-          </p>
-          <p className="text-xs text-[#666666] leading-relaxed mb-4">
-            原点の楽曲を追加すると、ここに試聴プレイヤーと説明・関連楽曲が表示されます。
-          </p>
-          <button
-            type="button"
-            onClick={onOpenAddRoot}
-            className="w-full py-2.5 bg-[#111111] text-white text-xs font-bold tracking-wider flex items-center justify-center gap-1.5 hover:bg-[#333333]"
-          >
-            <Plus className="w-4 h-4" />
-            <span>原点を追加</span>
-          </button>
+      <aside className="h-full bg-white flex flex-col">
+        {ownerStrip}
+        <div className="flex-1 flex flex-col justify-center p-6">
+          <div className="border border-[#111111] p-5 bg-[#FAFAFA]">
+            <p className="text-sm font-bold text-[#111111] mb-2">
+              まだ曲がありません
+            </p>
+            <p
+              className={`text-xs text-[#666666] leading-relaxed ${
+                readOnly ? "" : "mb-4"
+              }`}
+            >
+              {readOnly
+                ? "この原盤にはまだ曲が刻まれていません。"
+                : "原点の楽曲を追加すると、ここに試聴プレイヤーと説明・関連楽曲が表示されます。"}
+            </p>
+            {!readOnly ? (
+              <button
+                type="button"
+                onClick={onOpenAddRoot}
+                className="w-full py-2.5 bg-[#111111] text-white text-xs font-bold tracking-wider flex items-center justify-center gap-1.5 hover:bg-[#333333]"
+              >
+                <Plus className="w-4 h-4" />
+                <span>原点を追加</span>
+              </button>
+            ) : null}
+          </div>
         </div>
       </aside>
     );
@@ -144,26 +188,28 @@ export function ContextPlayerPane({
         <p className="font-mono text-[10px] leading-none text-[#666666] tracking-wider truncate">
           {selectedNode.year}
         </p>
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => onCutNextFromNode(selectedNode.id)}
-            aria-label={`${selectedNode.title} から次の曲を繋げる`}
-            title="次の曲を繋げる"
-            className="w-6 h-6 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] inline-flex items-center justify-center transition-colors"
-          >
-            <Plus className="w-3 h-3" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onEditNode(selectedNode.id)}
-            aria-label={`${selectedNode.title} を編集`}
-            title="編集"
-            className="w-6 h-6 border border-[#111111] bg-white hover:bg-[#111111] hover:text-white inline-flex items-center justify-center transition-colors"
-          >
-            <Pencil className="w-3 h-3" />
-          </button>
-        </div>
+        {!readOnly ? (
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => onCutNextFromNode(selectedNode.id)}
+              aria-label={`${selectedNode.title} から次の曲を繋げる`}
+              title="次の曲を繋げる"
+              className="w-6 h-6 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] inline-flex items-center justify-center transition-colors"
+            >
+              <Plus className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onEditNode(selectedNode.id)}
+              aria-label={`${selectedNode.title} を編集`}
+              title="編集"
+              className="w-6 h-6 border border-[#111111] bg-white hover:bg-[#111111] hover:text-white inline-flex items-center justify-center transition-colors"
+            >
+              <Pencil className="w-3 h-3" />
+            </button>
+          </div>
+        ) : null}
       </div>
       <h2 className="text-[14px] sm:text-[15px] font-bold text-[#111111] leading-snug mt-0.5 break-words">
         {selectedNode.title}
@@ -206,6 +252,8 @@ export function ContextPlayerPane({
 
   return (
     <aside className="h-full bg-white flex flex-col overflow-y-auto">
+      {ownerStrip}
+
       {/* Keep background YouTube node alive while inspecting another track on desktop */}
       {backgroundYoutubeNode ? (
         <div className="w-[1px] h-[1px] overflow-hidden opacity-0 pointer-events-none fixed bottom-0 right-0">

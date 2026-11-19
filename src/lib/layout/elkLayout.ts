@@ -1,19 +1,20 @@
 import type { Edge, Node } from "@xyflow/react";
 import type { ElkEdgeSection, ElkExtendedEdge, ElkNode, ElkPoint } from "elkjs";
 import ELK from "elkjs/lib/elk.bundled.js";
+import { straightenEdgeSections } from "@/lib/layout/straightenEdges";
 import type { LacquerEdge, TrackNode } from "@/types/lacquer";
 
-export type LayoutDirection = "RIGHT" | "DOWN";
+type LayoutDirection = "RIGHT" | "DOWN";
 
 export const NODE_WIDTH = 136;
 export const NODE_HEIGHT = 174;
 
-export interface LacquerNodeData extends Record<string, unknown> {
+interface LacquerNodeData extends Record<string, unknown> {
   track: TrackNode;
   direction: LayoutDirection;
 }
 
-export interface LacquerEdgeData extends Record<string, unknown> {
+interface LacquerEdgeData extends Record<string, unknown> {
   edge: LacquerEdge;
   direction: LayoutDirection;
   elkSection?: ElkEdgeSection;
@@ -22,7 +23,7 @@ export interface LacquerEdgeData extends Record<string, unknown> {
 }
 
 export type LacquerFlowNode = Node<LacquerNodeData, "trackNode">;
-export type AddRootFlowNode = Node<Record<string, unknown>, "addRootSlot">;
+type AddRootFlowNode = Node<Record<string, unknown>, "addRootSlot">;
 export type LacquerCanvasNode = LacquerFlowNode | AddRootFlowNode;
 export type LacquerFlowEdge = Edge<LacquerEdgeData, "lacquerStep">;
 
@@ -142,14 +143,14 @@ function assignBoundedRows(
   return placedRow;
 }
 
-export interface ElkLayoutOptions {
+interface ElkLayoutOptions {
   direction?: LayoutDirection;
   aspectRatio?: number;
   reserveAddRootSlot?: boolean;
   maxColumns?: number;
 }
 
-export interface ElkLayoutResult {
+interface ElkLayoutResult {
   nodes: LacquerCanvasNode[];
   edges: LacquerFlowEdge[];
   width: number;
@@ -341,12 +342,19 @@ export async function computeElkLayout(
     const x = n.x ?? 0;
     const y = n.y ?? 0;
     return {
+      id: n.id,
       x,
       y,
       right: x + (n.width ?? NODE_WIDTH),
       bottom: y + (n.height ?? NODE_HEIGHT),
     };
   });
+  const straightenedSections = straightenEdgeSections(
+    validEdges,
+    sectionMap,
+    nodeBoxes,
+    direction
+  );
   const hitsNode = (a: { labelX: number; labelY: number }, pad = 14) =>
     nodeBoxes.some(
       (b) =>
@@ -363,7 +371,7 @@ export async function computeElkLayout(
     );
 
   const flowEdges: LacquerFlowEdge[] = validEdges.map((edge) => {
-    const section = sectionMap.get(edge.id);
+    const section = straightenedSections.get(edge.id);
     let anchor: { labelX: number; labelY: number } | undefined;
     if (section) {
       const candidates = collectSegmentMidpoints(section);

@@ -3,6 +3,7 @@
 import { createContext, useContext } from "react";
 
 interface CanvasActionsContextValue {
+  readOnly: boolean;
   onSelectTrack: (nodeId: string) => void;
   onCutNextFromNode: (parentNodeId: string) => void;
   onEditNode: (nodeId: string) => void;

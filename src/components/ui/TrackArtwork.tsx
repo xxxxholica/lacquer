@@ -37,6 +37,7 @@ export function TrackArtwork({
           alt={alt}
           loading={lazy ? "lazy" : undefined}
           decoding={lazy ? "async" : undefined}
+          referrerPolicy="no-referrer"
           className={`w-full h-full object-cover ${imgClassName}`.trim()}
         />
       ) : (

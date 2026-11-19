@@ -1,3 +1,30 @@
+export const AVATAR_PRESET_IDS = [
+  "vinyl",
+  "wave",
+  "grid",
+  "prism",
+  "needle",
+  "ring",
+] as const;
+
+export type AvatarPresetId = (typeof AVATAR_PRESET_IDS)[number];
+
+export const MAX_AVATAR_DATA_URL_LENGTH = 120_000;
+
+export const ALLOWED_AVATAR_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+]);
+
+export function isAllowedAvatarMimeType(mimeType: string): boolean {
+  return ALLOWED_AVATAR_MIME_TYPES.has(mimeType.trim().toLowerCase());
+}
+
+const SAFE_AVATAR_DATA_URL_REGEX =
+  /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
 /**
  * Validate that a URL string uses an explicit https: origin with no embedded credentials.
  */
@@ -24,4 +51,43 @@ export function sanitizeHttpsUrl(
   if (!value) return undefined;
   const trimmed = value.trim();
   return isSafeHttpsUrl(trimmed) ? trimmed : undefined;
+}
+
+/**
+ * Check whether a string identifies one of the built-in monochrome avatar presets.
+ */
+export function isAvatarPresetValue(value: string): boolean {
+  if (!value.startsWith("preset:")) return false;
+  const id = value.slice(7);
+  return (AVATAR_PRESET_IDS as readonly string[]).includes(id);
+}
+
+/**
+ * Validate a base64 raster image data URL for avatars (never allowing SVG).
+ */
+export function isSafeAvatarDataUrl(value: string): boolean {
+  if (!value || value.length > MAX_AVATAR_DATA_URL_LENGTH) return false;
+  return SAFE_AVATAR_DATA_URL_REGEX.test(value);
+}
+
+/**
+ * Validate any accepted avatar value (built-in preset, safe raster data URL, or https URL).
+ */
+export function isSafeAvatarUrl(value: string): boolean {
+  return (
+    isAvatarPresetValue(value) ||
+    isSafeAvatarDataUrl(value) ||
+    isSafeHttpsUrl(value)
+  );
+}
+
+/**
+ * Trim and validate an avatar URL/preset string, returning undefined if unsafe or empty.
+ */
+export function sanitizeAvatarUrl(
+  value: string | undefined | null
+): string | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  return isSafeAvatarUrl(trimmed) ? trimmed : undefined;
 }

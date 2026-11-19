@@ -58,20 +58,32 @@ export async function GET(request: Request) {
 
     const json = (await res.json()) as ITunesSearchResponse;
     const results: CatalogCandidate[] = (json.results ?? [])
-      .filter((item) => item.trackId && item.trackName && item.artistName)
-      .map((item) => ({
-        sourceType: "itunes",
-        sourceId: String(item.trackId),
-        title: item.trackName!,
-        artist: item.artistName!,
-        year: item.releaseDate ? String(item.releaseDate).slice(0, 4) : "----",
-        artworkUrl:
-          sanitizeHttpsUrl(
-            item.artworkUrl100?.replace("100x100bb", "600x600bb")
-          ) ?? "",
-        previewUrl: sanitizeHttpsUrl(item.previewUrl),
-        externalUrl: sanitizeHttpsUrl(item.trackViewUrl),
-      }));
+      .filter(
+        (item) =>
+          typeof item.trackId === "number" &&
+          Number.isFinite(item.trackId) &&
+          item.trackId > 0 &&
+          Boolean(item.trackName?.trim()) &&
+          Boolean(item.artistName?.trim())
+      )
+      .map((item) => {
+        const rawYear = item.releaseDate
+          ? String(item.releaseDate).trim().slice(0, 4)
+          : "";
+        return {
+          sourceType: "itunes",
+          sourceId: String(item.trackId),
+          title: item.trackName!.trim().slice(0, 200),
+          artist: item.artistName!.trim().slice(0, 200),
+          year: rawYear ? rawYear.slice(0, 12) : "----",
+          artworkUrl:
+            sanitizeHttpsUrl(
+              item.artworkUrl100?.replace("100x100bb", "600x600bb")
+            ) ?? "",
+          previewUrl: sanitizeHttpsUrl(item.previewUrl),
+          externalUrl: sanitizeHttpsUrl(item.trackViewUrl),
+        };
+      });
 
     return NextResponse.json({ results }, { headers: API_VARY_HEADERS });
   } catch {

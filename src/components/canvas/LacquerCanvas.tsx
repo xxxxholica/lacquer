@@ -37,6 +37,7 @@ const edgeTypes = {
 };
 
 interface LacquerCanvasProps {
+  readOnly?: boolean;
   onSelectTrack: (nodeId: string) => void;
   onCutNextFromNode: (parentNodeId: string) => void;
   onEditNode: (nodeId: string) => void;
@@ -45,6 +46,7 @@ interface LacquerCanvasProps {
 }
 
 function LacquerCanvasInner({
+  readOnly = false,
   onSelectTrack,
   onCutNextFromNode,
   onEditNode,
@@ -78,7 +80,7 @@ function LacquerCanvasInner({
   const rootCount = discNodes.filter((n) => n.isRoot).length;
   const canAddRoot =
     rootCount < MAX_ROOT_GROOVES && discNodes.length < MAX_DISC_GROOVES;
-  const reserveAddRootSlot = canAddRoot && discNodes.length > 0;
+  const reserveAddRootSlot = !readOnly && canAddRoot && discNodes.length > 0;
 
   // Measure canvas container for automatic resize fitting
   useEffect(() => {
@@ -234,13 +236,21 @@ function LacquerCanvasInner({
 
   const actionsValue = useMemo(
     () => ({
+      readOnly,
       onSelectTrack,
       onCutNextFromNode,
       onEditNode,
       onEditEdge,
       onOpenAddRoot,
     }),
-    [onSelectTrack, onCutNextFromNode, onEditNode, onEditEdge, onOpenAddRoot]
+    [
+      readOnly,
+      onSelectTrack,
+      onCutNextFromNode,
+      onEditNode,
+      onEditEdge,
+      onOpenAddRoot,
+    ]
   );
 
   const mobileStageHeight =
@@ -343,21 +353,29 @@ function LacquerCanvasInner({
           <div className="absolute inset-0 z-20 flex items-center justify-center p-4 pointer-events-none">
             <div className="pointer-events-auto max-w-md w-full bg-white border-2 border-[#111111] shadow-[6px_6px_0px_#111111] p-6">
               <h2 className="text-lg font-bold text-[#111111] mb-2">
-                原点の楽曲を刻む
+                {readOnly ? "まだ楽曲が刻まれていません" : "原点の楽曲を刻む"}
               </h2>
-              <p className="text-[13px] text-[#444444] leading-relaxed mb-5">
-                1〜3曲のルーツ曲を起点に、最大12曲まで文脈を繋いで原盤をつくります。
+              <p
+                className={`text-[13px] text-[#444444] leading-relaxed ${
+                  readOnly ? "" : "mb-5"
+                }`}
+              >
+                {readOnly
+                  ? "この原盤にはまだルーツ曲が登録されていません。"
+                  : "1〜3曲のルーツ曲を起点に、最大12曲まで文脈を繋いで原盤をつくります。"}
               </p>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={onOpenAddRoot}
-                  className="px-4 py-2.5 bg-[#111111] text-white text-xs font-bold tracking-wider flex items-center gap-2 hover:bg-[#333333]"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>原点を追加</span>
-                </button>
-              </div>
+              {!readOnly ? (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={onOpenAddRoot}
+                    className="px-4 py-2.5 bg-[#111111] text-white text-xs font-bold tracking-wider flex items-center gap-2 hover:bg-[#333333]"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>原点を追加</span>
+                  </button>
+                </div>
+              ) : null}
             </div>
           </div>
         ) : null}

@@ -9,6 +9,7 @@ import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
 interface MobilePlayerSheetProps {
+  readOnly?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCutNextFromNode: (parentNodeId: string) => void;
@@ -17,6 +18,7 @@ interface MobilePlayerSheetProps {
 }
 
 export function MobilePlayerSheet({
+  readOnly = false,
   open,
   onOpenChange,
   onCutNextFromNode,
@@ -59,11 +61,9 @@ export function MobilePlayerSheet({
       {activeYoutubeNode ? (
         <div
           className={`fixed bottom-[64px] right-3 z-30 border-2 border-[#111111] shadow-[3px_3px_0px_#111111] bg-[#111111] overflow-hidden transition-all ${
-            isPlaying && playingNodeId === activeYoutubeNode.id
+            (isPlaying && playingNodeId === activeYoutubeNode.id) || open
               ? "w-44 aspect-video"
-              : open
-                ? "w-44 aspect-video"
-                : "w-32 aspect-video"
+              : "w-32 aspect-video"
           }`}
         >
           <YouTubePlayerBox
@@ -127,6 +127,10 @@ export function MobilePlayerSheet({
                 <ChevronUp className="w-4 h-4" />
               </button>
             </>
+          ) : readOnly ? (
+            <p className="text-xs font-mono text-[#666666] truncate">
+              まだ楽曲が刻まれていません
+            </p>
           ) : (
             <button
               type="button"
@@ -162,6 +166,7 @@ export function MobilePlayerSheet({
             </div>
             <div className="flex-1 overflow-y-auto min-h-0">
               <ContextPlayerPane
+                readOnly={readOnly}
                 onCutNextFromNode={(id) => {
                   onOpenChange(false);
                   onCutNextFromNode(id);

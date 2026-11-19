@@ -52,7 +52,7 @@ function LacquerStepEdgeComponent({
   data,
 }: EdgeProps<LacquerFlowEdge>) {
   const [hovered, setHovered] = useState(false);
-  const { onEditEdge } = useCanvasActions();
+  const { readOnly, onEditEdge } = useCanvasActions();
 
   const selectedNodeId = useDiscStore((s) => s.selectedNodeId);
 
@@ -124,6 +124,7 @@ function LacquerStepEdgeComponent({
   const showNoteTooltip = (hovered || isHighlightedNext) && Boolean(edgeData.note);
 
   const handleEditEdge = (e: React.MouseEvent) => {
+    if (readOnly) return;
     e.stopPropagation();
     onEditEdge(edgeData.id);
   };
@@ -135,10 +136,10 @@ function LacquerStepEdgeComponent({
         fill="none"
         stroke="transparent"
         strokeWidth={16}
-        className="cursor-pointer"
+        className={readOnly ? "cursor-default" : "cursor-pointer"}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
-        onClick={handleEditEdge}
+        onClick={readOnly ? undefined : handleEditEdge}
       />
       <path
         d={pathString}
@@ -153,30 +154,56 @@ function LacquerStepEdgeComponent({
       <polygon points={arrowPoints} fill={strokeColor} className="pointer-events-none" />
 
       <EdgeLabelRenderer>
-        <button
-          type="button"
-          onClick={handleEditEdge}
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
-          aria-label="繋がりを編集"
-          title={edgeData.note || "繋がりを編集"}
-          style={{
-            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-          }}
-          className="nodrag nopan pointer-events-auto absolute z-20 w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 flex items-center justify-center bg-transparent border-0 cursor-pointer group focus:outline-none"
-        >
-          <span
-            className={`w-5 h-5 border flex items-center justify-center transition-colors group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-[#111111] ${
-              hovered || isHighlightedNext
-                ? "border-[#111111] bg-[#111111] text-white"
-                : isConnectedToFocus
-                  ? "border-[#111111] bg-white text-[#111111]"
-                  : "border-[#999999] bg-white text-[#555555]"
-            }`}
+        {!readOnly ? (
+          <button
+            type="button"
+            onClick={handleEditEdge}
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+            aria-label="繋がりを編集"
+            title={edgeData.note || "繋がりを編集"}
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+            }}
+            className="nodrag nopan pointer-events-auto absolute z-20 w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 flex items-center justify-center bg-transparent border-0 cursor-pointer group focus:outline-none"
           >
-            <Pencil className="w-2.5 h-2.5" />
-          </span>
-        </button>
+            <span
+              className={`w-5 h-5 border flex items-center justify-center transition-colors group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-[#111111] ${
+                hovered || isHighlightedNext
+                  ? "border-[#111111] bg-[#111111] text-white"
+                  : isConnectedToFocus
+                    ? "border-[#111111] bg-white text-[#111111]"
+                    : "border-[#999999] bg-white text-[#555555]"
+              }`}
+            >
+              <Pencil className="w-2.5 h-2.5" />
+            </span>
+          </button>
+        ) : edgeData.note ? (
+          <button
+            type="button"
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+            onFocus={() => setHovered(true)}
+            onBlur={() => setHovered(false)}
+            aria-label={`繋がりのメモ: ${edgeData.note}`}
+            title={edgeData.note}
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+            }}
+            className="nodrag nopan pointer-events-auto absolute z-20 w-7 h-7 flex items-center justify-center bg-transparent border-0 cursor-default group focus:outline-none"
+          >
+            <span
+              className={`w-2.5 h-2.5 border transition-colors group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-[#111111] ${
+                hovered || isHighlightedNext
+                  ? "border-[#111111] bg-[#111111]"
+                  : isConnectedToFocus
+                    ? "border-[#111111] bg-white"
+                    : "border-[#999999] bg-white"
+              }`}
+            />
+          </button>
+        ) : null}
 
         {showNoteTooltip ? (
           <div

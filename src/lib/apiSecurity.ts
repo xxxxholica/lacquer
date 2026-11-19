@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 export const API_VARY_HEADERS = { Vary: "Sec-Fetch-Site" } as const;
 
-const ALLOWED_FETCH_SITES = new Set(["same-origin", "same-site", "none"]);
+const ALLOWED_FETCH_SITES = new Set(["same-origin", "none"]);
 
 /**
  * Reject cross-site browser fetches to internal API proxy routes via Fetch Metadata.
