@@ -10,11 +10,10 @@ import {
   CutGrooveModal,
   type CutModalIntent,
 } from "@/components/modals/CutGrooveModal";
-import { DiscDataShareModal } from "@/components/modals/DiscDataShareModal";
 import { EditEdgeModal } from "@/components/modals/EditEdgeModal";
+import { ProfileModal } from "@/components/modals/ProfileModal";
 import { AudioDeckEngine } from "@/components/player/AudioDeckEngine";
 import { ContextPlayerPane } from "@/components/player/ContextPlayerPane";
-import { DEFAULT_MY_USERNAME } from "@/constants/catalogDiscs";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { formatProfilePath } from "@/lib/handle";
 import {
@@ -49,7 +48,7 @@ export function DiscWorkspace({
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [cutIntent, setCutIntent] = useState<CutModalIntent | null>(null);
   const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null);
-  const [shareOpen, setShareOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const storageSnapshot = useSyncExternalStore(
     subscribeToMyDiscStorage,
@@ -59,7 +58,6 @@ export function DiscWorkspace({
   const isClient = storageSnapshot !== null;
 
   const {
-    myUsername,
     hasOwnDisc,
     resolvedDisc,
     resolvedReadOnly,
@@ -67,7 +65,6 @@ export function DiscWorkspace({
   } = useMemo(() => {
     if (!isClient) {
       return {
-        myUsername: DEFAULT_MY_USERNAME,
         hasOwnDisc: false,
         resolvedDisc: initialCatalogDisc,
         resolvedReadOnly: true,
@@ -78,8 +75,6 @@ export function DiscWorkspace({
     void storageSnapshot;
     const savedMine = localStorageDiscRepository.loadMyDisc();
     const hasOwn = hasSubstantiveDisc(savedMine);
-    const fallbackUsername =
-      hasOwn && savedMine ? savedMine.username : DEFAULT_MY_USERNAME;
     const found = localStorageDiscRepository.findDiscByUsername(routeUsername);
     const resolved = found
       ? { disc: found.disc, readOnly: !found.isOwner, notFound: false }
@@ -88,7 +83,6 @@ export function DiscWorkspace({
         : { disc: null, readOnly: true, notFound: true };
 
     return {
-      myUsername: fallbackUsername,
       hasOwnDisc: hasOwn,
       resolvedDisc: resolved.disc,
       resolvedReadOnly: resolved.readOnly,
@@ -152,7 +146,7 @@ export function DiscWorkspace({
 
   const handleUsernameChanged = useCallback(
     (nextUsername: string) => {
-      setShareOpen(false);
+      setProfileOpen(false);
       router.replace(formatProfilePath(nextUsername));
     },
     [router]
@@ -161,7 +155,7 @@ export function DiscWorkspace({
   const handleForkDisc = useCallback(() => {
     stopPlayback();
     const forked = forkDiscAsMine(disc);
-    setShareOpen(false);
+    setProfileOpen(false);
     router.push(formatProfilePath(forked.username));
   }, [disc, forkDiscAsMine, router, stopPlayback]);
 
@@ -232,10 +226,8 @@ export function DiscWorkspace({
       <AudioDeckEngine />
 
       <HeaderBar
-        onOpenShareModal={() => setShareOpen(true)}
-        readOnly={isReadOnly}
-        myUsername={myUsername}
-        hasOwnDisc={hasOwnDisc}
+        onSelectProfile={() => setProfileOpen(true)}
+        isProfileOpen={profileOpen}
       />
 
       <main className="flex-1 min-h-0 flex flex-col lg:flex-row relative">
@@ -264,7 +256,6 @@ export function DiscWorkspace({
               readOnly={isReadOnly}
               onCutNextFromNode={handleCutNextFromNode}
               onEditNode={handleEditNode}
-              onOpenAddRoot={handleOpenAddRoot}
               renderDesktopYouTube={true}
             />
           </section>
@@ -275,7 +266,6 @@ export function DiscWorkspace({
             onOpenChange={setMobileSheetOpen}
             onCutNextFromNode={handleCutNextFromNode}
             onEditNode={handleEditNode}
-            onOpenAddRoot={handleOpenAddRoot}
           />
         )}
       </main>
@@ -296,12 +286,22 @@ export function DiscWorkspace({
         </>
       ) : null}
 
-      <DiscDataShareModal
-        open={shareOpen}
-        onClose={() => setShareOpen(false)}
+      <ProfileModal
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
         readOnly={isReadOnly}
+        onSelectTrack={(nodeId) => {
+          setProfileOpen(false);
+          handleSelectTrack(nodeId);
+        }}
+        onForkDisc={
+          isReadOnly
+            ? () => {
+                handleForkDisc();
+              }
+            : undefined
+        }
         onUsernameChanged={handleUsernameChanged}
-        onForkDisc={handleForkDisc}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, ViewTransition } from "react";
 import { DiscWorkspace } from "@/components/disc/DiscWorkspace";
 import {
   CURATED_DISCS,
@@ -27,10 +27,17 @@ async function UserDiscRouteContent({
   const curated = getCuratedDiscByUsername(decodedUsername);
 
   return (
-    <DiscWorkspace
-      routeUsername={decodedUsername}
-      initialCatalogDisc={curated}
-    />
+    <ViewTransition
+      key={decodedUsername}
+      enter="page-fade"
+      exit="page-fade"
+      default="none"
+    >
+      <DiscWorkspace
+        routeUsername={decodedUsername}
+        initialCatalogDisc={curated}
+      />
+    </ViewTransition>
   );
 }
 
@@ -42,9 +49,11 @@ export default function UserDiscPage({
   return (
     <Suspense
       fallback={
-        <div className="h-dvh w-full bg-[#FAFAFA] flex items-center justify-center font-mono text-xs text-[#666666]">
-          LOADING DISC...
-        </div>
+        <ViewTransition exit="page-fade" default="none">
+          <div className="h-dvh w-full bg-[#FAFAFA] flex items-center justify-center font-mono text-xs text-[#666666]">
+            LOADING DISC...
+          </div>
+        </ViewTransition>
       }
     >
       <UserDiscRouteContent params={params} />

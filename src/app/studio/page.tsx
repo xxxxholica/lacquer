@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, ViewTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DEFAULT_MY_USERNAME } from "@/constants/catalogDiscs";
 import { formatProfilePath } from "@/lib/handle";
@@ -22,8 +22,10 @@ export default function StudioRedirectPage() {
   }, [router]);
 
   return (
-    <div className="h-dvh w-full bg-[#FAFAFA] flex items-center justify-center font-mono text-xs text-[#666666]">
-      OPENING YOUR MASTER DISC...
-    </div>
+    <ViewTransition enter="page-fade" exit="page-fade" default="none">
+      <div className="h-dvh w-full bg-[#FAFAFA] flex items-center justify-center font-mono text-xs text-[#666666]">
+        OPENING YOUR MASTER DISC...
+      </div>
+    </ViewTransition>
   );
 }

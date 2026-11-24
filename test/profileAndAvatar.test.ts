@@ -149,3 +149,53 @@ describe("youtube URL & DAG security validation", () => {
     );
   });
 });
+
+describe("avatar stock security & normalization", () => {
+  const pngA =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  const webpB = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ";
+  const jpegC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/";
+  const pngD = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91Jpz";
+  const pngE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLo";
+
+  it("有効なラスターデータURLのみ重複排除して最大4件まで保持する", () => {
+    const normalized = urlSafetyMod.normalizeAvatarStock([
+      pngA,
+      webpB,
+      pngA,
+      jpegC,
+      pngD,
+      pngE,
+    ]);
+    assert.deepEqual(normalized, [pngA, webpB, jpegC, pngD]);
+    assert.equal(normalized.length, urlSafetyMod.MAX_AVATAR_STOCK);
+  });
+
+  it("SVG data URL・javascript:・https://・プリセット・サイズ超過を拒否する", () => {
+    const oversized = `data:image/png;base64,${"A".repeat(
+      urlSafetyMod.MAX_AVATAR_DATA_URL_LENGTH
+    )}`;
+    const normalized = urlSafetyMod.normalizeAvatarStock([
+      "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+      "javascript:alert(1)",
+      "https://example.com/avatar.png",
+      "preset:vinyl",
+      oversized,
+      123,
+      null,
+      `  ${pngA}  `,
+    ]);
+    assert.deepEqual(normalized, [pngA]);
+  });
+
+  it("先頭追加時の5件目押し出しとフィルタ削除時に4件上限・安全性が維持される", () => {
+    const initial = urlSafetyMod.normalizeAvatarStock([pngA, webpB, jpegC, pngD]);
+    const prepended = urlSafetyMod.normalizeAvatarStock([pngE, ...initial]);
+    assert.deepEqual(prepended, [pngE, pngA, webpB, jpegC]);
+
+    const filtered = urlSafetyMod.normalizeAvatarStock(
+      prepended.filter((item) => item !== webpB)
+    );
+    assert.deepEqual(filtered, [pngE, pngA, jpegC]);
+  });
+});

@@ -85,7 +85,6 @@ interface DiscStoreState {
   ) => ActionResult;
   deleteEdge: (edgeId: string) => ActionResult;
   deleteNode: (nodeId: string) => void;
-  replaceDisc: (nextDisc: LacquerDisc) => void;
   resetToSample: () => void;
   resetToBlank: () => void;
 }
@@ -429,28 +428,6 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       edges: remainingEdges,
     });
     set({ disc: next, selectedNodeId: nextSelected });
-  },
-
-  replaceDisc: (nextDisc) => {
-    const { disc, isReadOnly } = get();
-    if (isReadOnly) return;
-
-    const normalized = normalizeUsernameHandle(nextDisc.username);
-    const keepUsername =
-      isValidHandle(normalized) &&
-      (!CURATED_USERNAMES.has(normalized.toLowerCase()) ||
-        disc.username.toLowerCase() === normalized.toLowerCase())
-        ? normalized
-        : disc.username;
-
-    const saved = persistDisc({
-      ...nextDisc,
-      username: keepUsername,
-    });
-    set({
-      disc: saved,
-      selectedNodeId: saved.nodes[0]?.id ?? null,
-    });
   },
 
   resetToSample: () => {

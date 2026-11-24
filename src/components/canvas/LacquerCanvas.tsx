@@ -8,7 +8,7 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import { Plus, X } from "lucide-react";
+import { Plus, RotateCcw, X } from "lucide-react";
 import {
   MAX_DISC_GROOVES,
   MAX_ROOT_GROOVES,
@@ -58,11 +58,13 @@ function LacquerCanvasInner({
 
   const discNodes = useDiscStore((s) => s.disc.nodes);
   const discEdges = useDiscStore((s) => s.disc.edges);
+  const resetToSample = useDiscStore((s) => s.resetToSample);
 
   const transitionOverlay = usePlayerStore((s) => s.transitionOverlay);
   const dismissTransitionOverlay = usePlayerStore(
     (s) => s.dismissTransitionOverlay
   );
+  const stopPlayback = usePlayerStore((s) => s.stopPlayback);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [containerSize, setContainerSize] = useState<{
@@ -373,6 +375,17 @@ function LacquerCanvasInner({
                   >
                     <Plus className="w-4 h-4" />
                     <span>原点を追加</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopPlayback();
+                      resetToSample();
+                    }}
+                    className="px-4 py-2.5 border border-[#111111] bg-white text-[#111111] text-xs font-bold tracking-wider inline-flex items-center gap-2 hover:bg-[#FAFAFA] transition-colors"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>サンプルを読み込む</span>
                   </button>
                 </div>
               ) : null}

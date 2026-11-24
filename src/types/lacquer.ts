@@ -1,4 +1,4 @@
-export type SourceType = "itunes" | "youtube";
+type SourceType = "itunes" | "youtube";
 
 export type RouteCategory = "structural" | "serendipity";
 

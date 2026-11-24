@@ -12,6 +12,7 @@ interface UserAvatarProps {
   avatarUrl?: string;
   sizeClass?: string;
   className?: string;
+  monogramClassName?: string;
   decorative?: boolean;
   priority?: boolean;
 }
@@ -93,6 +94,7 @@ export function UserAvatar({
   avatarUrl,
   sizeClass = "w-9 h-9",
   className = "",
+  monogramClassName = "",
   decorative = false,
   priority = false,
 }: UserAvatarProps) {
@@ -121,7 +123,9 @@ export function UserAvatar({
       ) : (
         <span
           aria-hidden={decorative ? "true" : undefined}
-          className="w-full h-full flex items-center justify-center bg-[#111111] text-white font-mono text-[10px] font-bold tracking-wider"
+          className={`w-full h-full flex items-center justify-center bg-[#111111] text-white font-mono font-bold tracking-wider ${
+            monogramClassName || "text-[10px]"
+          }`.trim()}
         >
           {monogram}
         </span>

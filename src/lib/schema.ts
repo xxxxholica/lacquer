@@ -210,21 +210,3 @@ export function validateDiscObject(input: unknown): DiscValidationResult {
 
   return { success: true, data: normalized };
 }
-
-export function validateDiscJson(raw: string): DiscValidationResult {
-  if (raw.length > MAX_DISC_JSON_LENGTH) {
-    return {
-      success: false,
-      error: "JSONサイズが大きすぎます。",
-    };
-  }
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return validateDiscObject(parsed);
-  } catch {
-    return {
-      success: false,
-      error: "JSONの構文解析に失敗しました。形式を確認してください。",
-    };
-  }
-}

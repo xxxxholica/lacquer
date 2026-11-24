@@ -56,6 +56,9 @@ export async function resizeAvatarFile(file: File): Promise<string> {
   if (!isAllowedAvatarMimeType(file.type)) {
     throw new Error("画像ファイル（PNG / JPEG / WebP / GIF）を選択してください。");
   }
+  if (file.size <= 0) {
+    throw new Error("空の画像ファイルはアップロードできません。");
+  }
   if (file.size > MAX_UPLOAD_BYTES) {
     throw new Error("画像サイズは 5MB 以下にしてください。");
   }

@@ -14,7 +14,6 @@ interface MobilePlayerSheetProps {
   onOpenChange: (open: boolean) => void;
   onCutNextFromNode: (parentNodeId: string) => void;
   onEditNode: (nodeId: string) => void;
-  onOpenAddRoot: () => void;
 }
 
 export function MobilePlayerSheet({
@@ -23,7 +22,6 @@ export function MobilePlayerSheet({
   onOpenChange,
   onCutNextFromNode,
   onEditNode,
-  onOpenAddRoot,
 }: MobilePlayerSheetProps) {
   const nodes = useDiscStore((s) => s.disc.nodes);
   const selectedNodeId = useDiscStore((s) => s.selectedNodeId);
@@ -127,18 +125,12 @@ export function MobilePlayerSheet({
                 <ChevronUp className="w-4 h-4" />
               </button>
             </>
-          ) : readOnly ? (
-            <p className="text-xs font-mono text-[#666666] truncate">
-              まだ楽曲が刻まれていません
-            </p>
           ) : (
-            <button
-              type="button"
-              onClick={onOpenAddRoot}
-              className="w-full py-2 bg-[#111111] text-white text-xs font-bold tracking-wider"
-            >
-              + 原点を追加
-            </button>
+            <p className="text-xs font-mono text-[#666666] truncate">
+              {readOnly
+                ? "まだ楽曲が刻まれていません"
+                : "キャンバスから楽曲を追加してください"}
+            </p>
           )}
         </div>
       </div>
@@ -174,10 +166,6 @@ export function MobilePlayerSheet({
                 onEditNode={(id) => {
                   onOpenChange(false);
                   onEditNode(id);
-                }}
-                onOpenAddRoot={() => {
-                  onOpenChange(false);
-                  onOpenAddRoot();
                 }}
                 renderDesktopYouTube={false}
               />

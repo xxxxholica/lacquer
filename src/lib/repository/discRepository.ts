@@ -3,7 +3,7 @@ import {
   DEFAULT_MY_USERNAME,
   getCuratedDiscByUsername,
 } from "@/constants/catalogDiscs";
-import { validateDiscObject } from "@/lib/schema";
+import { MAX_DISC_JSON_LENGTH, validateDiscObject } from "@/lib/schema";
 import type { CatalogDiscEntry, LacquerDisc } from "@/types/lacquer";
 
 const MY_DISC_STORAGE_KEY = "lacquer:my-disc:v1";
@@ -84,14 +84,14 @@ class LocalStorageDiscRepository implements DiscRepository {
     if (typeof window === "undefined") return null;
     try {
       const rawV1 = window.localStorage.getItem(MY_DISC_STORAGE_KEY);
-      if (rawV1) {
+      if (rawV1 && rawV1.length <= MAX_DISC_JSON_LENGTH) {
         const parsed = JSON.parse(rawV1) as unknown;
         const validated = validateDiscObject(parsed);
         if (validated.success) return validated.data;
       }
 
       const rawLegacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-      if (!rawLegacy) return null;
+      if (!rawLegacy || rawLegacy.length > MAX_DISC_JSON_LENGTH) return null;
 
       const parsedLegacy = JSON.parse(rawLegacy) as unknown;
       if (isDefaultLegacySample(parsedLegacy)) {
