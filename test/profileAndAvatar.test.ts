@@ -41,8 +41,12 @@ describe("handle helpers", () => {
     assert.equal(handleMod.isValidHandle("_next"), false);
   });
 
-  it("formatProfilePath が /@username 形式を返す", () => {
+  it("formatProfilePath と formatProfileQrPath が /@username 形式を返す", () => {
     assert.equal(handleMod.formatProfilePath("ambient_press"), "/@ambient_press");
+    assert.equal(
+      handleMod.formatProfileQrPath("ambient_press"),
+      "/@ambient_press/qr"
+    );
   });
 });
 

@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   Check,
@@ -17,6 +18,7 @@ import {
   GitFork,
   ImagePlus,
   Link2,
+  QrCode,
   Settings,
   X,
 } from "lucide-react";
@@ -24,7 +26,11 @@ import { ModalDialog } from "@/components/modals/ModalDialog";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
 import { resizeAvatarFile } from "@/lib/avatarImage";
-import { formatProfilePath, normalizeUsernameHandle } from "@/lib/handle";
+import {
+  formatProfilePath,
+  formatProfileQrPath,
+  normalizeUsernameHandle,
+} from "@/lib/handle";
 import {
   addAvatarToStock,
   loadSyncedAvatarStock,
@@ -172,8 +178,10 @@ function ProfileModalContent({
   onSelectTrack,
   onForkDisc,
   onUsernameChanged,
+  onBeforeNavigate,
   commitBeforeCloseRef,
 }: Omit<ProfileModalProps, "open"> & {
+  onBeforeNavigate: () => void;
   commitBeforeCloseRef: RefObject<(() => void) | null>;
 }) {
   const disc = useDiscStore((s) => s.disc);
@@ -493,7 +501,7 @@ function ProfileModalContent({
               ) : null}
             </div>
 
-            <div className="flex items-center gap-1 sm:gap-1.5">
+            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
               <button
                 type="button"
                 onClick={handleCopyUrl}
@@ -519,6 +527,16 @@ function ProfileModalContent({
                   <Link2 className="w-3.5 h-3.5" />
                 )}
               </button>
+
+              <Link
+                href={formatProfileQrPath(disc.username)}
+                onClick={onBeforeNavigate}
+                aria-label={`共有QRカードを開く (/@${disc.username})`}
+                title="共有QRカード（3D CD）"
+                className="w-7 h-7 border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white inline-flex items-center justify-center shrink-0 transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+              </Link>
 
               {readOnly && onForkDisc ? (
                 <HoldActionButton
@@ -861,6 +879,7 @@ export function ProfileModal({
           onSelectTrack={onSelectTrack}
           onForkDisc={onForkDisc}
           onUsernameChanged={onUsernameChanged}
+          onBeforeNavigate={handleDialogClose}
           commitBeforeCloseRef={commitBeforeCloseRef}
         />
       ) : null}

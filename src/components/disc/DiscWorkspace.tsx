@@ -175,7 +175,7 @@ export function DiscWorkspace({
   if (notFound) {
     return (
       <div className="min-h-dvh w-full flex flex-col bg-[#FAFAFA] text-[#111111]">
-        <header className="h-11 px-4 bg-white border-b border-[#111111] flex items-center justify-between">
+        <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2.5">
           <Link
             href="/"
             className="font-mono text-xs font-bold tracking-wider text-[#111111] hover:underline"

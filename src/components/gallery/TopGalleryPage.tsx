@@ -77,7 +77,7 @@ export function TopGalleryPage() {
   return (
     <div className="min-h-dvh w-full flex flex-col bg-[#FAFAFA] text-[#111111]">
       {/* Top Utility Bar */}
-      <header className="h-11 px-4 lg:px-6 bg-white border-b border-[#111111] flex items-center justify-between gap-3 sticky top-0 z-30">
+      <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2.5 sticky top-0 z-30">
         <Link
           href="/"
           className="font-mono text-xs font-bold tracking-wider text-[#111111] whitespace-nowrap"

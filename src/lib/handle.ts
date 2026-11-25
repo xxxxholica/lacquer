@@ -38,3 +38,10 @@ export function isValidHandle(value: string): boolean {
 export function formatProfilePath(username: string): string {
   return `/@${encodeURIComponent(username)}`;
 }
+
+/**
+ * Build the public `/@username/qr` 3D CD share path.
+ */
+export function formatProfileQrPath(username: string): string {
+  return `/@${encodeURIComponent(username)}/qr`;
+}

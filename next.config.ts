@@ -14,6 +14,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        source: "/@:username/qr",
+        destination: "/u/:username/qr",
+      },
+      {
         source: "/@:username",
         destination: "/u/:username",
       },
