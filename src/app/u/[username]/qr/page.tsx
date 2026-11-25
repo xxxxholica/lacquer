@@ -1,5 +1,6 @@
 import { Suspense, ViewTransition } from "react";
 import { ShareCdPage } from "@/components/disc/ShareCdPage";
+import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
 import {
   CURATED_DISCS,
   getCuratedDiscByUsername,
@@ -50,9 +51,7 @@ export default function UserQrPage({
     <Suspense
       fallback={
         <ViewTransition exit="page-fade" default="none">
-          <div className="h-dvh w-full bg-[#FAFAFA] flex items-center justify-center font-mono text-xs text-[#666666]">
-            LOADING DISC...
-          </div>
+          <DiscLoadingScreen />
         </ViewTransition>
       }
     >

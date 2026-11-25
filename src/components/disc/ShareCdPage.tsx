@@ -9,11 +9,10 @@ import {
   useSyncExternalStore,
 } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  Check,
   Eject,
   FastForward,
-  Link2,
   Pause,
   Play,
   Rewind,
@@ -22,8 +21,12 @@ import {
   CdCoverArtwork,
   extractDiscArtworks,
 } from "@/components/gallery/CdCoverArtwork";
+import { DiscNotFoundView } from "@/components/disc/DiscNotFoundView";
+import { HeaderBar } from "@/components/layout/HeaderBar";
+import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
+import { markSkipDiscIntro, setActiveQrUsername } from "@/lib/discIntroState";
 import { formatProfilePath } from "@/lib/handle";
 import { buildQrSvgModel } from "@/lib/qrSvg";
 import {
@@ -45,6 +48,7 @@ const AUTO_SPIN_DEG_PER_SEC = 18;
 const FAST_SPIN_DEG_PER_SEC = 180;
 const HOLD_THRESHOLD_MS = 160;
 const REST_TILT_X = 6;
+const INITIAL_QR_RY = 166;
 const IDLE_RESTORE_DELAY_MS = 1500;
 const RX_RESTORE_RATE = 1.6;
 const EDGE_SWIPE_GUARD_PX = 24;
@@ -72,17 +76,20 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
   );
   const [isAutoRotating, setIsAutoRotating] = useState(() => !reducedMotion);
   const [shuttleDir, setShuttleDir] = useState<-1 | 0 | 1>(0);
-  const [activeFace, setActiveFace] = useState<CdFace>("front");
+  const [activeFace, setActiveFace] = useState<CdFace>("back");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [statusMessage, setStatusMessage] = useState("");
 
+  const router = useRouter();
+  const sceneRef = useRef<HTMLDivElement | null>(null);
+  const isEjectingRef = useRef(false);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const shadowRef = useRef<HTMLDivElement | null>(null);
-  const lastFaceRef = useRef<CdFace>("front");
+  const lastFaceRef = useRef<CdFace>("back");
   const lastDragAtRef = useRef(0);
   const angleRef = useRef({
     rx: reducedMotion ? 0 : REST_TILT_X,
-    ry: reducedMotion ? 0 : -14,
+    ry: reducedMotion ? 180 : INITIAL_QR_RY,
   });
   const dragRef = useRef<{
     pointerId: number;
@@ -99,6 +106,14 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
   const lastAnnouncementRef = useRef("");
 
   useEffect(() => {
+    setActiveQrUsername(disc.username);
+    return () => {
+      markSkipDiscIntro(disc.username);
+      setActiveQrUsername(null);
+    };
+  }, [disc.username]);
+
+  useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
@@ -108,6 +123,9 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
 
   const profilePath = formatProfilePath(disc.username);
   const shareUrl = origin ? `${origin}${profilePath}` : "";
+  const displayUrl = shareUrl
+    ? shareUrl.replace(/^https?:\/\//, "")
+    : profilePath;
   const qrModel = useMemo(
     () => (shareUrl ? buildQrSvgModel(shareUrl) : null),
     [shareUrl]
@@ -279,6 +297,98 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
     }
   };
 
+  // Drop-in entrance on every show; also clears any leftover eject state when
+  // the page is restored from the router cache (effects re-run on re-show).
+  useEffect(() => {
+    const initialRx = reducedMotion ? 0 : REST_TILT_X;
+    const initialRy = reducedMotion ? 180 : INITIAL_QR_RY;
+    applyTransform(initialRx, initialRy, true);
+
+    const scene = sceneRef.current;
+    const shadow = shadowRef.current;
+    isEjectingRef.current = false;
+
+    const anims: Animation[] = [];
+    if (scene && !reducedMotion && typeof scene.animate === "function") {
+      const dropDistance = scene.getBoundingClientRect().bottom + 40;
+      anims.push(
+        scene.animate(
+          [
+            { transform: `translateY(-${dropDistance}px)`, offset: 0, easing: "cubic-bezier(0.5, 0, 0.9, 0.5)" },
+            { transform: "translateY(14px) scaleY(0.97)", offset: 0.62, easing: "cubic-bezier(0.2, 0.6, 0.4, 1)" },
+            { transform: "translateY(0)", offset: 1 },
+          ],
+          { duration: 760 }
+        )
+      );
+      if (shadow) {
+        anims.push(
+          shadow.animate(
+            [
+              { opacity: 0, offset: 0 },
+              { opacity: 0, offset: 0.3 },
+              { opacity: 1, offset: 0.62 },
+            ],
+            { duration: 760 }
+          )
+        );
+      }
+    }
+
+    return () => {
+      anims.forEach((a) => a.cancel());
+      scene?.getAnimations().forEach((a) => a.cancel());
+      shadow?.getAnimations().forEach((a) => a.cancel());
+      isEjectingRef.current = false;
+      // Next show starts spinning again (unless reduced motion)
+      setIsAutoRotating(!reducedMotion);
+    };
+  }, [reducedMotion, applyTransform]);
+
+  const handleEject = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    // Let modifier / middle clicks open normally in a new tab
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    e.preventDefault();
+    if (isEjectingRef.current) return;
+
+    const scene = sceneRef.current;
+    if (reducedMotion || !scene || typeof scene.animate !== "function") {
+      router.push(profilePath);
+      return;
+    }
+
+    isEjectingRef.current = true;
+    router.prefetch(profilePath);
+
+    const exitDistance = scene.getBoundingClientRect().bottom + 40;
+    const sceneAnim = scene.animate(
+      [
+        { transform: "translateY(0)", offset: 0, easing: "cubic-bezier(0.3, 0, 0.4, 1)" },
+        { transform: "translateY(18px) scaleY(0.97)", offset: 0.35, easing: "cubic-bezier(0.5, 0, 0.9, 0.4)" },
+        { transform: `translateY(-${exitDistance}px)`, offset: 1 },
+      ],
+      { duration: 720, fill: "forwards" }
+    );
+    shadowRef.current?.animate(
+      [
+        { opacity: 1, offset: 0 },
+        { opacity: 1, offset: 0.35 },
+        { opacity: 0, offset: 0.7 },
+        { opacity: 0, offset: 1 },
+      ],
+      { duration: 720, fill: "forwards" }
+    );
+
+    sceneAnim.finished
+      .catch(() => undefined)
+      .then(() => {
+        markSkipDiscIntro(disc.username);
+        router.push(profilePath);
+      });
+  };
+
   const announceStatus = (baseMessage: string) => {
     let nextMessage = baseMessage;
     if (nextMessage === lastAnnouncementRef.current) {
@@ -322,44 +432,13 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
 
   return (
     <div className="h-dvh w-full flex flex-col overflow-hidden bg-[#FAFAFA]">
-      {/* Unified Header matching HeaderBar: LACQUER / @username .... QR */}
-      <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2.5 shrink-0 z-30">
-        <div className="flex items-center gap-2 min-w-0">
-          <Link
-            href="/"
-            className="font-mono text-xs font-bold tracking-wider text-[#111111] hover:underline whitespace-nowrap shrink-0"
-          >
-            LACQUER
-          </Link>
-          <span
-            aria-hidden="true"
-            className="font-mono text-xs text-[#888888] shrink-0"
-          >
-            /
-          </span>
-          <h1 className="min-w-0 flex items-center">
-            <Link
-              href={profilePath}
-              aria-label={`@${disc.username} の原盤に戻る`}
-              className="px-1.5 py-0.5 border border-transparent hover:border-[#111111] bg-white text-[#111111] inline-flex items-center gap-1.5 min-w-0 font-mono text-xs font-bold tracking-wider transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
-            >
-              <UserAvatar
-                username={disc.username}
-                avatarUrl={disc.avatarUrl}
-                sizeClass="w-5 h-5"
-                decorative={true}
-              />
-              <span className="whitespace-nowrap truncate">@{disc.username}</span>
-            </Link>
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="font-mono text-[11px] font-semibold tracking-wider text-[#111111]">
-            QR
-          </span>
-        </div>
-      </header>
+      <HeaderBar
+        username={disc.username}
+        avatarUrl={disc.avatarUrl}
+        bio={disc.bio}
+        activeView="qr"
+        readOnly={true}
+      />
 
       {/* Full-Screen 3D Interactive Canvas */}
       <main
@@ -415,9 +494,9 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
           lastDragAtRef.current = performance.now();
           applyTransform(angleRef.current.rx, angleRef.current.ry, false);
         }}
-        className="relative flex-1 min-h-0 lacquer-grid-bg px-4 pt-4 pb-16 sm:px-8 sm:pt-6 sm:pb-20 flex flex-col items-center justify-center overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing"
+        className="[--cd-w:max(120px,min(540px,84vw,calc(100dvh-290px)))] sm:[--cd-w:max(120px,min(540px,80vw,calc(100dvh-320px)))] [@media(max-height:480px)]:[--cd-w:max(120px,min(540px,60vw,calc(100dvh-210px)))] relative z-0 isolate flex-1 min-h-0 lacquer-grid-bg px-4 pt-4 pb-16 sm:px-8 sm:pt-6 sm:pb-20 flex flex-col items-center justify-center overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing"
       >
-        <div className="lacquer-cd3d-scene w-[min(540px,88vw,calc((100dvh-150px)*1.136))]">
+        <div ref={sceneRef} className="lacquer-cd3d-scene w-[var(--cd-w)]">
           <div
             ref={boxRef}
             role="group"
@@ -470,7 +549,7 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
                 );
               }
             }}
-            className="lacquer-cd3d-box aspect-[142/125] w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-[#111111]"
+            className="lacquer-cd3d-box lacquer-cd3d-qr-box aspect-[142/125] w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-[#111111]"
           >
             {/* FRONT FACE: CD Jewel Case Cover (mirrors Home Gallery card) */}
             <div
@@ -572,7 +651,7 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
                       aria-label={`@${disc.username} の共有QRコード`}
                       viewBox={qrModel.viewBox}
                       shapeRendering="crispEdges"
-                      className="w-[156px] h-[156px] sm:w-[228px] sm:h-[228px] block"
+                      className="w-[calc(var(--cd-w)*0.42)] h-[calc(var(--cd-w)*0.42)] block"
                     >
                       <rect
                         x="-4"
@@ -584,7 +663,7 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
                       <path d={qrModel.pathData} fill="#111111" />
                     </svg>
                   ) : (
-                    <div className="w-[156px] h-[156px] sm:w-[228px] sm:h-[228px] flex items-center justify-center font-mono text-[10px] text-[#666666]">
+                    <div className="w-[calc(var(--cd-w)*0.42)] h-[calc(var(--cd-w)*0.42)] flex items-center justify-center font-mono text-[10px] text-[#666666]">
                       QR
                     </div>
                   )}
@@ -653,14 +732,43 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
         <div
           ref={shadowRef}
           aria-hidden="true"
-          className="lacquer-cd3d-shadow mt-6 sm:mt-8 w-[260px] sm:w-[400px] h-4"
+          className="lacquer-cd3d-shadow mt-6 sm:mt-8 [@media(max-height:480px)]:mt-3 w-[calc(var(--cd-w)*0.74)] h-4"
         />
 
-        {/* On-Canvas Controls: [Play/Pause | RW | FF | Eject] + Standalone [Copy Link] */}
+        {/* On-Canvas URL Label: host/@username [COPY] */}
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
-          className="absolute bottom-5 sm:bottom-7 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5"
+          className="relative z-20 mt-4 sm:mt-5 [@media(max-height:480px)]:mt-1 max-w-full flex items-center cursor-auto"
+        >
+          <button
+            type="button"
+            onClick={handleCopyUrl}
+            aria-label={`ページURLをコピー (${displayUrl})`}
+            title={shareUrl || profilePath}
+            className="group max-w-full min-h-8 px-1.5 flex items-center gap-2 font-mono text-[11px] sm:text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+          >
+            <span className="truncate text-[#444444] group-hover:text-[#111111] transition-colors">
+              {displayUrl}
+            </span>
+            <span
+              className={`shrink-0 font-bold tracking-wider underline-offset-2 group-hover:underline ${
+                copyState === "error" ? "text-[#DC2626]" : "text-[#111111]"
+              }`}
+            >
+              [{copyState === "copied" ? "COPIED" : copyState === "error" ? "FAILED" : "COPY"}]
+            </span>
+          </button>
+          <span role="status" aria-live="polite" className="sr-only">
+            {statusMessage}
+          </span>
+        </div>
+
+        {/* On-Canvas Controls: [Play/Pause | RW | FF | Eject] */}
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
+          className="absolute bottom-5 sm:bottom-7 [@media(max-height:480px)]:bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5"
         >
           <div
             role="toolbar"
@@ -728,6 +836,7 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
 
             <Link
               href={profilePath}
+              onClick={handleEject}
               aria-label={`元のページへ戻る (/@${disc.username})`}
               title="EJECT / 元のページへ戻る"
               className="w-10 h-9 border-l border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white inline-flex items-center justify-center transition-colors active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111]"
@@ -736,37 +845,6 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
             </Link>
           </div>
 
-          <div className="relative">
-            <button
-              type="button"
-              onClick={handleCopyUrl}
-              aria-label={`ページURLをコピー (${profilePath})`}
-              title="URLをコピー"
-              className={`w-10 h-9 border border-[#111111] shadow-[3px_3px_0px_#111111] inline-flex items-center justify-center transition-colors active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
-                copyState === "copied"
-                  ? "bg-[#111111] text-white"
-                  : copyState === "error"
-                    ? "bg-[#DC2626] text-white"
-                    : "bg-white text-[#111111] hover:bg-[#111111] hover:text-white"
-              }`}
-            >
-              {copyState === "copied" ? (
-                <Check className="w-4 h-4" aria-hidden="true" />
-              ) : (
-                <Link2 className="w-4 h-4" aria-hidden="true" />
-              )}
-            </button>
-
-            <span
-              role="status"
-              aria-live="polite"
-              className={`pointer-events-none absolute left-1/2 -translate-x-1/2 -top-8 px-2 py-0.5 border border-[#111111] bg-[#111111] text-white font-mono text-[10px] whitespace-nowrap transition-opacity duration-150 ${
-                statusMessage ? "opacity-100" : "opacity-0"
-              }`}
-            >
-              {statusMessage}
-            </span>
-          </div>
         </div>
       </main>
     </div>
@@ -807,59 +885,12 @@ export function ShareCdPage({
   }, [isClient, storageSnapshot, routeUsername, initialCatalogDisc]);
 
   if (!isClient && !initialCatalogDisc) {
-    return (
-      <div className="h-dvh w-full bg-[#FAFAFA] flex items-center justify-center font-mono text-xs text-[#666666]">
-        LOADING DISC...
-      </div>
-    );
+    return <DiscLoadingScreen />;
   }
 
   if (notFound || !resolvedDisc) {
     return (
-      <div className="min-h-dvh w-full flex flex-col bg-[#FAFAFA] text-[#111111]">
-        <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2.5">
-          <Link
-            href="/"
-            className="font-mono text-xs font-bold tracking-wider text-[#111111] hover:underline"
-          >
-            LACQUER
-          </Link>
-          <Link
-            href="/studio"
-            className="px-2.5 py-1 border border-[#111111] bg-[#111111] text-white font-mono text-[10px] tracking-wider"
-          >
-            {hasOwnDisc ? "自分の原盤" : "新規作成"}
-          </Link>
-        </header>
-
-        <main className="flex-1 lacquer-grid-bg flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white border-2 border-[#111111] shadow-[6px_6px_0px_#111111] p-6">
-            <p className="font-mono text-[10px] tracking-widest text-[#666666] uppercase">
-              404 / DISC NOT FOUND
-            </p>
-            <h1 className="text-lg font-bold text-[#111111] mt-1">
-              @{routeUsername} の原盤が見つかりません
-            </h1>
-            <p className="text-xs text-[#555555] leading-relaxed mt-2">
-              URLに誤りがあるか、まだこのユーザー名の原盤が登録されていません。
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Link
-                href="/"
-                className="px-4 py-2 bg-[#111111] text-white text-xs font-bold tracking-wider hover:bg-[#333333]"
-              >
-                トップギャラリーへ
-              </Link>
-              <Link
-                href="/studio"
-                className="px-4 py-2 border border-[#111111] bg-white text-[#111111] text-xs font-bold tracking-wider hover:bg-[#FAFAFA]"
-              >
-                {hasOwnDisc ? "自分の原盤を開く" : "新規作成"}
-              </Link>
-            </div>
-          </div>
-        </main>
-      </div>
+      <DiscNotFoundView routeUsername={routeUsername} hasOwnDisc={hasOwnDisc} />
     );
   }
 

@@ -43,6 +43,7 @@ import {
   type AvatarPresetId,
 } from "@/lib/urlSafety";
 import { useDiscStore } from "@/store/useDiscStore";
+import type { LacquerDisc } from "@/types/lacquer";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
 const PRESET_LABELS: Record<AvatarPresetId, string> = {
@@ -61,6 +62,10 @@ interface ProfileModalProps {
   onSelectTrack: (nodeId: string) => void;
   onForkDisc?: () => void;
   onUsernameChanged?: (nextUsername: string) => void;
+  /** Show this disc (view-only) instead of the editor store disc, e.g. on the home gallery */
+  discOverride?: LacquerDisc;
+  /** Show the black "開く" link to the CD page (used outside the CD view) */
+  showOpenLink?: boolean;
 }
 
 const SLOT_INDICES = Array.from({ length: MAX_DISC_GROOVES }, (_, idx) => idx);
@@ -180,17 +185,23 @@ function ProfileModalContent({
   onUsernameChanged,
   onBeforeNavigate,
   commitBeforeCloseRef,
+  discOverride,
+  showOpenLink,
 }: Omit<ProfileModalProps, "open"> & {
   onBeforeNavigate: () => void;
   commitBeforeCloseRef: RefObject<(() => void) | null>;
 }) {
-  const disc = useDiscStore((s) => s.disc);
-  const selectedNodeId = useDiscStore((s) => s.selectedNodeId);
+  const storeDisc = useDiscStore((s) => s.disc);
+  const storeSelectedNodeId = useDiscStore((s) => s.selectedNodeId);
+  const disc = discOverride ?? storeDisc;
+  const selectedNodeId = discOverride ? null : storeSelectedNodeId;
   const updateDiscMeta = useDiscStore((s) => s.updateDiscMeta);
   const resetToBlank = useDiscStore((s) => s.resetToBlank);
 
-  const playingNodeId = usePlayerStore((s) => s.playingNodeId);
-  const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const storePlayingNodeId = usePlayerStore((s) => s.playingNodeId);
+  const storeIsPlaying = usePlayerStore((s) => s.isPlaying);
+  const playingNodeId = discOverride ? null : storePlayingNodeId;
+  const isPlaying = discOverride ? false : storeIsPlaying;
   const stopPlayback = usePlayerStore((s) => s.stopPlayback);
 
   const [isEditing, setIsEditing] = useState(false);
@@ -502,6 +513,16 @@ function ProfileModalContent({
             </div>
 
             <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+              {showOpenLink ? (
+                <Link
+                  href={formatProfilePath(disc.username)}
+                  onClick={onBeforeNavigate}
+                  aria-label={`@${disc.username} の原盤を開く`}
+                  className="h-7 px-3 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] inline-flex items-center justify-center shrink-0 text-[11px] font-bold tracking-wider transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                >
+                  開く
+                </Link>
+              ) : null}
               <button
                 type="button"
                 onClick={handleCopyUrl}
@@ -857,6 +878,8 @@ export function ProfileModal({
   onSelectTrack,
   onForkDisc,
   onUsernameChanged,
+  discOverride,
+  showOpenLink,
 }: ProfileModalProps) {
   const commitBeforeCloseRef = useRef<(() => void) | null>(null);
 
@@ -874,7 +897,9 @@ export function ProfileModal({
     >
       {open ? (
         <ProfileModalContent
-          readOnly={readOnly}
+          readOnly={discOverride ? true : readOnly}
+          discOverride={discOverride}
+          showOpenLink={showOpenLink}
           onClose={onClose}
           onSelectTrack={onSelectTrack}
           onForkDisc={onForkDisc}

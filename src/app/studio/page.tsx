@@ -2,6 +2,7 @@
 
 import { useEffect, ViewTransition } from "react";
 import { useRouter } from "next/navigation";
+import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
 import { DEFAULT_MY_USERNAME } from "@/constants/catalogDiscs";
 import { formatProfilePath } from "@/lib/handle";
 import {
@@ -23,9 +24,7 @@ export default function StudioRedirectPage() {
 
   return (
     <ViewTransition enter="page-fade" exit="page-fade" default="none">
-      <div className="h-dvh w-full bg-[#FAFAFA] flex items-center justify-center font-mono text-xs text-[#666666]">
-        OPENING YOUR MASTER DISC...
-      </div>
+      <DiscLoadingScreen label="OPENING YOUR MASTER DISC..." />
     </ViewTransition>
   );
 }

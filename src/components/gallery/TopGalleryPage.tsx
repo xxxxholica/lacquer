@@ -1,14 +1,18 @@
 "use client";
 
-import { useId, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Plus, Search, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Pencil, Plus, Search, X } from "lucide-react";
 import { CdJewelCaseCard } from "@/components/gallery/CdJewelCaseCard";
-import { UserAvatar } from "@/components/ui/UserAvatar";
+import { AccountMenu } from "@/components/layout/AccountMenu";
+import { ProfileModal } from "@/components/modals/ProfileModal";
+import { useDiscStore } from "@/store/useDiscStore";
 import {
   CURATED_DISCS,
   DEFAULT_MY_USERNAME,
 } from "@/constants/catalogDiscs";
+import { clearSkipDiscIntro } from "@/lib/discIntroState";
 import { formatProfilePath } from "@/lib/handle";
 import {
   getMyDiscStorageSnapshot,
@@ -27,8 +31,24 @@ const INITIAL_CURATED_ENTRIES: CatalogDiscEntry[] = CURATED_DISCS.map(
 );
 
 export function TopGalleryPage() {
+  const router = useRouter();
+  const loadDiscForView = useDiscStore((s) => s.loadDiscForView);
+  const openProfile = (target: CatalogDiscEntry) => {
+    // Own disc: load into the editor store so edit / reset work in place
+    if (target.isOwner) {
+      loadDiscForView(target.disc, { readOnly: false });
+    }
+    setProfileEntry(target);
+  };
+  const [profileEntry, setProfileEntry] = useState<CatalogDiscEntry | null>(
+    null
+  );
   const [query, setQuery] = useState("");
   const searchId = useId();
+
+  useEffect(() => {
+    clearSkipDiscIntro();
+  }, []);
 
   const storageSnapshot = useSyncExternalStore(
     subscribeToMyDiscStorage,
@@ -37,12 +57,11 @@ export function TopGalleryPage() {
   );
   const isClient = storageSnapshot !== null;
 
-  const { entries, myUsername, myAvatarUrl, hasOwnDisc } = useMemo(() => {
+  const { entries, myUsername, hasOwnDisc } = useMemo(() => {
     if (!isClient) {
       return {
         entries: INITIAL_CURATED_ENTRIES,
         myUsername: DEFAULT_MY_USERNAME,
-        myAvatarUrl: undefined as string | undefined,
         hasOwnDisc: false,
       };
     }
@@ -55,15 +74,22 @@ export function TopGalleryPage() {
     return {
       entries: catalog,
       myUsername: hasOwn && mine ? mine.username : DEFAULT_MY_USERNAME,
-      myAvatarUrl: hasOwn ? mine?.avatarUrl : undefined,
       hasOwnDisc: hasOwn,
     };
   }, [isClient, storageSnapshot]);
 
+  const myEntry = hasOwnDisc
+    ? entries.find((entry) => entry.isOwner) ?? null
+    : null;
+  const galleryEntries = useMemo(
+    () => entries.filter((entry) => !entry.isOwner),
+    [entries]
+  );
+
   const filteredEntries = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return entries;
-    return entries.filter(({ disc }) => {
+    if (!q) return galleryEntries;
+    return galleryEntries.filter(({ disc }) => {
       if (disc.username.toLowerCase().includes(q)) return true;
       if (disc.bio?.toLowerCase().includes(q)) return true;
       return disc.nodes.some(
@@ -72,12 +98,12 @@ export function TopGalleryPage() {
           node.artist.toLowerCase().includes(q)
       );
     });
-  }, [entries, query]);
+  }, [galleryEntries, query]);
 
   return (
     <div className="min-h-dvh w-full flex flex-col bg-[#FAFAFA] text-[#111111]">
       {/* Top Utility Bar */}
-      <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2.5 sticky top-0 z-30">
+      <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2.5 sticky top-0 z-40">
         <Link
           href="/"
           className="font-mono text-xs font-bold tracking-wider text-[#111111] whitespace-nowrap"
@@ -85,32 +111,15 @@ export function TopGalleryPage() {
           LACQUER
         </Link>
 
-        {hasOwnDisc ? (
-          <Link
-            href={formatProfilePath(myUsername)}
-            className="inline-flex items-center gap-2 px-2.5 py-1 border border-[#111111] bg-white hover:bg-[#111111] hover:text-white transition-colors font-mono text-[11px]"
-          >
-            <UserAvatar
-              username={myUsername}
-              avatarUrl={myAvatarUrl}
-              sizeClass="w-4 h-4"
-              decorative={true}
-            />
-            <span>@{myUsername}</span>
-          </Link>
-        ) : (
-          <Link
-            href={formatProfilePath(DEFAULT_MY_USERNAME)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] transition-colors font-mono text-[11px] font-bold tracking-wider"
-          >
-            <Plus className="w-3.5 h-3.5 shrink-0" />
-            <span>新規作成</span>
-          </Link>
-        )}
+        <AccountMenu
+          onOpenProfile={(myDisc) =>
+            openProfile({ disc: myDisc, isOwner: true, isCurated: false })
+          }
+        />
       </header>
 
       {/* Continuous Editorial Grid Canvas: Hero + Gallery */}
-      <main className="flex-1 lacquer-grid-bg">
+      <main className="flex-1 lacquer-grid-bg relative z-0 isolate">
         {/* Hero: Title + Description + CTA/Search */}
         <section>
           <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-11 pb-6 sm:pb-8">
@@ -121,7 +130,7 @@ export function TopGalleryPage() {
             LACQUER
           </h1>
           <p className="mt-3 max-w-2xl text-[13px] sm:text-[15px] leading-relaxed text-[#333333]">
-            再生数ランキングではなく、どの曲からどの曲へどんな美学で辿り着いたかの文脈を最大12曲の系譜図（DAG）として刻む音楽ポートレート。みんなのCDケースを開いて、音の繋がりを辿りながら試聴できます。
+            この曲が好きになったのは、あの曲があったから。そんなつながりを12曲で一枚のCDに。みんなのCDを開いて、音の道すじを聴いてみよう。
           </p>
 
           <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -129,8 +138,12 @@ export function TopGalleryPage() {
               href={formatProfilePath(myUsername)}
               className="px-4 py-2.5 bg-[#111111] text-white text-xs font-bold tracking-wider inline-flex items-center justify-center gap-2 hover:bg-[#333333] whitespace-nowrap shrink-0 transition-colors"
             >
-              {hasOwnDisc ? null : <Plus className="w-4 h-4 shrink-0" />}
-              <span>{hasOwnDisc ? "自分の原盤を編む" : "新規作成"}</span>
+              {hasOwnDisc ? (
+                <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              )}
+              <span>{hasOwnDisc ? "原盤を編む" : "新規作成"}</span>
             </Link>
 
             <search className="flex-1 max-w-md">
@@ -167,25 +180,56 @@ export function TopGalleryPage() {
               </div>
             </search>
           </div>
+
+          </div>
+        </section>
+
+        {/* My Disc */}
+        <section aria-labelledby="my-disc-heading">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-8 sm:pb-10">
+            <h2
+              id="my-disc-heading"
+              className="font-mono text-xs font-bold tracking-widest text-[#111111] uppercase mb-5"
+            >
+              MY DISC
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-8">
+              {myEntry ? (
+                <CdJewelCaseCard
+                  entry={myEntry}
+                  priority={true}
+                  onOpenProfile={openProfile}
+                />
+              ) : (
+                <Link
+                  href={formatProfilePath(DEFAULT_MY_USERNAME)}
+                  className="group aspect-[142/125] w-full border border-dashed border-[#111111] bg-white/70 hover:bg-white hover:border-solid flex flex-col items-center justify-center gap-3 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111111]"
+                >
+                  <span className="w-10 h-10 border border-[#111111] bg-white text-[#111111] group-hover:bg-[#111111] group-hover:text-white inline-flex items-center justify-center transition-colors">
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <span className="text-xs font-bold tracking-wider text-[#111111]">
+                    新規作成
+                  </span>
+                  <span className="text-[11px] text-[#666666]">
+                    好きな曲のつながりを12曲で一枚のCDに
+                  </span>
+                </Link>
+              )}
+            </div>
           </div>
         </section>
 
         {/* Gallery Grid */}
-        <section>
+        <section aria-labelledby="gallery-heading">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-10 sm:pb-12">
-          <div className="flex items-center justify-between gap-2 mb-5">
-            <h2 className="font-mono text-xs font-bold tracking-widest text-[#111111] uppercase">
+          <div className="mb-5">
+            <h2
+              id="gallery-heading"
+              className="font-mono text-xs font-bold tracking-widest text-[#111111] uppercase shrink-0"
+            >
               GALLERY — {String(filteredEntries.length).padStart(2, "0")} DISCS
             </h2>
-            {query ? (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                className="font-mono text-[11px] text-[#666666] hover:text-[#111111] underline"
-              >
-                すべて表示
-              </button>
-            ) : null}
           </div>
 
           {filteredEntries.length === 0 ? (
@@ -210,7 +254,8 @@ export function TopGalleryPage() {
                 <CdJewelCaseCard
                   key={`${entry.isOwner ? "own" : "curated"}_${entry.disc.username}`}
                   entry={entry}
-                  priority={index < 2}
+                  priority={!myEntry && index < 2}
+                  onOpenProfile={openProfile}
                 />
               ))}
             </div>
@@ -218,6 +263,23 @@ export function TopGalleryPage() {
           </div>
         </section>
       </main>
+
+      <ProfileModal
+        open={profileEntry !== null}
+        onClose={() => setProfileEntry(null)}
+        readOnly={!profileEntry?.isOwner}
+        discOverride={profileEntry?.isOwner ? undefined : profileEntry?.disc}
+        showOpenLink={true}
+        onSelectTrack={() => {
+          if (!profileEntry) return;
+          const targetUsername = profileEntry.isOwner
+            ? useDiscStore.getState().disc.username
+            : profileEntry.disc.username;
+          const path = formatProfilePath(targetUsername);
+          setProfileEntry(null);
+          router.push(path);
+        }}
+      />
     </div>
   );
 }

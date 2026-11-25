@@ -17,7 +17,7 @@ const notoSansJp = Noto_Sans_JP({
 export const metadata: Metadata = {
   title: 'LACQUER — 12" Master Disc & Context Player',
   description:
-    "再生数ランキングではなく、どの曲からどの曲へどんな美学で辿り着いたかの文脈を12曲の原盤として刻む音楽ポートレート＆文脈プレイヤー。",
+    "この曲が好きになったのは、あの曲があったから。そんなつながりを12曲で一枚のCDに。みんなのCDを開いて、音の道すじを聴いてみよう。",
 };
 
 export const viewport: Viewport = {

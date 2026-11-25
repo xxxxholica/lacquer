@@ -151,11 +151,12 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       (CURATED_USERNAMES.has(sourceDisc.username.toLowerCase())
         ? DEFAULT_MY_USERNAME
         : sourceDisc.username);
-    const targetAvatar = existingMine?.avatarUrl ?? sourceDisc.avatarUrl;
+    // Fork only the grooves (tracks & edges); the profile (bio / avatar) stays mine
+    const targetAvatar = existingMine?.avatarUrl;
 
     const forked: LacquerDisc = {
       username: targetUsername,
-      bio: sourceDisc.bio ?? "",
+      bio: existingMine?.bio ?? "",
       avatarUrl: sanitizeAvatarUrl(targetAvatar),
       nodes: sourceDisc.nodes.map((node) => ({ ...node })),
       edges: sourceDisc.edges.map((edge) => ({ ...edge })),

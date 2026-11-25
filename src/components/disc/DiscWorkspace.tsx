@@ -1,9 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useRouter } from "next/navigation";
 import { LacquerCanvas } from "@/components/canvas/LacquerCanvas";
+import { DiscNotFoundView } from "@/components/disc/DiscNotFoundView";
 import { HeaderBar } from "@/components/layout/HeaderBar";
 import { MobilePlayerSheet } from "@/components/layout/MobilePlayerSheet";
 import {
@@ -14,7 +21,9 @@ import { EditEdgeModal } from "@/components/modals/EditEdgeModal";
 import { ProfileModal } from "@/components/modals/ProfileModal";
 import { AudioDeckEngine } from "@/components/player/AudioDeckEngine";
 import { ContextPlayerPane } from "@/components/player/ContextPlayerPane";
+import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { consumeSkipDiscIntro, markSkipDiscIntro } from "@/lib/discIntroState";
 import { formatProfilePath } from "@/lib/handle";
 import {
   getMyDiscStorageSnapshot,
@@ -25,6 +34,9 @@ import {
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import type { LacquerDisc } from "@/types/lacquer";
+
+const DISC_INTRO_DWELL_MS = 650;
+const DISC_INTRO_FADE_MS = 260;
 
 interface DiscWorkspaceProps {
   routeUsername: string;
@@ -49,6 +61,19 @@ export function DiscWorkspace({
   const [cutIntent, setCutIntent] = useState<CutModalIntent | null>(null);
   const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [introPhase, setIntroPhase] = useState<"holding" | "fading" | "done">(
+    () => {
+      if (typeof window === "undefined") return "holding";
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        return "done";
+      }
+      if (new URLSearchParams(window.location.search).get("profile") === "1") {
+        return "done";
+      }
+      return consumeSkipDiscIntro(routeUsername) ? "done" : "holding";
+    }
+  );
+  const mountedAtRef = useRef<number | null>(null);
 
   const storageSnapshot = useSyncExternalStore(
     subscribeToMyDiscStorage,
@@ -144,9 +169,15 @@ export function DiscWorkspace({
     setCutIntent({ kind: "add-root" });
   }, [isReadOnly]);
 
+  const handleOpenProfile = useCallback(() => {
+    setMobileSheetOpen(false);
+    setProfileOpen(true);
+  }, []);
+
   const handleUsernameChanged = useCallback(
     (nextUsername: string) => {
       setProfileOpen(false);
+      markSkipDiscIntro(nextUsername);
       router.replace(formatProfilePath(nextUsername));
     },
     [router]
@@ -163,146 +194,146 @@ export function DiscWorkspace({
   const isWaitingStoreSync =
     resolvedDisc !== null &&
     disc.username.toLowerCase() !== resolvedDisc.username.toLowerCase();
+  const isReadyToMountWorkspace =
+    !isWaitingClient && !isWaitingStoreSync && !notFound;
 
-  if (isWaitingClient || isWaitingStoreSync) {
+  useEffect(() => {
+    if (mountedAtRef.current === null) {
+      mountedAtRef.current = Date.now();
+    }
+    if (introPhase === "done") return;
+    if (introPhase === "holding") {
+      if (!isReadyToMountWorkspace) return;
+      const elapsed = Date.now() - mountedAtRef.current;
+      const remaining = Math.max(0, DISC_INTRO_DWELL_MS - elapsed);
+      const timer = window.setTimeout(() => {
+        setIntroPhase("fading");
+      }, remaining);
+      return () => window.clearTimeout(timer);
+    }
+    const timer = window.setTimeout(() => {
+      setIntroPhase("done");
+    }, DISC_INTRO_FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [introPhase, isReadyToMountWorkspace]);
+
+  // `?profile=1` (e.g. from the home header menu) opens the profile modal once
+  useEffect(() => {
+    if (!isReadyToMountWorkspace) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("profile") !== "1") return;
+    const frame = window.requestAnimationFrame(() => {
+      setProfileOpen(true);
+      router.replace(formatProfilePath(disc.username), { scroll: false });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isReadyToMountWorkspace, disc.username, router]);
+
+  if (notFound && !isWaitingClient) {
     return (
-      <div className="h-dvh w-full bg-[#FAFAFA] flex items-center justify-center font-mono text-xs text-[#666666]">
-        LOADING DISC...
-      </div>
-    );
-  }
-
-  if (notFound) {
-    return (
-      <div className="min-h-dvh w-full flex flex-col bg-[#FAFAFA] text-[#111111]">
-        <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2.5">
-          <Link
-            href="/"
-            className="font-mono text-xs font-bold tracking-wider text-[#111111] hover:underline"
-          >
-            LACQUER
-          </Link>
-          <Link
-            href="/studio"
-            className="px-2.5 py-1 border border-[#111111] bg-[#111111] text-white font-mono text-[10px] tracking-wider"
-          >
-            {hasOwnDisc ? "自分の原盤" : "新規作成"}
-          </Link>
-        </header>
-
-        <main className="flex-1 lacquer-grid-bg flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white border-2 border-[#111111] shadow-[6px_6px_0px_#111111] p-6">
-            <p className="font-mono text-[10px] tracking-widest text-[#666666] uppercase">
-              404 / DISC NOT FOUND
-            </p>
-            <h1 className="text-lg font-bold text-[#111111] mt-1">
-              @{routeUsername} の原盤が見つかりません
-            </h1>
-            <p className="text-xs text-[#555555] leading-relaxed mt-2">
-              URLに誤りがあるか、まだこのユーザー名の原盤が登録されていません。
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Link
-                href="/"
-                className="px-4 py-2 bg-[#111111] text-white text-xs font-bold tracking-wider hover:bg-[#333333]"
-              >
-                トップギャラリーへ
-              </Link>
-              <Link
-                href="/studio"
-                className="px-4 py-2 border border-[#111111] bg-white text-[#111111] text-xs font-bold tracking-wider hover:bg-[#FAFAFA]"
-              >
-                {hasOwnDisc ? "自分の原盤を開く" : "新規作成"}
-              </Link>
-            </div>
-          </div>
-        </main>
-      </div>
+      <DiscNotFoundView routeUsername={routeUsername} hasOwnDisc={hasOwnDisc} />
     );
   }
 
   return (
-    <div className="h-dvh w-full flex flex-col overflow-hidden bg-[#FAFAFA]">
-      <AudioDeckEngine />
-
-      <HeaderBar
-        onSelectProfile={() => setProfileOpen(true)}
-        isProfileOpen={profileOpen}
-      />
-
-      <main className="flex-1 min-h-0 flex flex-col lg:flex-row relative">
-        {/* Left Pane (70% Desktop / 100% Mobile): Orthogonal DAG Canvas */}
-        <section
-          aria-label="系譜マップキャンバス"
-          className="flex-1 lg:w-[70%] lg:flex-none h-full min-h-0 pb-14 lg:pb-0"
-        >
-          <LacquerCanvas
-            readOnly={isReadOnly}
-            onSelectTrack={handleSelectTrack}
-            onCutNextFromNode={handleCutNextFromNode}
-            onEditNode={handleEditNode}
-            onEditEdge={handleEditEdge}
-            onOpenAddRoot={handleOpenAddRoot}
-          />
-        </section>
-
-        {/* Right Pane (30% Desktop): Fixed Context Player */}
-        {isDesktop ? (
-          <section
-            aria-label="文脈プレイヤー・インスペクター"
-            className="hidden lg:block lg:w-[30%] h-full min-h-0 border-l border-[#111111]"
-          >
-            <ContextPlayerPane
-              readOnly={isReadOnly}
-              onCutNextFromNode={handleCutNextFromNode}
-              onEditNode={handleEditNode}
-              renderDesktopYouTube={true}
-            />
-          </section>
-        ) : (
-          <MobilePlayerSheet
-            readOnly={isReadOnly}
-            open={mobileSheetOpen}
-            onOpenChange={setMobileSheetOpen}
-            onCutNextFromNode={handleCutNextFromNode}
-            onEditNode={handleEditNode}
-          />
-        )}
-      </main>
-
-      {!isReadOnly ? (
+    <div className="relative h-dvh w-full flex flex-col overflow-hidden bg-[#FAFAFA]">
+      {isReadyToMountWorkspace ? (
         <>
-          <CutGrooveModal
-            open={cutIntent !== null}
-            intent={cutIntent}
-            onClose={() => setCutIntent(null)}
+          <AudioDeckEngine />
+
+          <HeaderBar
+            username={disc.username}
+            avatarUrl={disc.avatarUrl}
+            bio={disc.bio}
+            activeView="cd"
+            readOnly={isReadOnly}
+            onOpenProfile={handleOpenProfile}
+            isProfileOpen={profileOpen}
           />
 
-          <EditEdgeModal
-            open={editingEdgeId !== null}
-            edgeId={editingEdgeId}
-            onClose={() => setEditingEdgeId(null)}
+          <main className="flex-1 min-h-0 flex flex-col lg:flex-row relative z-0">
+            {/* Left Pane (70% Desktop / 100% Mobile): Orthogonal DAG Canvas */}
+            <section
+              aria-label="系譜マップキャンバス"
+              className="flex-1 lg:w-[70%] lg:flex-none h-full min-h-0 pb-14 lg:pb-0"
+            >
+              <LacquerCanvas
+                readOnly={isReadOnly}
+                onSelectTrack={handleSelectTrack}
+                onCutNextFromNode={handleCutNextFromNode}
+                onEditNode={handleEditNode}
+                onEditEdge={handleEditEdge}
+                onOpenAddRoot={handleOpenAddRoot}
+              />
+            </section>
+
+            {/* Right Pane (30% Desktop): Fixed Context Player */}
+            {isDesktop ? (
+              <section
+                aria-label="文脈プレイヤー・インスペクター"
+                className="hidden lg:block lg:w-[30%] h-full min-h-0 border-l border-[#111111]"
+              >
+                <ContextPlayerPane
+                  readOnly={isReadOnly}
+                  onCutNextFromNode={handleCutNextFromNode}
+                  onEditNode={handleEditNode}
+                  renderDesktopYouTube={true}
+                />
+              </section>
+            ) : (
+              <MobilePlayerSheet
+                readOnly={isReadOnly}
+                open={mobileSheetOpen}
+                onOpenChange={setMobileSheetOpen}
+                onCutNextFromNode={handleCutNextFromNode}
+                onEditNode={handleEditNode}
+              />
+            )}
+          </main>
+
+          {!isReadOnly ? (
+            <>
+              <CutGrooveModal
+                open={cutIntent !== null}
+                intent={cutIntent}
+                onClose={() => setCutIntent(null)}
+              />
+
+              <EditEdgeModal
+                open={editingEdgeId !== null}
+                edgeId={editingEdgeId}
+                onClose={() => setEditingEdgeId(null)}
+              />
+            </>
+          ) : null}
+
+          <ProfileModal
+            open={profileOpen}
+            onClose={() => setProfileOpen(false)}
+            readOnly={isReadOnly}
+            onSelectTrack={(nodeId) => {
+              setProfileOpen(false);
+              handleSelectTrack(nodeId);
+            }}
+            onForkDisc={
+              isReadOnly
+                ? () => {
+                    handleForkDisc();
+                  }
+                : undefined
+            }
+            onUsernameChanged={handleUsernameChanged}
           />
         </>
       ) : null}
 
-      <ProfileModal
-        open={profileOpen}
-        onClose={() => setProfileOpen(false)}
-        readOnly={isReadOnly}
-        onSelectTrack={(nodeId) => {
-          setProfileOpen(false);
-          handleSelectTrack(nodeId);
-        }}
-        onForkDisc={
-          isReadOnly
-            ? () => {
-                handleForkDisc();
-              }
-            : undefined
-        }
-        onUsernameChanged={handleUsernameChanged}
-      />
+      {!isReadyToMountWorkspace || introPhase !== "done" ? (
+        <DiscLoadingScreen
+          key="disc-loading"
+          overlay={true}
+          fadingOut={isReadyToMountWorkspace && introPhase === "fading"}
+        />
+      ) : null}
     </div>
   );
 }

@@ -13,11 +13,13 @@ import type { CatalogDiscEntry } from "@/types/lacquer";
 interface CdJewelCaseCardProps {
   entry: CatalogDiscEntry;
   priority?: boolean;
+  onOpenProfile?: (entry: CatalogDiscEntry) => void;
 }
 
 export function CdJewelCaseCard({
   entry,
   priority = false,
+  onOpenProfile,
 }: CdJewelCaseCardProps) {
   const { disc, isOwner } = entry;
   const trackCountFormatted = String(disc.nodes.length).padStart(2, "0");
@@ -30,13 +32,9 @@ export function CdJewelCaseCard({
       : `${disc.nodes.length}曲の系譜原盤`);
 
   return (
-    <Link
-      href={formatProfilePath(disc.username)}
-      className="block group focus-visible:outline-none"
-    >
-      <article>
+    <article className="block group relative isolate">
         {/* Outer Translucent Polycarbonate Jewel Case Shell */}
-        <div className="relative aspect-[142/125] w-full p-[3px] lacquer-jewel-shell group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-4 group-focus-visible:outline-[#111111] flex overflow-hidden">
+        <div className="relative aspect-[142/125] w-full p-[3px] lacquer-jewel-shell group-has-[a:focus-visible]:outline group-has-[a:focus-visible]:outline-2 group-has-[a:focus-visible]:outline-offset-4 group-has-[a:focus-visible]:outline-[#111111] flex overflow-hidden">
           {/* Left Ribbed Molded Plastic Spine + Hinge Knuckles */}
           <div
             aria-hidden="true"
@@ -51,6 +49,13 @@ export function CdJewelCaseCard({
 
           {/* Right Recessed Booklet Cavity + Glossy Clear Acrylic Front Lid */}
           <div className="flex-1 min-w-0 relative lacquer-jewel-cavity bg-[#14161a] flex flex-col justify-end overflow-hidden">
+            {/* Whole-case link to the CD (stretched; the obi strip sits above it) */}
+            <Link
+              href={formatProfilePath(disc.username)}
+              aria-label={`@${disc.username} の原盤を開く`}
+              className="absolute inset-0 z-20 focus-visible:outline-none"
+            />
+
             {/* Artwork Mosaic or Empty CD Tray Rosette */}
             <div className="absolute inset-0">
               <CdCoverArtwork
@@ -78,21 +83,14 @@ export function CdJewelCaseCard({
               className="pointer-events-none absolute bottom-0 right-[17%] w-5 h-[5px] z-20 lacquer-jewel-tab-bottom"
             />
 
-            {/* Case Top-Right Badge */}
-            <div className="absolute top-2.5 right-2.5 z-10">
-              <span
-                className={`px-1.5 py-0.5 border border-[#111111] font-mono text-[9px] font-bold tracking-widest uppercase ${
-                  isOwner
-                    ? "bg-[#111111] text-white"
-                    : "bg-white/95 text-[#111111]"
-                }`}
-              >
-                {isOwner ? "YOU" : "CURATED"}
-              </span>
-            </div>
-
             {/* User Icon & Handle Booklet Obi Strip INSIDE the Case */}
-            <div className="relative z-10 mt-auto bg-white/94 border-t border-[#111111]/85 px-2.5 py-2 flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => onOpenProfile?.(entry)}
+              aria-haspopup="dialog"
+              aria-label={`@${disc.username} のプロフィールを開く`}
+              className="relative z-40 mt-auto w-full text-left bg-white/94 hover:bg-white border-t border-[#111111]/85 px-2.5 py-2 flex items-center gap-2.5 cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111]"
+            >
               <UserAvatar
                 username={disc.username}
                 avatarUrl={disc.avatarUrl}
@@ -100,15 +98,15 @@ export function CdJewelCaseCard({
                 decorative={true}
                 priority={priority}
               />
-              <div className="min-w-0 flex-1">
-                <h3 className="font-mono text-xs font-bold text-[#111111] truncate">
+              <span className="min-w-0 flex-1">
+                <span className="block font-mono text-xs font-bold text-[#111111] truncate">
                   @{disc.username}
-                </h3>
-                <p className="text-[11px] text-[#444444] leading-snug truncate mt-0.5">
+                </span>
+                <span className="block text-[11px] text-[#444444] leading-snug truncate mt-0.5">
                   {bioLine}
-                </p>
-              </div>
-            </div>
+                </span>
+              </span>
+            </button>
 
             {/* Hinge-Crease Vertical Refraction Seam */}
             <div
@@ -139,7 +137,6 @@ export function CdJewelCaseCard({
             />
           </div>
         </div>
-      </article>
-    </Link>
+    </article>
   );
 }

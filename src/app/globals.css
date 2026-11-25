@@ -503,6 +503,18 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   }
 }
 
+.lacquer-cd3d-qr-box {
+  --cd-rx: 6deg;
+  --cd-ry: 166deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lacquer-cd3d-qr-box {
+    --cd-rx: 0deg;
+    --cd-ry: 180deg;
+  }
+}
+
 .lacquer-cd3d-left {
   position: absolute;
   top: 0;
@@ -623,4 +635,99 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
 
 .lacquer-cd3d-shadow[data-instant="true"] {
   transition: none;
+}
+
+/* Home header account menu (popover) */
+@media (prefers-reduced-motion: no-preference) {
+  .lacquer-account-menu {
+    opacity: 0;
+    translate: 0 -0.25rem;
+    transition: opacity, translate, display, overlay;
+    transition-duration: 0.15s;
+    transition-behavior: allow-discrete;
+  }
+  .lacquer-account-menu:popover-open {
+    opacity: 1;
+    translate: 0 0;
+    transition-duration: 0.1s;
+    @starting-style {
+      opacity: 0;
+      translate: 0 -0.25rem;
+    }
+  }
+}
+
+/* 3D CD Jewel Case Loading Spinner (pure CSS, Server Component compatible) */
+.lacquer-cd3d-loading-box {
+  --cd-depth: 14px;
+  transition: none;
+
+  @media (min-width: 640px) {
+    --cd-depth: 18px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: lacquer-cd3d-loading-spin 1.4s linear infinite;
+  }
+}
+
+@keyframes lacquer-cd3d-loading-spin {
+  0% {
+    transform: rotateX(8deg) rotateY(0deg);
+  }
+  100% {
+    transform: rotateX(8deg) rotateY(360deg);
+  }
+}
+
+.lacquer-cd3d-loading-shadow {
+  transition: none;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: lacquer-cd3d-loading-shadow 1.4s linear infinite;
+  }
+}
+
+@keyframes lacquer-cd3d-loading-shadow {
+  0%,
+  50%,
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  25%,
+  75% {
+    transform: scaleX(0.36);
+    opacity: 0.72;
+    animation-timing-function: ease-out;
+  }
+}
+
+.lacquer-loading-overlay {
+  opacity: 1;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: opacity 260ms ease-out;
+  }
+}
+
+.lacquer-loading-overlay[data-fading="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lacquer-cd3d-loading-stage {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: lacquer-loading-fade-in 200ms ease-out both;
+  }
+}
+
+@keyframes lacquer-loading-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }

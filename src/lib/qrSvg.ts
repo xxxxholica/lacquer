@@ -3,7 +3,7 @@ import { encode } from "uqr";
 export const QR_QUIET_ZONE = 4;
 const MAX_QR_INPUT_LENGTH = 512;
 
-export interface QrSvgModel {
+interface QrSvgModel {
   size: number;
   viewBox: string;
   pathData: string;
