@@ -54,6 +54,15 @@ export function sanitizeHttpsUrl(
   return isSafeHttpsUrl(trimmed) ? trimmed : undefined;
 }
 
+const ITUNES_TRACK_ID_REGEX = /^\d{1,20}$/;
+
+/**
+ * Validate a numeric iTunes trackId (1–20 ASCII digits).
+ */
+export function isValidItunesTrackId(value: string): boolean {
+  return ITUNES_TRACK_ID_REGEX.test(value);
+}
+
 /**
  * Check whether a string identifies one of the built-in monochrome avatar presets.
  */

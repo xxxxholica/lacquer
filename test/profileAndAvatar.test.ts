@@ -199,3 +199,18 @@ describe("avatar stock security & normalization", () => {
     assert.deepEqual(filtered, [pngE, pngA, jpegC]);
   });
 });
+
+describe("iTunes track ID validation", () => {
+  it("isValidItunesTrackId accepts numeric track IDs and rejects invalid input", () => {
+    assert.equal(urlSafetyMod.isValidItunesTrackId("1537214800"), true);
+    assert.equal(urlSafetyMod.isValidItunesTrackId("1"), true);
+    assert.equal(urlSafetyMod.isValidItunesTrackId("1".repeat(20)), true);
+
+    assert.equal(urlSafetyMod.isValidItunesTrackId(""), false);
+    assert.equal(urlSafetyMod.isValidItunesTrackId(" 1537214800 "), false);
+    assert.equal(urlSafetyMod.isValidItunesTrackId("1537214800a"), false);
+    assert.equal(urlSafetyMod.isValidItunesTrackId("../search"), false);
+    assert.equal(urlSafetyMod.isValidItunesTrackId("123&country=us"), false);
+    assert.equal(urlSafetyMod.isValidItunesTrackId("1".repeat(21)), false);
+  });
+});

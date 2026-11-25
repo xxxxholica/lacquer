@@ -271,6 +271,12 @@ export function ContextPlayerPane({
           </span>
         </div>
 
+        {selectedNode.sourceType === "itunes" ? (
+          <p className="mt-1.5 font-mono text-[9px] text-[#888888] tracking-wide">
+            Preview provided courtesy of iTunes.
+          </p>
+        ) : null}
+
         {mediaError && isSelectedActiveDeck ? (
           <p className="mt-2 px-2.5 py-1.5 border border-[#111111] bg-[#FAFAFA] text-[11px] text-[#111111] leading-snug">
             {mediaError}

@@ -15,8 +15,6 @@ export const SAMPLE_DISC: LacquerDisc = {
       year: "1978",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/d6/e6/fa/d6e6fa52-6aba-4a88-7f05-9d9d58b8697c/jacket_MHXX02924B00Z_550.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/80/45/bb/8045bbcc-abf4-a6c8-651a-9e51ed5a7d4b/mzaf_1500586341624241487.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E6%9D%B1%E9%A2%A8-2018-bob-ludwig-remastering/1537214553?i=1537214800&uo=4",
       isRoot: true,
@@ -32,8 +30,6 @@ export const SAMPLE_DISC: LacquerDisc = {
       year: "1973",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/4f/e5/f5/4fe5f511-462e-e87b-0711-d4e42809fb17/dj.goshfswo.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/05/bc/d1/05bcd144-2db9-5e43-a4a9-1bd33cf7d169/mzaf_7915628022145635448.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/chameleon/158571524?i=158571527&uo=4",
       isRoot: true,
@@ -49,8 +45,6 @@ export const SAMPLE_DISC: LacquerDisc = {
       year: "1982",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/02/00/80/02008012-5d68-8acb-5100-421d68341a37/jacket_MHXX03035B00Z_550.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d4/55/71/d4557192-9d5d-2fe7-a68d-9932e88abff2/mzaf_15349972999529129006.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E3%82%B9%E3%83%9D%E3%83%BC%E3%83%84%E3%83%9E%E3%83%B3-2019-remastering/1537219320?i=1537219358&uo=4",
       isRoot: false,
@@ -66,8 +60,6 @@ export const SAMPLE_DISC: LacquerDisc = {
       year: "2001",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fd/4a/77/fd4a77db-0ebc-d043-41a2-f32fa1bb0fb4/dj.qrikkdwj.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/df/43/5b/df435bbf-129a-ec94-cebb-8c83e3a261e2/mzaf_13417326183095861767.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/digital-love/697194953?i=697195633&uo=4",
       isRoot: false,
@@ -83,8 +75,6 @@ export const SAMPLE_DISC: LacquerDisc = {
       year: "1996",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/a1/35/fe/a135fe18-654d-9f23-4235-c06614add855/886447942017.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/69/a8/60/69a860a4-22e0-acf2-ee5e-0ee2adc6911e/mzaf_13346004038842782241.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/virtual-insanity/1479062290?i=1479062292&uo=4",
       isRoot: false,
@@ -100,8 +90,6 @@ export const SAMPLE_DISC: LacquerDisc = {
       year: "1996",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/41/2a/6b/412a6bcb-68ac-e2f1-9598-198ffa36cdaf/00602567908593.rgb.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c3/d5/9e/c3d59ea5-53f2-7f66-2e7f-67448e9b746b/mzaf_5987337124879944842.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E3%83%8A%E3%82%A4%E3%83%88%E3%82%AF%E3%83%AB%E3%83%BC%E3%82%B8%E3%83%B3%E3%82%B0/1416941115?i=1416941921&uo=4",
       isRoot: false,
@@ -117,8 +105,6 @@ export const SAMPLE_DISC: LacquerDisc = {
       year: "2000",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/66/37/f2/6637f21a-7a52-6072-62af-6009a6f5bd48/dj.nssfghzp.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c0/f3/46/c0f34688-f5ae-7d61-9b81-89ebb3724f74/mzaf_15300152028185973584.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E3%82%A8%E3%82%A4%E3%83%AA%E3%82%A2%E3%83%B3%E3%82%BA/258411790?i=258412002&uo=4",
       isRoot: false,
@@ -134,8 +120,6 @@ export const SAMPLE_DISC: LacquerDisc = {
       year: "2007",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/a1/05/e8/a105e8d8-daa5-2b54-2f09-dc73c2360cc5/mzi.wswbjqwq.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f4/ba/fd/f4bafd28-789a-e59c-1da0-1df44c0466cb/mzaf_3651179752737272573.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E3%83%8A%E3%82%A4%E3%83%88%E3%83%95%E3%82%A3%E3%83%83%E3%82%B7%E3%83%B3%E3%82%B0%E3%82%A4%E3%82%BA%E3%82%B0%E3%83%83%E3%83%89/271055202?i=271055658&uo=4",
       isRoot: false,
@@ -151,8 +135,6 @@ export const SAMPLE_DISC: LacquerDisc = {
       year: "2006",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/cf/cb/2b/cfcb2b72-c7a5-b4af-e227-46d341a3e3f2/Luv_sic_Hexjaket.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/46/11/58/461158e3-9eab-b387-7e18-4ce169e44de0/mzaf_496594176256537285.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/luv-sic-pt2/1361503700?i=1361503704&uo=4",
       isRoot: false,
@@ -168,8 +150,6 @@ export const SAMPLE_DISC: LacquerDisc = {
       year: "2015",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/8c/45/cd/8c45cd2f-1145-0746-4fd0-e526bf3c73a9/4538182529881.png/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/5e/b5/6c/5eb56cf1-064c-a75c-f1f5-aa51d98fdac8/mzaf_4200741891356009412.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/orphans/994807575?i=994807588&uo=4",
       isRoot: false,

@@ -18,8 +18,6 @@ const AMBIENT_PRESS_DISC: LacquerDisc = {
       year: "1983",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music123/v4/2e/0d/50/2e0d5074-77f0-e0a6-afcf-edb001499088/19UMGIM40901.rgb.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7e/64/6c/7e646c3a-9062-5efd-f95f-1bd366ac212c/mzaf_4833788085702600117.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/an-ending-ascent/1462265861?i=1462266178&uo=4",
       isRoot: true,
@@ -35,8 +33,6 @@ const AMBIENT_PRESS_DISC: LacquerDisc = {
       year: "1990",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/76/cd/61/76cd61e7-0714-dce5-c48e-0f05f8fcb84b/652637001280.png/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/2f/32/ee/2f32ee9d-10cd-459e-b451-abaf4a49b803/mzaf_16630779446858414543.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/heaven-or-las-vegas/258198881?i=258200075&uo=4",
       isRoot: true,
@@ -52,8 +48,6 @@ const AMBIENT_PRESS_DISC: LacquerDisc = {
       year: "1998",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/9f/58/ae/9f58ae3d-fdb9-43e8-fae7-2193e1e66feb/0801061005535.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/05/3c/35/053c351e-32c9-1ed0-02ee-cf99ef30f5b7/mzaf_1776941864938468238.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/roygbiv/1439873053?i=1439873063&uo=4",
       isRoot: false,
@@ -69,8 +63,6 @@ const AMBIENT_PRESS_DISC: LacquerDisc = {
       year: "1999",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music111/v4/34/1b/e8/341be8ab-3d6f-d656-58dc-70eacd39aaa1/190295816452.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d0/4a/4f/d04a4f74-b944-6b77-6b67-8d07d3fd06e8/mzaf_15870523033875768168.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/energy-flow/1224276409?i=1224276419&uo=4",
       isRoot: false,
@@ -86,8 +78,6 @@ const AMBIENT_PRESS_DISC: LacquerDisc = {
       year: "2001",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/95/35/8d/95358d64-b61e-aa24-d40d-2e7051dc5e78/5056818811784.png/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c9/f7/c2/c9f7c2cd-54d8-a518-cb79-b38f669fa2de/mzaf_6341687369056057941.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/avril-14th/6816158057?i=6816158276&uo=4",
       isRoot: false,
@@ -103,8 +93,6 @@ const AMBIENT_PRESS_DISC: LacquerDisc = {
       year: "1999",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/f7/34/fd/f734fd6c-aeca-8052-825c-706d1c665a8b/190296941856.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8d/e0/46/8de0466b-dbaa-6f50-60be-6167b6122173/mzaf_1369980178126299888.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/svefn-g-englar/1447442814?i=1447442935&uo=4",
       isRoot: false,
@@ -173,8 +161,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       year: "1959",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music/7f/9f/d6/mzi.vtnaewef.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/54/e8/0a/54e80a8b-1d60-6b59-e908-6fd65c4ff783/mzaf_2469862574651846302.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/so-what/268443092?i=268443097&uo=4",
       isRoot: true,
@@ -190,8 +176,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       year: "1972",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/29/3a/92/293a9224-329d-3ede-ed4c-caba1c045e97/00602547215086.rgb.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/55/05/a3/5505a361-4642-6c76-cba5-85c1c9e4364b/mzaf_9734669526599895887.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/superstition-single-version/1446742602?i=1446742833&uo=4",
       isRoot: true,
@@ -207,8 +191,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       year: "1972",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music/dc/32/10/mzi.klqvbtdi.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/64/f4/2d/64f42d75-c5c9-a213-f9b5-b89cdd3e5265/mzaf_974789800734436006.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/whats-going-on/252137482?i=252137613&uo=4",
       isRoot: true,
@@ -224,8 +206,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       year: "1993",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/d1/90/11/d1901153-4595-7f2f-12d2-661be9eef883/012414149022.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1b/1a/f2/1b1af283-3a8d-71ce-79a9-7c6ebdb26ca4/mzaf_8096826353053836454.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/electric-relaxation/265670545?i=265670650&uo=4",
       isRoot: false,
@@ -241,8 +221,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       year: "1997",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/1c/be/a6/1cbea6f2-67f0-224a-3d4f-53e041088c78/07UMGIM09528.rgb.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/92/99/20/929920af-4d3c-ddac-6b77-f6a1e014a933/mzaf_7453165360134479806.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/on-on-jazz-mix/1452803889?i=1452804112&uo=4",
       isRoot: false,
@@ -258,8 +236,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       year: "2000",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/fd/be/cd/fdbecdf2-5bf5-09fc-8fab-6e93250ebda4/13ULAIM54464.rgb.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7b/cf/73/7bcf7371-4602-7fc5-1abb-271ad12793cd/mzaf_14567856399701536994.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/untitled-how-does-it-feel/1440841365?i=1440841917&uo=4",
       isRoot: false,
@@ -275,8 +251,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       year: "2012",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/7a/e0/c1/7ae0c11b-aca9-0c42-b2a4-7d73c36a88dd/17UM1IM51714.rgb.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d9/8b/a5/d98ba5f5-69dd-28e1-06bf-d4e83c360499/mzaf_8786862465811947340.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/afro-blue-feat-%E3%82%A8%E3%83%AA%E3%82%AB-%E3%83%90%E3%83%89%E3%82%A5/1440767998?i=1440768160&uo=4",
       isRoot: false,
@@ -292,8 +266,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       year: "2015",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/0a/e8/0c/0ae80cc1-e4c2-5e14-4dc2-3dfefb013896/5054429007756.png/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1d/31/62/1d3162b7-750a-117c-aff8-f81a6b644f7c/mzaf_17255235749372432606.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/them-changes/1197789099?i=1197789431&uo=4",
       isRoot: false,
@@ -383,8 +355,6 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       year: "1991",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/4c/e1/51/4ce15131-7ac5-daf5-bf62-0202f27d691d/887830015998.png/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/48/37/31/483731b0-de99-45c3-6cdf-4afbf54f675a/mzaf_4046142214891948322.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/only-shallow/1556921230?i=1556921231&uo=4",
       isRoot: true,
@@ -400,8 +370,6 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       year: "1995",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/9a/26/3b/9a263bc6-cebd-04df-c362-2a0868d277dd/00602557728743.rgb.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/37/d2/fa/37d2fa61-9b95-fb80-6750-029d6b2b20ee/mzaf_2942346343267010092.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E3%83%AD%E3%83%93%E3%83%B3%E3%82%BD%E3%83%B3/1440863443?i=1440863568&uo=4",
       isRoot: true,
@@ -417,8 +385,6 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       year: "1997",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/07/60/ba/0760ba0f-148c-b18f-d0ff-169ee96f3af5/634904078164.png/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/67/6c/04/676c04b5-624a-6101-2d63-dc9c971e2a4e/mzaf_680078368934998544.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/paranoid-android/1097861387?i=1097861770&uo=4",
       isRoot: false,
@@ -434,8 +400,6 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       year: "1999",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/22/26/c1/2226c1c3-b067-ddb5-2c34-131b69e1974f/00094631426452.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d3/3e/be/d33ebe4b-c6d9-190d-353f-914edaa940f3/mzaf_17969666470971957563.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E9%80%8F%E6%98%8E%E5%B0%91%E5%A5%B3/720415139?i=720415455&uo=4",
       isRoot: false,
@@ -451,8 +415,6 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       year: "2001",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/fe/b2/29/feb22910-7196-6b15-7e84-72e1f5894839/mzi.xorshvdi.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/66/0c/a5/660ca5a8-ffb6-a027-5ed5-796e8929f865/mzaf_2404167768146114626.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E3%81%B0%E3%82%89%E3%81%AE%E8%8A%B1-%E3%83%99%E3%82%B9%E3%83%88-%E3%82%AA%E3%83%96-%E3%81%8F%E3%82%8B%E3%82%8A-remastered/169203402?i=169204256&uo=4",
       isRoot: false,
@@ -468,8 +430,6 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       year: "2007",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/9c/9a/71/9c9a7162-ced4-73fe-fd49-0ff49adfe6f8/16UMGIM24346.rgb.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ef/e7/ea/efe7ea58-6015-5933-2376-f568ba7d47e3/mzaf_2297423250245118924.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E8%8B%A5%E8%80%85%E3%81%AE%E3%81%99%E3%81%B9%E3%81%A6/1445122840?i=1445123113&uo=4",
       isRoot: false,
@@ -485,8 +445,6 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       year: "2014",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/72/9b/9d/729b9d62-adde-2ae0-29d6-210acb6d540e/UKDZ0159.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/62/56/d3/6256d3fc-2627-62de-0b35-258b3ac35616/mzaf_8257460963733878755.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E3%82%AF%E3%83%AD%E3%83%8E%E3%82%B9%E3%82%BF%E3%82%B7%E3%82%B9/926192006?i=926192009&uo=4",
       isRoot: false,
@@ -502,8 +460,6 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       year: "2023",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/ff/6b/19/ff6b1924-6db1-3151-a724-8d00c0f4c204/4547366642537.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/50/75/90/5075902c-9f2a-2cc3-78eb-93b34653048c/mzaf_5747242474621568451.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/more-than-words/1702627143?i=1702627144&uo=4",
       isRoot: false,
@@ -593,8 +549,6 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       year: "1977",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/57/a1/ff/57a1ff39-eb23-40d9-1e91-f8fcc923f4a9/CRCPX-20462.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/68/92/2b/68922b06-4c92-0f91-0660-3f78b7d03be2/mzaf_17098287226750890228.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E9%83%BD%E4%BC%9A/1481213369?i=1481213374&uo=4",
       isRoot: true,
@@ -610,8 +564,6 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       year: "1979",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/4e/96/c5/4e96c53f-0e15-e1f6-e21e-86b85f52e389/PA00204088_0_234545_jacket.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e1/28/78/e1287879-74f1-660b-34b7-ad323a612056/mzaf_16413173230631267645.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E7%9C%9F%E5%A4%9C%E4%B8%AD%E3%81%AE%E3%83%89%E3%82%A2-stay-with-me/1858846278?i=1858846444&uo=4",
       isRoot: true,
@@ -627,8 +579,6 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       year: "1981",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/cd/dc/c3/cddcc3d7-da09-a677-41ac-cf8bda380ed5/09UMGIM17886.rgb.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a9/be/12/a9be12c0-72ac-8a72-dbef-e5d97388bc96/mzaf_1202357109782911939.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E3%83%86%E3%83%AC%E3%83%95%E3%82%A9%E3%83%B3-%E3%83%8A%E3%83%B3%E3%83%90%E3%83%BC/1443304405?i=1443304750&uo=4",
       isRoot: false,
@@ -644,8 +594,6 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       year: "1983",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/1b/0a/a5/1b0aa567-2de3-0171-d2de-e8617c488eb7/mzi.jremuqwf.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/df/cc/5b/dfcc5be6-8b38-05d2-7385-3b146be35999/mzaf_15811032001759447793.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E6%82%B2%E3%81%97%E3%81%BF%E3%81%8C%E3%81%A8%E3%81%BE%E3%82%89%E3%81%AA%E3%81%84/142508061?i=142542806&uo=4",
       isRoot: false,
@@ -661,8 +609,6 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       year: "1998",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/8d/d6/15/8dd6156c-2220-d9cd-8992-1dd0884555cc/00602567241942.rgb.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c5/7d/8d/c57d8dc8-76f6-9bd0-bcc9-874500c7f022/mzaf_9292677333325369957.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/automatic/1444899395?i=1444899623&uo=4",
       isRoot: false,
@@ -678,8 +624,6 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       year: "2016",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/2f/b1/4f/2fb14f9b-3a26-a46c-d6fd-e9b158ac6aff/4538182601471_cov.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7a/21/de/7a21de6f-201d-6d73-2b72-d590feeb28bf/mzaf_16574169985135412643.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/stay-tune/1069826564?i=1069826578&uo=4",
       isRoot: false,
@@ -695,8 +639,6 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       year: "2021",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/d6/75/4f/d6754fcb-b2e8-db66-b51f-8b142ac75132/21UMGIM23568.rgb.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/28/08/11/280811c3-6db0-bd34-24a1-9b9ce39cf760/mzaf_14527659488847229126.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E3%81%8D%E3%82%89%E3%82%8A/1564752132?i=1564752145&uo=4",
       isRoot: false,
@@ -786,8 +728,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       year: "1981",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music/v4/8b/c2/3f/8bc23f64-beec-8359-64a8-3431c4a34f76/5099996605257_1417x1417_300dpi.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e6/69/da/e669dabc-8a9d-b7af-534c-155e5f91400c/mzaf_7307715300620660720.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/computer-love-2009-remaster/726287427?i=726287675&uo=4",
       isRoot: true,
@@ -803,8 +743,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       year: "1996",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/f9/27/35/f92735a8-de04-c1cf-6b17-7eb68f68c7e8/14UMGIM33773.rgb.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/55/7b/2d/557b2df8-3592-e1d3-5e49-12fa0c80cf82/mzaf_17812663078551126252.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/born-slippy-nuxx/1445883589?i=1445884058&uo=4",
       isRoot: true,
@@ -820,8 +758,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       year: "1997",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/bf/d7/f3/bfd7f3d5-87ff-63d6-7de3-b1664af2a9d5/jacket_KSXX00135B00Z_550.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/85/82/2e/85822eba-6868-88c5-d022-2109c82e000d/mzaf_13551632077949982282.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/shangri-la/1536472826?i=1536472830&uo=4",
       isRoot: false,
@@ -837,8 +773,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       year: "2007",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/4d/6e/36/4d6e3651-20a1-93b9-1f43-3fa5860e64e9/TKCA-73325.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/85/2a/f0/852af099-32ff-524a-8ca0-1fea43d16eca/mzaf_16000420243985547011.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E3%83%9D%E3%83%AA%E3%83%AA%E3%82%BA%E3%83%A0/657666068?i=657666313&uo=4",
       isRoot: false,
@@ -854,8 +788,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       year: "2012",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/57/c2/7b/57c27bda-6cfc-d294-ed77-123e8477ce78/12UMGIM53710.rgb.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/9e/27/8f/9e278faa-36e0-198e-7e10-55cc90d92e24/mzaf_11528538949773970474.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/latch-feat-sam-smith/6827175301?i=6827175317&uo=4",
       isRoot: false,
@@ -871,8 +803,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       year: "2012",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/33/73/42/337342ba-f13e-a6d0-74fa-96f4b5f5bbb6/190296266744.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e3/04/09/e3040902-7383-de4c-9ce5-fb5e89dfb95c/mzaf_5735025699448487754.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/%E6%B0%B4%E6%98%9F-feat-%E3%82%AA%E3%83%8E%E3%83%9E%E3%83%88%E3%83%9A%E5%A4%A7%E8%87%A3/1605976541?i=1605976546&uo=4",
       isRoot: false,
@@ -888,8 +818,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       year: "2016",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/7f/7e/e5/7f7ee593-6ce6-254a-3325-789f95c3c5fb/653738346720.png/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/cf/5c/4d/cf5c4d86-f943-0dbb-d36e-364f8815b171/mzaf_14508707223216824965.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/shelter/6800831451?i=6800831452&uo=4",
       isRoot: false,
@@ -905,8 +833,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       year: "2021",
       artworkUrl:
         "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/b0/9c/b7/b09cb72c-cca9-5d66-bc9d-a9b5e5f86b22/5054197236389.jpg/600x600bb.jpg",
-      previewUrl:
-        "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b7/52/49/b75249d5-f30c-15bd-b6b6-2b2592a8273f/mzaf_16220054371150220513.plus.aac.p.m4a",
       externalUrl:
         "https://music.apple.com/jp/album/delilah-pull-me-out-of-this/1640463893?i=1640463908&uo=4",
       isRoot: false,
