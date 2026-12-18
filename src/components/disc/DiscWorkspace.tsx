@@ -24,6 +24,7 @@ import { ContextPlayerPane } from "@/components/player/ContextPlayerPane";
 import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { consumeSkipDiscIntro, markSkipDiscIntro } from "@/lib/discIntroState";
+import { formatFeaturedTrackLine } from "@/lib/featuredTrack";
 import {
   formatCreatedDiscPath,
   formatDiscHref,
@@ -479,11 +480,6 @@ export function DiscWorkspace({
     router.push(formatCreatedDiscPath(forked.id));
   }, [disc, forkDiscAsMine, router, stopPlayback]);
 
-  const handleDeleteDisc = useCallback(() => {
-    setProfileOpen(false);
-    router.push("/");
-  }, [router]);
-
   const canSaveExternal = Boolean(
     resolvedReadOnly &&
       resolvedDisc &&
@@ -598,7 +594,7 @@ export function DiscWorkspace({
           <HeaderBar
             username={disc.username}
             avatarUrl={disc.avatarUrl}
-            bio={disc.bio}
+            featuredTrackLabel={formatFeaturedTrackLine(disc)}
             activeView="cd"
             readOnly={isReadOnly}
             routeRef={effectiveRouteRef}
@@ -679,11 +675,6 @@ export function DiscWorkspace({
               handleSelectTrack(nodeId);
             }}
             onForkDisc={isReadOnly ? handleForkDisc : undefined}
-            onDeleteDisc={
-              !isReadOnly && activeDiscId && !isDraftUnsaved
-                ? handleDeleteDisc
-                : undefined
-            }
             onUsernameChanged={handleUsernameChanged}
           />
         </>

@@ -21,8 +21,8 @@ type HeaderView = "cd" | "qr";
 interface HeaderBarProps {
   username: string;
   avatarUrl?: string;
-  bio?: string;
-  /** Viewing someone else's disc (no "write a disc note" prompt) */
+  featuredTrackLabel?: string;
+  /** Viewing someone else's disc */
   readOnly: boolean;
   activeView: HeaderView;
   /** Explicit route target for CD / QR / profile links */
@@ -41,7 +41,7 @@ interface HeaderBarProps {
 export function HeaderBar({
   username,
   avatarUrl,
-  bio,
+  featuredTrackLabel,
   readOnly,
   activeView,
   routeRef,
@@ -68,8 +68,7 @@ export function HeaderBar({
       ? formatSharedDiscProfilePath(sharedPayload)
       : formatProfileModalPath(username);
 
-  const bioText = bio?.trim();
-  const bioLine = bioText || (readOnly ? "" : "この盤のコメントを書く");
+  const featuredText = featuredTrackLabel?.trim() ?? "";
 
   const triggerClass = `group px-1.5 py-0.5 border inline-flex items-center gap-1.5 min-w-0 max-w-full text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
     isProfileOpen
@@ -88,28 +87,24 @@ export function HeaderBar({
       <span className="font-mono text-xs font-bold tracking-wider whitespace-nowrap shrink-0">
         @{username}
       </span>
-      {bioLine ? (
+      {featuredText ? (
         <span
           className={`hidden md:block min-w-0 truncate text-[11px] ${
-            isProfileOpen
-              ? "text-white/75"
-              : bioText
-                ? "text-[#666666]"
-                : "text-[#999999]"
+            isProfileOpen ? "text-white/75" : "text-[#666666]"
           }`}
         >
           <span aria-hidden="true" className="mr-1.5">
-            —
+            ♪
           </span>
-          {bioLine}
+          {featuredText}
         </span>
       ) : null}
     </>
   );
 
   const profileLabel = readOnly
-    ? `@${username} のプロフィールを開く`
-    : `@${username} のプロフィール・設定を開く`;
+    ? `@${username} のCD情報を開く`
+    : `@${username} のCD情報・装丁を開く`;
 
   return (
     <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2.5 relative shrink-0 z-40">
@@ -132,7 +127,7 @@ export function HeaderBar({
               aria-haspopup="dialog"
               aria-expanded={isProfileOpen}
               aria-label={profileLabel}
-              title={bioText || undefined}
+              title={featuredText ? `♪ ${featuredText}` : undefined}
               className={triggerClass}
             >
               {triggerContent}
@@ -141,7 +136,7 @@ export function HeaderBar({
             <Link
               href={profileLinkHref}
               aria-label={profileLabel}
-              title={bioText || undefined}
+              title={featuredText ? `♪ ${featuredText}` : undefined}
               className={triggerClass}
             >
               {triggerContent}

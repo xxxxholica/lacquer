@@ -49,7 +49,7 @@ before(async () => {
 });
 
 describe("discRepository (CREATED / SAVED)", () => {
-  it("複数の CREATED ディスクを作成・更新・削除でき、プロフィール変更が全盤へ同期される", () => {
+  it("複数の CREATED ディスクを作成・更新・削除でき、盤ごとの名前とアイコンが独立して保持される", () => {
     const storage = createMemoryStorage();
     let updateCount = 0;
     const repo = new repoMod.LocalStorageDiscRepository({
@@ -59,14 +59,20 @@ describe("discRepository (CREATED / SAVED)", () => {
       },
     });
 
-    const first = repo.saveCreatedDisc("disc_one", makeDisc({ bio: "1枚目" }));
-    const second = repo.saveCreatedDisc("disc_two", makeDisc({ bio: "2枚目" }));
+    const first = repo.saveCreatedDisc(
+      "disc_one",
+      makeDisc({ username: "first_side", avatarUrl: "preset:vinyl", bio: "1枚目" })
+    );
+    const second = repo.saveCreatedDisc(
+      "disc_two",
+      makeDisc({ username: "second_side", avatarUrl: "preset:grid", bio: "2枚目" })
+    );
 
     assert.equal(repo.listCreatedDiscs().length, 2);
     assert.equal(repo.findCreatedDiscById(first.id)?.disc.bio, "1枚目");
     assert.equal(repo.findCreatedDiscById(second.id)?.disc.bio, "2枚目");
 
-    // Updating username & avatar on one disc syncs profile across all CREATED discs
+    // Updating username & avatar on one disc keeps other CREATED discs independent
     repo.saveCreatedDisc(
       "disc_two",
       makeDisc({
@@ -75,17 +81,18 @@ describe("discRepository (CREATED / SAVED)", () => {
         bio: "2枚目改訂",
       })
     );
-    const afterSync = repo.listCreatedDiscs();
     assert.equal(repo.loadProfile().username, "kuro_dj");
-    assert.equal(repo.loadProfile().avatarUrl, "preset:wave");
-    assert.equal(afterSync.every((e) => e.disc.username === "kuro_dj"), true);
-    assert.equal(
-      afterSync.every((e) => e.disc.avatarUrl === "preset:wave"),
-      true
-    );
-    // Per-disc bio remains independent
+    assert.equal(repo.findCreatedDiscById("disc_one")?.disc.username, "first_side");
+    assert.equal(repo.findCreatedDiscById("disc_one")?.disc.avatarUrl, "preset:vinyl");
     assert.equal(repo.findCreatedDiscById("disc_one")?.disc.bio, "1枚目");
+    assert.equal(repo.findCreatedDiscById("disc_two")?.disc.username, "kuro_dj");
+    assert.equal(repo.findCreatedDiscById("disc_two")?.disc.avatarUrl, "preset:wave");
     assert.equal(repo.findCreatedDiscById("disc_two")?.disc.bio, "2枚目改訂");
+
+    // New drafts inherit the most recent handle and receive a random preset icon
+    const draft = repo.createDraftDisc();
+    assert.equal(draft.disc.username, "kuro_dj");
+    assert.match(draft.disc.avatarUrl ?? "", /^preset:(vinyl|wave|grid|prism|needle|ring)$/);
 
     // Delete one disc without affecting the other
     assert.equal(repo.deleteCreatedDisc("disc_one"), true);

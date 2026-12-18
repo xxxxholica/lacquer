@@ -7,6 +7,11 @@ import {
   type CaseColorId,
   type CoverStyleId,
 } from "./discTheme.ts";
+import {
+  DEFAULT_FEATURED_LABEL,
+  isFeaturedLabelId,
+  type FeaturedLabelId,
+} from "./featuredTrack.ts";
 import { isValidHandle } from "./handle.ts";
 import { AVATAR_PRESET_IDS, isValidItunesTrackId, type AvatarPresetId } from "./urlSafety.ts";
 import { YOUTUBE_ID_REGEX } from "./youtube.ts";
@@ -43,6 +48,10 @@ export interface PortableDiscV1 {
   a?: AvatarPresetId;
   cc?: CaseColorId;
   cv?: CoverStyleId;
+  /** Optional 0-based index of the favorite / lead track in `n` (omitted when 0) */
+  ft?: number;
+  /** Optional editorial caption preset for the featured track (omitted when default) */
+  fl?: FeaturedLabelId;
   n: PortableTrackNode[];
   e: PortableEdge[];
 }
@@ -52,7 +61,7 @@ export type PortableValidationResult =
   | { success: false; error: string };
 
 const AVATAR_PRESET_SET = new Set<string>(AVATAR_PRESET_IDS);
-const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "cc", "cv", "n", "e"]);
+const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "cc", "cv", "ft", "fl", "n", "e"]);
 const ALLOWED_TRACK_KEYS = new Set(["s", "id", "r", "m"]);
 const ALLOWED_EDGE_KEYS = new Set(["f", "t", "c", "m"]);
 const HASH_PAYLOAD_REGEX = /^v1\.([A-Za-z0-9_-]{1,16380})$/;
@@ -167,6 +176,31 @@ export function validatePortableDisc(input: unknown): PortableValidationResult {
 
   if (!Array.isArray(input.n) || input.n.length > MAX_PORTABLE_TRACKS) {
     return { success: false, error: `曲リストは最大${MAX_PORTABLE_TRACKS}曲までです` };
+  }
+
+  let featuredTrackIndex: number | undefined;
+  if (input.ft !== undefined) {
+    if (
+      typeof input.ft !== "number" ||
+      !Number.isInteger(input.ft) ||
+      input.ft < 0 ||
+      input.ft >= input.n.length
+    ) {
+      return { success: false, error: "お気に入り曲の指定が不正です" };
+    }
+    if (input.ft > 0) {
+      featuredTrackIndex = input.ft;
+    }
+  }
+
+  let featuredLabel: FeaturedLabelId | undefined;
+  if (input.fl !== undefined) {
+    if (!isFeaturedLabelId(input.fl)) {
+      return { success: false, error: "お気に入り曲のラベル指定が不正です" };
+    }
+    if (input.fl !== DEFAULT_FEATURED_LABEL) {
+      featuredLabel = input.fl;
+    }
   }
 
   const rawTracks: PortableTrackNode[] = [];
@@ -302,6 +336,8 @@ export function validatePortableDisc(input: unknown): PortableValidationResult {
     ...(avatar ? { a: avatar } : {}),
     ...(caseColor ? { cc: caseColor } : {}),
     ...(coverStyle ? { cv: coverStyle } : {}),
+    ...(featuredTrackIndex !== undefined ? { ft: featuredTrackIndex } : {}),
+    ...(featuredLabel ? { fl: featuredLabel } : {}),
     n: normalizedTracks,
     e: normalizedEdges,
   };
@@ -379,6 +415,20 @@ export function toPortableDisc(disc: LacquerDisc): PortableDiscV1 {
       ? disc.coverStyle
       : undefined;
 
+  const featuredIndex =
+    disc.featuredNodeId !== undefined
+      ? indexById.get(disc.featuredNodeId)
+      : undefined;
+  const canonicalFeaturedIndex =
+    featuredIndex !== undefined && featuredIndex > 0
+      ? featuredIndex
+      : undefined;
+  const featuredLabel =
+    isFeaturedLabelId(disc.featuredLabel) &&
+    disc.featuredLabel !== DEFAULT_FEATURED_LABEL
+      ? disc.featuredLabel
+      : undefined;
+
   const bio = disc.bio?.trim().slice(0, MAX_PORTABLE_BIO_LENGTH);
   const candidate: PortableDiscV1 = {
     v: PORTABLE_DISC_VERSION,
@@ -387,6 +437,10 @@ export function toPortableDisc(disc: LacquerDisc): PortableDiscV1 {
     ...(avatarPreset ? { a: avatarPreset } : {}),
     ...(caseColor ? { cc: caseColor } : {}),
     ...(coverStyle ? { cv: coverStyle } : {}),
+    ...(canonicalFeaturedIndex !== undefined
+      ? { ft: canonicalFeaturedIndex }
+      : {}),
+    ...(featuredLabel ? { fl: featuredLabel } : {}),
     n: tracks,
     e: edges,
   };

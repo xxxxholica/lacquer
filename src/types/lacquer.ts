@@ -1,4 +1,5 @@
 import type { CaseColorId, CoverStyleId } from "../lib/discTheme";
+import type { FeaturedLabelId } from "../lib/featuredTrack";
 
 type SourceType = "itunes" | "youtube";
 
@@ -34,6 +35,10 @@ export interface LacquerDisc {
   avatarUrl?: string;
   caseColor?: CaseColorId;
   coverStyle?: CoverStyleId;
+  /** Optional ID of the user's favorite / lead track on this disc (defaults to nodes[0]) */
+  featuredNodeId?: string;
+  /** Optional editorial caption preset for the featured track (defaults to "favorite") */
+  featuredLabel?: FeaturedLabelId;
   nodes: TrackNode[];
   edges: LacquerEdge[];
   updatedAt: string;

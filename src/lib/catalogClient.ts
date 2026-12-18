@@ -384,12 +384,19 @@ export async function hydratePortableDisc(
     note: edge.m ?? "",
   }));
 
+  const featuredNodeId =
+    portable.ft !== undefined && nodes[portable.ft]
+      ? nodes[portable.ft].id
+      : undefined;
+
   return {
     username: portable.u,
     bio: portable.b ?? "",
     avatarUrl: portable.a ? `preset:${portable.a}` : undefined,
     ...(portable.cc ? { caseColor: portable.cc } : {}),
     ...(portable.cv ? { coverStyle: portable.cv } : {}),
+    ...(featuredNodeId ? { featuredNodeId } : {}),
+    ...(portable.fl ? { featuredLabel: portable.fl } : {}),
     nodes,
     edges,
     updatedAt: nowIso,

@@ -6,7 +6,12 @@ import {
   MAX_ROOT_GROOVES,
 } from "../constants/presets.ts";
 import { hasAnyCycle, normalizeOrphanRoots } from "./dag.ts";
-import { CASE_COLOR_IDS, COVER_STYLE_IDS } from "./discTheme.ts";
+import {
+  CASE_COLOR_IDS,
+  COVER_STYLE_IDS,
+  normalizeLegacyCoverStyle,
+} from "./discTheme.ts";
+import { FEATURED_LABEL_IDS } from "./featuredTrack.ts";
 import { isValidHandle } from "./handle.ts";
 import {
   isSafeAvatarUrl,
@@ -105,7 +110,12 @@ const LacquerDiscSchema = z
     bio: z.string().max(160).optional(),
     avatarUrl: optionalAvatarUrlSchema,
     caseColor: z.enum(CASE_COLOR_IDS).optional(),
-    coverStyle: z.enum(COVER_STYLE_IDS).optional(),
+    coverStyle: z.preprocess(
+      normalizeLegacyCoverStyle,
+      z.enum(COVER_STYLE_IDS).optional()
+    ),
+    featuredNodeId: z.string().trim().min(1).max(64).optional(),
+    featuredLabel: z.enum(FEATURED_LABEL_IDS).optional(),
     nodes: z
       .array(TrackNodeSchema)
       .max(MAX_DISC_GROOVES, `曲数は最大${MAX_DISC_GROOVES}曲までです`),
@@ -202,12 +212,22 @@ export function validateDiscObject(input: unknown): DiscValidationResult {
     };
   }
 
+  const validFeaturedNodeId =
+    parsed.data.featuredNodeId &&
+    normalizedNodes.some((n) => n.id === parsed.data.featuredNodeId)
+      ? parsed.data.featuredNodeId
+      : undefined;
+
   const normalized: LacquerDisc = {
     username: parsed.data.username,
     bio: parsed.data.bio,
     avatarUrl: parsed.data.avatarUrl,
     ...(parsed.data.caseColor ? { caseColor: parsed.data.caseColor } : {}),
     ...(parsed.data.coverStyle ? { coverStyle: parsed.data.coverStyle } : {}),
+    ...(validFeaturedNodeId ? { featuredNodeId: validFeaturedNodeId } : {}),
+    ...(parsed.data.featuredLabel
+      ? { featuredLabel: parsed.data.featuredLabel }
+      : {}),
     nodes: normalizedNodes,
     updatedAt: parsed.data.updatedAt,
     edges: normalizedEdges,

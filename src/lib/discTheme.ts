@@ -14,11 +14,8 @@ export const COVER_STYLE_IDS = [
   "collage",
   "single",
   "jp-obi",
-  "washi-wave",
-  "ukiyo-moon",
-  "showa-grid",
-  "vinyl-groove",
-  "promo-stamp",
+  "framed-print",
+  "cd-disc",
 ] as const;
 
 export type CoverStyleId = (typeof COVER_STYLE_IDS)[number];
@@ -28,6 +25,19 @@ export const DEFAULT_COVER_STYLE: CoverStyleId = "collage";
 
 const CASE_COLOR_SET = new Set<string>(CASE_COLOR_IDS);
 const COVER_STYLE_SET = new Set<string>(COVER_STYLE_IDS);
+
+/**
+ * Maps retired cover IDs (from earlier drafts) to their current artwork-first
+ * equivalents so previously stored local discs never break.
+ */
+const LEGACY_COVER_STYLE_MAP: Readonly<Record<string, CoverStyleId>> = {
+  "washi-wave": "framed-print",
+  "ukiyo-moon": "framed-print",
+  "showa-grid": "framed-print",
+  "vinyl-groove": "cd-disc",
+  "vinyl-window": "cd-disc",
+  "promo-stamp": "single",
+};
 
 export interface CaseColorSpec {
   id: CaseColorId;
@@ -249,8 +259,6 @@ export interface CoverStyleSpec {
   id: CoverStyleId;
   label: string;
   description: string;
-  /** Uses track artworks from the disc rather than a standalone monochrome illustration */
-  usesTrackArtworks: boolean;
   /** Uses a vertical Japanese left-edge Obi strip instead of the bottom horizontal obi */
   usesVerticalObi: boolean;
 }
@@ -260,56 +268,30 @@ export const COVER_STYLE_SPECS: Record<CoverStyleId, CoverStyleSpec> = {
     id: "collage",
     label: "コラージュ",
     description: "収録曲ジャケの4枚構成",
-    usesTrackArtworks: true,
     usesVerticalObi: false,
   },
   single: {
     id: "single",
     label: "シングル",
-    description: "1曲目のジャケを大きく表示",
-    usesTrackArtworks: true,
+    description: "1曲目のジャケを全面表示",
     usesVerticalObi: false,
   },
   "jp-obi": {
     id: "jp-obi",
     label: "日本盤・縦帯",
-    description: "左側に縦書き帯を巻く和装丁",
-    usesTrackArtworks: true,
+    description: "左に和紙縦帯＋主役ジャケ",
     usesVerticalObi: true,
   },
-  "washi-wave": {
-    id: "washi-wave",
-    label: "墨波",
-    description: "和紙と墨の青海波・落款印",
-    usesTrackArtworks: false,
+  "framed-print": {
+    id: "framed-print",
+    label: "昭和額装",
+    description: "生成り和紙の二重枠でジャケを額装",
     usesVerticalObi: false,
   },
-  "ukiyo-moon": {
-    id: "ukiyo-moon",
-    label: "月影版画",
-    description: "日本の木版画・文庫装丁風",
-    usesTrackArtworks: false,
-    usesVerticalObi: false,
-  },
-  "showa-grid": {
-    id: "showa-grid",
-    label: "昭和活版",
-    description: "罫線枠とレトロ活版印刷風",
-    usesTrackArtworks: false,
-    usesVerticalObi: false,
-  },
-  "vinyl-groove": {
-    id: "vinyl-groove",
-    label: "音溝",
-    description: "漆黒レコード溝の標本盤",
-    usesTrackArtworks: false,
-    usesVerticalObi: false,
-  },
-  "promo-stamp": {
-    id: "promo-stamp",
-    label: "見本盤",
-    description: "曲目印字＋赤い見本盤スタンプ",
-    usesTrackArtworks: false,
+  "cd-disc": {
+    id: "cd-disc",
+    label: "透かしCD",
+    description: "銀光沢のCD盤面とジャケが透けて見える装丁",
     usesVerticalObi: false,
   },
 };
@@ -322,10 +304,18 @@ export function isCoverStyleId(value: unknown): value is CoverStyleId {
   return typeof value === "string" && COVER_STYLE_SET.has(value);
 }
 
+export function normalizeLegacyCoverStyle(value: unknown): unknown {
+  if (typeof value === "string" && value in LEGACY_COVER_STYLE_MAP) {
+    return LEGACY_COVER_STYLE_MAP[value];
+  }
+  return value;
+}
+
 export function resolveCaseColor(value: unknown): CaseColorId {
   return isCaseColorId(value) ? value : DEFAULT_CASE_COLOR;
 }
 
 export function resolveCoverStyle(value: unknown): CoverStyleId {
-  return isCoverStyleId(value) ? value : DEFAULT_COVER_STYLE;
+  const normalized = normalizeLegacyCoverStyle(value);
+  return isCoverStyleId(normalized) ? normalized : DEFAULT_COVER_STYLE;
 }

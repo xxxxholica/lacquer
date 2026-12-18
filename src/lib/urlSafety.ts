@@ -73,6 +73,22 @@ export function isAvatarPresetValue(value: string): boolean {
 }
 
 /**
+ * Pick a random built-in avatar preset value (`preset:<id>`), avoiding the current
+ * preset when provided so manual re-rolls always change visibly.
+ */
+export function pickRandomAvatarPreset(currentAvatarUrl?: string): string {
+  const currentId =
+    currentAvatarUrl && isAvatarPresetValue(currentAvatarUrl)
+      ? currentAvatarUrl.slice(7)
+      : null;
+  const pool = currentId
+    ? AVATAR_PRESET_IDS.filter((id) => id !== currentId)
+    : AVATAR_PRESET_IDS;
+  const chosen = pool[Math.floor(Math.random() * pool.length)] ?? AVATAR_PRESET_IDS[0];
+  return `preset:${chosen}`;
+}
+
+/**
  * Validate a base64 raster image data URL for avatars (never allowing SVG).
  */
 export function isSafeAvatarDataUrl(value: string): boolean {

@@ -13,6 +13,7 @@ import {
   resolveCaseColor,
   resolveCoverStyle,
 } from "@/lib/discTheme";
+import { formatFeaturedTrackLine } from "@/lib/featuredTrack";
 import {
   formatCreatedDiscPath,
   formatProfilePath,
@@ -37,7 +38,7 @@ export function CdJewelCaseCard({
 }: CdJewelCaseCardProps) {
   const { disc, isOwner, kind, id } = entry;
   const trackCountFormatted = String(disc.nodes.length).padStart(2, "0");
-  const artworks = extractDiscArtworks(disc.nodes, 4);
+  const artworks = extractDiscArtworks(disc.nodes, 4, disc.featuredNodeId);
   const caseColor = resolveCaseColor(disc.caseColor);
   const coverStyle = resolveCoverStyle(disc.coverStyle);
   const isVerticalObi = COVER_STYLE_SPECS[coverStyle].usesVerticalObi;
@@ -49,11 +50,10 @@ export function CdJewelCaseCard({
         ? formatSavedDiscPath(id)
         : formatProfilePath(disc.username);
 
-  const bioLine =
-    disc.bio?.trim() ||
-    (isOwner && disc.nodes.length === 0
-      ? "まだ曲が刻まれていません — 原盤を編む"
-      : `${disc.nodes.length}曲の系譜原盤`);
+  const featuredLine = formatFeaturedTrackLine(disc);
+  const subtitleLine =
+    featuredLine ||
+    (isOwner && disc.nodes.length === 0 ? "まだ曲が刻まれていません" : "");
 
   const verticalObiBody = (
     <>
@@ -62,22 +62,28 @@ export function CdJewelCaseCard({
         className="w-full h-1.5 shrink-0"
         style={{ backgroundColor: "var(--jewel-accent, #a63429)" }}
       />
-      <div className="flex-1 min-h-0 w-full px-1.5 py-2 flex flex-col items-center justify-between gap-1.5 overflow-hidden">
-        <span className="font-serif text-[8.5px] font-bold tracking-[0.2em] text-[#111111] border-y border-[#111111]/40 py-0.5 shrink-0">
-          標本盤
-        </span>
+      <div className="flex-1 min-h-0 w-full px-1.5 pt-2.5 pb-2 flex flex-col items-center justify-between gap-2 overflow-hidden">
         <div className="flex-1 min-h-0 flex items-center justify-center gap-1 overflow-hidden">
           <span className="font-mono text-[10px] font-bold text-[#111111] [writing-mode:vertical-rl] max-h-full truncate">
             @{disc.username}
           </span>
-          <span className="font-serif text-[9px] text-[#444444] [writing-mode:vertical-rl] max-h-full truncate">
-            {bioLine}
-          </span>
+          {subtitleLine ? (
+            <span className="font-serif text-[9px] text-[#444444] [writing-mode:vertical-rl] max-h-full truncate">
+              {featuredLine ? (
+                <>
+                  <span className="[text-orientation:upright]">♪</span>{" "}
+                  {featuredLine}
+                </>
+              ) : (
+                subtitleLine
+              )}
+            </span>
+          ) : null}
         </div>
         <UserAvatar
           username={disc.username}
           avatarUrl={disc.avatarUrl}
-          sizeClass="w-7 h-7"
+          sizeClass="w-9 h-9"
           decorative={true}
           priority={priority}
         />
@@ -158,7 +164,7 @@ export function CdJewelCaseCard({
                 type="button"
                 onClick={() => onOpenProfile?.(entry)}
                 aria-haspopup="dialog"
-                aria-label={`@${disc.username} のプロフィールを開く`}
+                aria-label={`@${disc.username} のCD情報を開く`}
                 className="absolute inset-y-0 left-0 z-40 w-[30%] bg-[#FAF7F0]/95 hover:bg-[#FAF7F0] border-r border-[#111111]/85 flex flex-col items-center overflow-hidden cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111]"
               >
                 {verticalObiBody}
@@ -177,9 +183,11 @@ export function CdJewelCaseCard({
                 <span className="block font-mono text-xs font-bold text-[#111111] truncate">
                   @{disc.username}
                 </span>
-                <span className="block text-[11px] text-[#444444] leading-snug truncate mt-0.5">
-                  {bioLine}
-                </span>
+                {subtitleLine ? (
+                  <span className="block text-[11px] text-[#444444] leading-snug truncate mt-0.5">
+                    {featuredLine ? `♪ ${featuredLine}` : subtitleLine}
+                  </span>
+                ) : null}
               </span>
             </div>
           ) : (
@@ -187,7 +195,7 @@ export function CdJewelCaseCard({
               type="button"
               onClick={() => onOpenProfile?.(entry)}
               aria-haspopup="dialog"
-              aria-label={`@${disc.username} のプロフィールを開く`}
+              aria-label={`@${disc.username} のCD情報を開く`}
               className="relative z-40 mt-auto w-full text-left bg-white/94 hover:bg-white border-t border-[#111111]/85 px-2.5 py-2 flex items-center gap-2.5 cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111]"
             >
               <UserAvatar
@@ -201,9 +209,11 @@ export function CdJewelCaseCard({
                 <span className="block font-mono text-xs font-bold text-[#111111] truncate">
                   @{disc.username}
                 </span>
-                <span className="block text-[11px] text-[#444444] leading-snug truncate mt-0.5">
-                  {bioLine}
-                </span>
+                {subtitleLine ? (
+                  <span className="block text-[11px] text-[#444444] leading-snug truncate mt-0.5">
+                    {featuredLine ? `♪ ${featuredLine}` : subtitleLine}
+                  </span>
+                ) : null}
               </span>
             </button>
           )}

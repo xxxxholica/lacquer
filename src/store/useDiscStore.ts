@@ -1,8 +1,5 @@
 import { create } from "zustand";
-import {
-  CURATED_USERNAMES,
-  DEFAULT_MY_USERNAME,
-} from "@/constants/catalogDiscs";
+import { DEFAULT_MY_USERNAME } from "@/constants/catalogDiscs";
 import {
   MAX_DISC_GROOVES,
   MAX_EDGE_NOTE_LENGTH,
@@ -12,9 +9,14 @@ import {
 import { SAMPLE_DISC } from "@/constants/sampleDisc";
 import { normalizeOrphanRoots, wouldCreateCycle } from "@/lib/dag";
 import { isCaseColorId, isCoverStyleId, type CaseColorId, type CoverStyleId } from "@/lib/discTheme";
+import { isFeaturedLabelId, type FeaturedLabelId } from "@/lib/featuredTrack";
 import { isValidHandle, normalizeUsernameHandle } from "@/lib/handle";
 import { localStorageDiscRepository } from "@/lib/repository/discRepository";
-import { sanitizeAvatarUrl, sanitizeHttpsUrl } from "@/lib/urlSafety";
+import {
+  pickRandomAvatarPreset,
+  sanitizeAvatarUrl,
+  sanitizeHttpsUrl,
+} from "@/lib/urlSafety";
 import type {
   CatalogCandidate,
   LacquerDisc,
@@ -75,6 +77,8 @@ interface DiscStoreState {
     caseColor?: CaseColorId;
     coverStyle?: CoverStyleId;
   }) => UpdateDiscMetaResult;
+  setFeaturedTrack: (nodeId: string) => void;
+  setFeaturedLabel: (label: FeaturedLabelId) => void;
   addRootNode: (payload: CutTrackPayload) => ActionResult;
   addDerivedNode: (
     payload: CutTrackPayload,
@@ -93,9 +97,7 @@ interface DiscStoreState {
   ) => ActionResult;
   deleteEdge: (edgeId: string) => ActionResult;
   deleteNode: (nodeId: string) => void;
-  deleteCurrentDisc: () => boolean;
   resetToSample: () => void;
-  resetToBlank: () => void;
 }
 
 function persistDisc(
@@ -163,13 +165,19 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
   forkDiscAsMine: (sourceDisc) => {
     const profile = localStorageDiscRepository.loadProfile();
     const newId = generateId("disc");
-    // Fork the grooves & case styling; keep my shared profile identity
+    // Fork the grooves & case styling into a fresh independent disc with a random icon
     const forked: LacquerDisc = {
       username: profile.username || DEFAULT_MY_USERNAME,
       bio: "",
-      avatarUrl: sanitizeAvatarUrl(profile.avatarUrl),
+      avatarUrl: pickRandomAvatarPreset(),
       ...(sourceDisc.caseColor ? { caseColor: sourceDisc.caseColor } : {}),
       ...(sourceDisc.coverStyle ? { coverStyle: sourceDisc.coverStyle } : {}),
+      ...(sourceDisc.featuredNodeId
+        ? { featuredNodeId: sourceDisc.featuredNodeId }
+        : {}),
+      ...(sourceDisc.featuredLabel
+        ? { featuredLabel: sourceDisc.featuredLabel }
+        : {}),
       nodes: sourceDisc.nodes.map((node) => ({ ...node })),
       edges: sourceDisc.edges.map((edge) => ({ ...edge })),
       updatedAt: new Date().toISOString(),
@@ -202,16 +210,6 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       };
     }
 
-    if (
-      CURATED_USERNAMES.has(normalized.toLowerCase()) &&
-      disc.username.toLowerCase() !== normalized.toLowerCase()
-    ) {
-      return {
-        ok: false,
-        error: `@${normalized} は既に使われているため別のユーザー名を指定してください。`,
-      };
-    }
-
     const nextAvatar =
       patch.avatarUrl !== undefined
         ? sanitizeAvatarUrl(patch.avatarUrl)
@@ -232,7 +230,10 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
     const saved = persistDisc(activeDiscId, {
       ...disc,
       username: normalized,
-      bio: patch.bio?.trim().slice(0, 160) ?? "",
+      bio:
+        patch.bio !== undefined
+          ? patch.bio.trim().slice(0, 160)
+          : (disc.bio ?? ""),
       avatarUrl: nextAvatar,
       caseColor: nextCaseColor,
       coverStyle: nextCoverStyle,
@@ -243,6 +244,38 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       isDraftUnsaved: false,
     });
     return { ok: true, username: saved.disc.username };
+  },
+
+  setFeaturedTrack: (nodeId) => {
+    const { disc, activeDiscId, isReadOnly } = get();
+    if (isReadOnly) return;
+    if (!disc.nodes.some((n) => n.id === nodeId)) return;
+
+    const saved = persistDisc(activeDiscId, {
+      ...disc,
+      featuredNodeId: nodeId,
+    });
+    set({
+      disc: saved.disc,
+      activeDiscId: saved.id,
+      isDraftUnsaved: false,
+    });
+  },
+
+  setFeaturedLabel: (label) => {
+    const { disc, activeDiscId, isReadOnly } = get();
+    if (isReadOnly) return;
+    if (!isFeaturedLabelId(label)) return;
+
+    const saved = persistDisc(activeDiscId, {
+      ...disc,
+      featuredLabel: label,
+    });
+    set({
+      disc: saved.disc,
+      activeDiscId: saved.id,
+      isDraftUnsaved: false,
+    });
   },
 
   addRootNode: ({ candidate, note }) => {
@@ -481,8 +514,12 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
         ? (normalizedNodes[0]?.id ?? null)
         : selectedNodeId;
 
+    const nextFeatured =
+      disc.featuredNodeId === nodeId ? undefined : disc.featuredNodeId;
+
     const saved = persistDisc(activeDiscId, {
       ...disc,
+      featuredNodeId: nextFeatured,
       nodes: normalizedNodes,
       edges: remainingEdges,
     });
@@ -492,21 +529,6 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       isDraftUnsaved: false,
       selectedNodeId: nextSelected,
     });
-  },
-
-  deleteCurrentDisc: () => {
-    const { activeDiscId, isDraftUnsaved, isReadOnly } = get();
-    if (isReadOnly) return false;
-    if (activeDiscId && !isDraftUnsaved) {
-      localStorageDiscRepository.deleteCreatedDisc(activeDiscId);
-    }
-    set({
-      disc: EMPTY_DISC,
-      activeDiscId: null,
-      isDraftUnsaved: false,
-      selectedNodeId: null,
-    });
-    return true;
   },
 
   resetToSample: () => {
@@ -525,29 +547,6 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       activeDiscId: saved.id,
       isDraftUnsaved: false,
       selectedNodeId: saved.disc.nodes[0]?.id ?? null,
-    });
-  },
-
-  resetToBlank: () => {
-    const { disc, activeDiscId, isReadOnly } = get();
-    if (isReadOnly) return;
-
-    const blank: LacquerDisc = {
-      username: disc.username || DEFAULT_MY_USERNAME,
-      bio: "",
-      avatarUrl: disc.avatarUrl,
-      ...(disc.caseColor ? { caseColor: disc.caseColor } : {}),
-      ...(disc.coverStyle ? { coverStyle: disc.coverStyle } : {}),
-      nodes: [],
-      edges: [],
-      updatedAt: new Date().toISOString(),
-    };
-    const saved = persistDisc(activeDiscId, blank);
-    set({
-      disc: saved.disc,
-      activeDiscId: saved.id,
-      isDraftUnsaved: false,
-      selectedNodeId: null,
     });
   },
 }));

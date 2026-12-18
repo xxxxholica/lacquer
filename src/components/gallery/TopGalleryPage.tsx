@@ -21,7 +21,6 @@ import {
 } from "lucide-react";
 import { EmptyDiscSlotCard } from "@/components/gallery/CdCaseSlotCard";
 import { CdJewelCaseCard } from "@/components/gallery/CdJewelCaseCard";
-import { AccountMenu } from "@/components/layout/AccountMenu";
 import { ProfileModal } from "@/components/modals/ProfileModal";
 import { importDiscFromImageFile } from "@/lib/discImageImport";
 import { clearSkipDiscIntro, markSkipDiscIntro } from "@/lib/discIntroState";
@@ -295,8 +294,6 @@ export function TopGalleryPage() {
         >
           LACQUER
         </Link>
-
-        <AccountMenu onOpenProfile={openProfile} />
       </header>
 
       {/* Continuous Editorial Grid Canvas: Hero + 2 Shelves (CREATED / SAVED) */}
@@ -310,8 +307,13 @@ export function TopGalleryPage() {
             <h1 className="font-mono text-3xl sm:text-5xl font-bold tracking-[0.14em] text-[#111111] mt-1.5">
               LACQUER
             </h1>
-            <p className="mt-3 max-w-2xl text-[13px] sm:text-[15px] leading-relaxed text-[#333333]">
-              この曲が好きになったのは、あの曲があったから。そんなつながりを12曲で一枚のCDに。みんなのCDを開いて、音の道すじを聴いてみよう。
+            <p className="mt-3 text-[clamp(11.5px,3.6vw,15px)] leading-relaxed text-[#333333]">
+              <span className="block">
+                この曲が好きになったのは、あの曲があったから。
+              </span>
+              <span className="block">
+                12曲の系譜を1枚のCDで残し、共有するアーカイブ。
+              </span>
             </p>
 
             <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -485,12 +487,12 @@ export function TopGalleryPage() {
                         slotNumber={slotNumber}
                         showOnMobile={filteredCreated.length === 0 && idx === 0}
                         href={
-                          idx === 0 && canCreateMore && !isDeletingCreated
+                          canCreateMore && !isDeletingCreated
                             ? formatNewDiscPath()
                             : undefined
                         }
                         actionLabel={
-                          idx === 0 && canCreateMore && !isDeletingCreated
+                          canCreateMore && !isDeletingCreated
                             ? "新規作成"
                             : undefined
                         }
@@ -577,12 +579,12 @@ export function TopGalleryPage() {
                         slotNumber={slotNumber}
                         showOnMobile={filteredSaved.length === 0 && idx === 0}
                         onClick={
-                          idx === 0 && canSaveMore && !isDeletingSaved
+                          canSaveMore && !isDeletingSaved
                             ? () => savedImportInputRef.current?.click()
                             : undefined
                         }
                         actionLabel={
-                          idx === 0 && canSaveMore && !isDeletingSaved
+                          canSaveMore && !isDeletingSaved
                             ? "読み込む"
                             : undefined
                         }
@@ -621,13 +623,6 @@ export function TopGalleryPage() {
                 setProfileEntry(null);
                 markSkipDiscIntro(forked.id);
                 router.push(formatCreatedDiscPath(forked.id));
-              }
-            : undefined
-        }
-        onDeleteDisc={
-          profileEntry?.kind === "created"
-            ? () => {
-                setProfileEntry(null);
               }
             : undefined
         }

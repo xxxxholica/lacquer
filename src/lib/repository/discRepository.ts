@@ -6,7 +6,7 @@ import {
 import { isValidHandle, isValidLocalDiscId } from "../handle.ts";
 import { isValidEncodedPayloadSyntax } from "../portableDisc.ts";
 import { MAX_DISC_JSON_LENGTH, validateDiscObject } from "../schema.ts";
-import { sanitizeAvatarUrl } from "../urlSafety.ts";
+import { pickRandomAvatarPreset, sanitizeAvatarUrl } from "../urlSafety.ts";
 import type {
   CatalogDiscEntry,
   LacquerDisc,
@@ -196,15 +196,18 @@ function parseSavedDiscList(raw: unknown): StoredSavedDisc[] {
     const validated = validateDiscObject(rec.disc);
     if (!validated.success) continue;
 
-    // Backfill default sample case/cover styling onto previously stored starter samples
+    // Keep read-only starter samples aligned with current curated case/cover styling
     let normalizedDisc = validated.data;
-    if (sampleUsername && (!normalizedDisc.caseColor || !normalizedDisc.coverStyle)) {
+    if (sampleUsername) {
       const sampleMaster = getCuratedDiscByUsername(sampleUsername);
       if (sampleMaster) {
         normalizedDisc = {
           ...normalizedDisc,
-          caseColor: normalizedDisc.caseColor ?? sampleMaster.caseColor,
-          coverStyle: normalizedDisc.coverStyle ?? sampleMaster.coverStyle,
+          caseColor: sampleMaster.caseColor,
+          coverStyle: sampleMaster.coverStyle,
+          ...(sampleMaster.featuredLabel
+            ? { featuredLabel: sampleMaster.featuredLabel }
+            : {}),
         };
       }
     }
@@ -425,38 +428,19 @@ export class LocalStorageDiscRepository implements DiscRepository {
 
     try {
       const existing = this.ensureMigrated(storage);
+      // Remember the most recent handle as a convenient default for the next new disc
       const profile: UserProfile = {
         username: normalizedDisc.username,
         ...(nextAvatar ? { avatarUrl: nextAvatar } : {}),
       };
       storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
 
+      // Each created disc keeps its own independent handle, icon, bio, and case styling
       const idx = existing.findIndex((entry) => entry.id === safeId);
-      let updated: StoredCreatedDisc[];
-      if (idx >= 0) {
-        updated = existing.map((entry, i) =>
-          i === idx
-            ? nextEntry
-            : {
-                ...entry,
-                disc: {
-                  ...entry.disc,
-                  username: profile.username,
-                  avatarUrl: profile.avatarUrl,
-                },
-              }
-        );
-      } else {
-        const syncedExisting = existing.map((entry) => ({
-          ...entry,
-          disc: {
-            ...entry.disc,
-            username: profile.username,
-            avatarUrl: profile.avatarUrl,
-          },
-        }));
-        updated = [nextEntry, ...syncedExisting].slice(0, MAX_CREATED_DISCS);
-      }
+      const updated: StoredCreatedDisc[] =
+        idx >= 0
+          ? existing.map((entry, i) => (i === idx ? nextEntry : entry))
+          : [nextEntry, ...existing].slice(0, MAX_CREATED_DISCS);
 
       storage.setItem(CREATED_DISCS_STORAGE_KEY, JSON.stringify(updated));
       this.notify();
@@ -492,12 +476,14 @@ export class LocalStorageDiscRepository implements DiscRepository {
       id && isValidLocalDiscId(id.trim())
         ? id.trim()
         : generateLocalDiscId("disc");
+    // Give each new disc a fresh random geometric icon
+    const avatarUrl = pickRandomAvatarPreset();
     return {
       id: draftId,
       disc: {
         username: profile.username,
         bio: "",
-        avatarUrl: profile.avatarUrl,
+        avatarUrl,
         nodes: [],
         edges: [],
         updatedAt: new Date().toISOString(),

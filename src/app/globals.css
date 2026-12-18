@@ -854,26 +854,6 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   transition: none;
 }
 
-/* Home header account menu (popover) */
-@media (prefers-reduced-motion: no-preference) {
-  .lacquer-account-menu {
-    opacity: 0;
-    translate: 0 -0.25rem;
-    transition: opacity, translate, display, overlay;
-    transition-duration: 0.15s;
-    transition-behavior: allow-discrete;
-  }
-  .lacquer-account-menu:popover-open {
-    opacity: 1;
-    translate: 0 0;
-    transition-duration: 0.1s;
-    @starting-style {
-      opacity: 0;
-      translate: 0 -0.25rem;
-    }
-  }
-}
-
 /* 3D CD Jewel Case Loading Spinner (pure CSS, Server Component compatible) */
 .lacquer-cd3d-loading-box {
   --cd-depth: 14px;
@@ -946,5 +926,33 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   }
   to {
     opacity: 1;
+  }
+}
+
+/* High-contrast thin scrollbar for bounded lists */
+.lacquer-thin-scroll {
+  --scrollbar-thumb: #555555;
+  --scrollbar-track: #efefef;
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .lacquer-thin-scroll {
+    scrollbar-width: auto;
+  }
+
+  .lacquer-thin-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .lacquer-thin-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+  }
+
+  .lacquer-thin-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
   }
 }

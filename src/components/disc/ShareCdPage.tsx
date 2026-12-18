@@ -35,6 +35,7 @@ import {
   resolveCaseColor,
   resolveCoverStyle,
 } from "@/lib/discTheme";
+import { formatFeaturedTrackLine } from "@/lib/featuredTrack";
 import {
   formatDiscHref,
   formatProfileQrPath,
@@ -213,18 +214,15 @@ function ShareCdShowcase({
     [shortUrl]
   );
   const artworks = useMemo(
-    () => extractDiscArtworks(disc.nodes, 4),
-    [disc.nodes]
+    () => extractDiscArtworks(disc.nodes, 4, disc.featuredNodeId),
+    [disc.nodes, disc.featuredNodeId]
   );
   const caseColor = resolveCaseColor(disc.caseColor);
   const coverStyle = resolveCoverStyle(disc.coverStyle);
   const isVerticalObi = COVER_STYLE_SPECS[coverStyle].usesVerticalObi;
   const countFormatted = String(disc.nodes.length).padStart(2, "0");
-  const bioLine =
-    disc.bio?.trim() ||
-    (disc.nodes.length === 0
-      ? "まだ曲が刻まれていません"
-      : `${disc.nodes.length}曲の系譜原盤`);
+  const featuredLine = formatFeaturedTrackLine(disc);
+  const subtitleLine = featuredLine || "まだ曲が刻まれていません";
 
   const applyTransform = useCallback(
     (rx: number, ry: number, instant: boolean) => {
@@ -572,7 +570,7 @@ function ShareCdShowcase({
       <HeaderBar
         username={disc.username}
         avatarUrl={disc.avatarUrl}
-        bio={disc.bio}
+        featuredTrackLabel={featuredLine}
         activeView="qr"
         readOnly={true}
         routeRef={routeRef}
@@ -744,22 +742,28 @@ function ShareCdShowcase({
                       className="w-full h-2 shrink-0"
                       style={{ backgroundColor: "var(--jewel-accent, #a63429)" }}
                     />
-                    <div className="flex-1 min-h-0 w-full px-2 py-3 flex flex-col items-center justify-between gap-2 overflow-hidden">
-                      <span className="font-serif text-[10px] sm:text-xs font-bold tracking-[0.24em] text-[#111111] border-y border-[#111111]/40 py-0.5 shrink-0">
-                        標本盤
-                      </span>
+                    <div className="flex-1 min-h-0 w-full px-2 pt-3.5 pb-2.5 sm:pb-3 flex flex-col items-center justify-between gap-2.5 overflow-hidden">
                       <div className="flex-1 min-h-0 flex items-center justify-center gap-1.5 overflow-hidden">
                         <span className="font-mono text-xs sm:text-sm font-bold text-[#111111] [writing-mode:vertical-rl] max-h-full truncate">
                           @{disc.username}
                         </span>
                         <span className="font-serif text-[10px] sm:text-xs text-[#444444] [writing-mode:vertical-rl] max-h-full truncate">
-                          {bioLine}
+                          {featuredLine ? (
+                            <>
+                              <span className="[text-orientation:upright]">
+                                ♪
+                              </span>{" "}
+                              {featuredLine}
+                            </>
+                          ) : (
+                            subtitleLine
+                          )}
                         </span>
                       </div>
                       <UserAvatar
                         username={disc.username}
                         avatarUrl={disc.avatarUrl}
-                        sizeClass="w-8 h-8 sm:w-10 sm:h-10"
+                        sizeClass="w-10 h-10 sm:w-12 sm:h-12"
                         decorative={true}
                       />
                     </div>
@@ -777,7 +781,7 @@ function ShareCdShowcase({
                         @{disc.username}
                       </p>
                       <p className="text-[11px] sm:text-xs text-[#444444] leading-snug truncate mt-0.5">
-                        {bioLine}
+                        {featuredLine ? `♪ ${featuredLine}` : subtitleLine}
                       </p>
                     </div>
                   </div>

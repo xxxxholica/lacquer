@@ -1,6 +1,6 @@
 import { extractDiscArtworks } from "../components/gallery/CdCoverArtwork";
 import { MAX_DISC_GROOVES } from "../constants/presets";
-import type { LacquerDisc, TrackNode } from "../types/lacquer";
+import type { LacquerDisc } from "../types/lacquer";
 import {
   CASE_COLOR_SPECS,
   COVER_STYLE_SPECS,
@@ -8,6 +8,7 @@ import {
   resolveCoverStyle,
   type CaseColorSpec,
 } from "./discTheme";
+import { formatFeaturedTrackLine } from "./featuredTrack";
 import { embedPngITxtChunk, LACQUER_PNG_KEYWORD } from "./pngMetadata";
 import { serializePortableDisc, toPortableDisc } from "./portableDisc";
 import { encodeQrMatrix, QR_QUIET_ZONE } from "./qrSvg";
@@ -802,502 +803,288 @@ function drawVerticalJapaneseText(
   const chars = Array.from(text).slice(0, maxChars);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  chars.forEach((ch, idx) => {
-    const cy = startY + idx * stepY;
+  let cursorY = startY;
+  chars.forEach((ch) => {
+    if (ch === " ") {
+      cursorY += Math.round(stepY * 0.45);
+      return;
+    }
     if (/^[A-Za-z0-9@._-]$/.test(ch)) {
       ctx.save();
-      ctx.translate(centerX, cy);
+      ctx.translate(centerX, cursorY);
       ctx.rotate(Math.PI / 2);
       ctx.fillText(ch, 0, 0);
       ctx.restore();
     } else {
-      ctx.fillText(ch, centerX, cy);
+      ctx.fillText(ch, centerX, cursorY);
     }
+    cursorY += stepY;
   });
 }
 
-function drawWashiWaveCoverCanvas(
+function drawFramedPrintCoverCanvas(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
-  h: number
+  h: number,
+  artwork: HTMLImageElement | null
 ): void {
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
 
+  // Warm washi cream paper ground
   ctx.fillStyle = "#F4F0E6";
   ctx.fillRect(x, y, w, h);
 
-  // Seigaiha (青海波) concentric wave arcs
-  const cellW = 140;
-  const cellH = 70;
-  for (let row = -1; row <= Math.ceil(h / cellH) + 1; row += 1) {
-    const offsetX = row % 2 === 0 ? 0 : cellW / 2;
-    for (let col = -1; col <= Math.ceil(w / cellW) + 1; col += 1) {
-      const cx = x + col * cellW + offsetX;
-      const cy = y + row * cellH + cellH;
-      ctx.fillStyle = "#F4F0E6";
-      ctx.beginPath();
-      ctx.arc(cx, cy, 66, 0, Math.PI * 2);
-      ctx.fill();
+  // Outer & inner letterpress mat frame (zero filler text)
+  const padOuter = 38;
+  const frameX = x + padOuter;
+  const frameY = y + padOuter;
+  const frameW = w - padOuter * 2;
+  const frameH = h - padOuter * 2;
 
-      ctx.strokeStyle = "rgba(24, 24, 24, 0.36)";
-      ctx.lineWidth = 2.6;
-      for (const r of [60, 42, 24]) {
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.fillStyle = "rgba(24, 24, 24, 0.18)";
-      ctx.beginPath();
-      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // Double sumi border
-  ctx.strokeStyle = "rgba(22, 22, 22, 0.84)";
+  ctx.strokeStyle = "rgba(24, 24, 24, 0.85)";
   ctx.lineWidth = 4;
-  ctx.strokeRect(x + 38, y + 38, w - 76, h - 76);
-  ctx.strokeStyle = "rgba(22, 22, 22, 0.35)";
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(x + 52, y + 52, w - 104, h - 104);
+  ctx.strokeRect(frameX, frameY, frameW, frameH);
 
-  // Right vertical brush title strip + vermilion hanko seal
-  const stripW = 94;
-  const stripH = 380;
-  const stripX = x + w - 68 - stripW;
-  const stripY = y + 72;
-  ctx.fillStyle = "rgba(244, 240, 230, 0.94)";
-  ctx.fillRect(stripX, stripY, stripW, stripH);
-  ctx.strokeStyle = "#161616";
-  ctx.lineWidth = 2.5;
-  ctx.strokeRect(stripX, stripY, stripW, stripH);
+  const innerGap = 10;
+  const innerX = frameX + innerGap;
+  const innerY = frameY + innerGap;
+  const innerW = frameW - innerGap * 2;
+  const innerH = frameH - innerGap * 2;
 
-  ctx.fillStyle = "#161616";
-  ctx.font = '700 32px "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif';
-  drawVerticalJapaneseText(ctx, "音譜標本盤", stripX + stripW / 2, stripY + 46, 46, 5);
+  ctx.strokeStyle = "rgba(24, 24, 24, 0.28)";
+  ctx.lineWidth = 1.8;
+  ctx.strokeRect(innerX, innerY, innerW, innerH);
 
-  const sealSize = 56;
-  const sealX = stripX + Math.round((stripW - sealSize) / 2);
-  const sealY = stripY + stripH - sealSize - 22;
+  // Minimal solid vermilion lacquer accent mark in top-right corner
+  const markSize = 18;
   ctx.fillStyle = "#A63429";
-  ctx.fillRect(sealX, sealY, sealSize, sealSize);
-  ctx.strokeStyle = "#F4F0E6";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(sealX + 5, sealY + 5, sealSize - 10, sealSize - 10);
-  ctx.fillStyle = "#F4F0E6";
-  ctx.font = '700 28px "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif';
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("漆", sealX + sealSize / 2, sealY + sealSize / 2 + 2);
+  ctx.fillRect(innerX + innerW - 22 - markSize, innerY + 22, markSize, markSize);
 
-  ctx.restore();
-}
+  // Centered square framed album artwork
+  const artPad = 56;
+  const artSide = Math.min(innerW - artPad * 2, innerH - artPad * 2);
+  const artX = Math.round(innerX + (innerW - artSide) / 2);
+  const artY = Math.round(innerY + (innerH - artSide) / 2);
 
-function drawUkiyoMoonCoverCanvas(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number
-): void {
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, w, h);
-  ctx.clip();
+  // Subtle paper drop edge
+  ctx.fillStyle = "rgba(24, 24, 24, 0.14)";
+  ctx.fillRect(artX + 6, artY + 6, artSide, artSide);
 
-  ctx.fillStyle = "#17191D";
-  ctx.fillRect(x, y, w, h);
-
-  // Horizontal woodblock sky lines
-  for (let i = 0; i < 24; i += 1) {
-    ctx.strokeStyle = i < 8 ? "rgba(244,239,230,0.08)" : "rgba(244,239,230,0.04)";
-    ctx.lineWidth = 1.6;
-    const ly = y + 48 + i * 20;
-    ctx.beginPath();
-    ctx.moveTo(x + 36, ly);
-    ctx.lineTo(x + w - 36, ly);
-    ctx.stroke();
+  if (artwork) {
+    ctx.save();
+    ctx.filter = "grayscale(100%) contrast(105%)";
+    drawCoverImage(ctx, artwork, artX, artY, artSide, artSide);
+    ctx.restore();
+  } else {
+    drawEmptyTrayBackground(ctx, artX, artY, artSide, artSide);
   }
 
-  // Full moon
-  const moonX = x + w * 0.68;
-  const moonY = y + h * 0.30;
-  const moonR = Math.min(w, h) * 0.145;
-  ctx.fillStyle = "#F4EFE6";
-  ctx.beginPath();
-  ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(244,239,230,0.22)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(moonX, moonY, moonR * 1.18, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Kasumi mist bars
-  ctx.fillStyle = "rgba(244, 239, 230, 0.16)";
-  ctx.fillRect(x + w * 0.11, y + h * 0.38, w * 0.36, 18);
-  ctx.fillStyle = "rgba(244, 239, 230, 0.24)";
-  ctx.fillRect(x + w * 0.49, y + h * 0.43, w * 0.38, 15);
-  ctx.fillStyle = "rgba(244, 239, 230, 0.12)";
-  ctx.fillRect(x + w * 0.17, y + h * 0.49, w * 0.28, 12);
-
-  // Layered monochrome woodblock ridges
-  ctx.fillStyle = "#2A2D33";
-  ctx.beginPath();
-  ctx.moveTo(x, y + h * 0.68);
-  ctx.quadraticCurveTo(x + w * 0.20, y + h * 0.50, x + w * 0.38, y + h * 0.61);
-  ctx.quadraticCurveTo(x + w * 0.62, y + h * 0.72, x + w * 0.80, y + h * 0.52);
-  ctx.lineTo(x + w, y + h * 0.63);
-  ctx.lineTo(x + w, y + h);
-  ctx.lineTo(x, y + h);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = "#1E2025";
-  ctx.beginPath();
-  ctx.moveTo(x, y + h * 0.78);
-  ctx.quadraticCurveTo(x + w * 0.24, y + h * 0.60, x + w * 0.50, y + h * 0.72);
-  ctx.quadraticCurveTo(x + w * 0.76, y + h * 0.82, x + w, y + h * 0.65);
-  ctx.lineTo(x + w, y + h);
-  ctx.lineTo(x, y + h);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = "rgba(244, 239, 230, 0.24)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.fillStyle = "#111215";
-  ctx.beginPath();
-  ctx.moveTo(x, y + h * 0.88);
-  ctx.quadraticCurveTo(x + w * 0.30, y + h * 0.74, x + w * 0.62, y + h * 0.84);
-  ctx.quadraticCurveTo(x + w * 0.84, y + h * 0.90, x + w, y + h * 0.78);
-  ctx.lineTo(x + w, y + h);
-  ctx.lineTo(x, y + h);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = "rgba(244, 239, 230, 0.32)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  // Double woodblock frame
-  ctx.strokeStyle = "rgba(244, 239, 230, 0.74)";
-  ctx.lineWidth = 3.5;
-  ctx.strokeRect(x + 34, y + 34, w - 68, h - 68);
-  ctx.strokeStyle = "rgba(244, 239, 230, 0.25)";
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(x + 48, y + 48, w - 96, h - 96);
-
-  // Small vermilion printmaker seal
-  const seal = 44;
-  ctx.fillStyle = "#A63429";
-  ctx.fillRect(x + 74, y + 74, seal, seal);
-  ctx.fillStyle = "#F4EFE6";
-  ctx.font = '700 24px "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif';
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("月", x + 74 + seal / 2, y + 74 + seal / 2 + 2);
+  ctx.strokeStyle = "rgba(24, 24, 24, 0.84)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(artX, artY, artSide, artSide);
 
   ctx.restore();
 }
 
-function drawShowaGridCoverCanvas(
+function drawCdDiscCoverCanvas(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
-  trackCount: number
+  artwork: HTMLImageElement | null
 ): void {
-  const countStr = String(trackCount).padStart(2, "0");
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
 
-  ctx.fillStyle = "#F3EEE4";
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+
+  // Recessed molded jewel-case tray backdrop
+  const trayGrad = ctx.createRadialGradient(cx, cy - h * 0.06, 20, cx, cy, Math.max(w, h) * 0.72);
+  trayGrad.addColorStop(0, "#2B303A");
+  trayGrad.addColorStop(0.58, "#1D2128");
+  trayGrad.addColorStop(1, "#13161B");
+  ctx.fillStyle = trayGrad;
   ctx.fillRect(x, y, w, h);
 
-  // Heavy outer + thin inner letterpress border
-  ctx.strokeStyle = "#141414";
-  ctx.lineWidth = 9;
-  ctx.strokeRect(x + 38, y + 38, w - 76, h - 76);
+  const wellR = Math.min(w, h) * 0.475;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, wellR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.48)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, wellR + 6, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 4 small molded tray retention detents around the full-size disc well
+  ctx.fillStyle = "rgba(255, 255, 255, 0.13)";
+  for (const deg of [45, 135, 225, 315]) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((deg * Math.PI) / 180);
+    ctx.fillRect(-7, -(wellR + 14), 14, 22);
+    ctx.restore();
+  }
+
+  // Full-scale 12cm optical Compact Disc metallic silver plate
+  const discR = Math.round(Math.min(w, h) * 0.46);
+
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 6;
+  ctx.beginPath();
+  ctx.arc(cx, cy, discR, 0, Math.PI * 2);
+  if (typeof ctx.createConicGradient === "function") {
+    const silverGrad = ctx.createConicGradient(0.44, cx, cy);
+    silverGrad.addColorStop(0.0, "#C6CED8");
+    silverGrad.addColorStop(0.09, "#F8FAFC");
+    silverGrad.addColorStop(0.21, "#98A3B3");
+    silverGrad.addColorStop(0.32, "#E2ECF7");
+    silverGrad.addColorStop(0.43, "#F5F7FA");
+    silverGrad.addColorStop(0.57, "#9AA5B4");
+    silverGrad.addColorStop(0.70, "#EEF2F8");
+    silverGrad.addColorStop(0.83, "#DDE4ED");
+    silverGrad.addColorStop(0.92, "#F8FAFC");
+    silverGrad.addColorStop(1.0, "#C6CED8");
+    ctx.fillStyle = silverGrad;
+  } else {
+    ctx.fillStyle = "#DCE3EC";
+  }
+  ctx.fill();
+  ctx.restore();
+
+  // Ultra-subtle pearlescent CD diffraction tint on outer mirror rim
+  if (typeof ctx.createConicGradient === "function") {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, discR, 0, Math.PI * 2);
+    const pearl = ctx.createConicGradient(1.9, cx, cy);
+    pearl.addColorStop(0.0, "rgba(191, 219, 254, 0.22)");
+    pearl.addColorStop(0.20, "rgba(254, 243, 199, 0.16)");
+    pearl.addColorStop(0.40, "rgba(233, 213, 255, 0.20)");
+    pearl.addColorStop(0.60, "rgba(255, 255, 255, 0.08)");
+    pearl.addColorStop(0.80, "rgba(186, 230, 253, 0.22)");
+    pearl.addColorStop(1.0, "rgba(191, 219, 254, 0.22)");
+    ctx.fillStyle = pearl;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Outer crystal polycarbonate rim highlight
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, discR - 1.5, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Silk-screened Picture-CD album artwork layer inside the outer silver rim
+  const artR = Math.round(discR * 0.89);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, artR, 0, Math.PI * 2);
+  ctx.clip();
+
+  if (artwork) {
+    ctx.globalAlpha = 0.9;
+    ctx.filter = "grayscale(100%) contrast(105%)";
+    drawCoverImage(ctx, artwork, cx - artR, cy - artR, artR * 2, artR * 2);
+    ctx.filter = "none";
+    ctx.globalAlpha = 1;
+  }
+
+  // Metallic specular sheen swept across printed CD surface
+  if (typeof ctx.createConicGradient === "function") {
+    const sheen = ctx.createConicGradient(-0.6, cx, cy);
+    sheen.addColorStop(0.0, "rgba(255, 255, 255, 0.34)");
+    sheen.addColorStop(0.12, "rgba(255, 255, 255, 0.04)");
+    sheen.addColorStop(0.26, "rgba(15, 23, 42, 0.14)");
+    sheen.addColorStop(0.41, "rgba(255, 255, 255, 0.02)");
+    sheen.addColorStop(0.51, "rgba(255, 255, 255, 0.30)");
+    sheen.addColorStop(0.63, "rgba(255, 255, 255, 0.04)");
+    sheen.addColorStop(0.79, "rgba(15, 23, 42, 0.12)");
+    sheen.addColorStop(1.0, "rgba(255, 255, 255, 0.34)");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(cx - artR, cy - artR, artR * 2, artR * 2);
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
   ctx.lineWidth = 2;
-  ctx.strokeRect(x + 56, y + 56, w - 112, h - 112);
-
-  // Top typographic bar
-  const barY = y + 152;
-  ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.moveTo(x + 56, barY);
-  ctx.lineTo(x + w - 56, barY);
+  ctx.arc(cx, cy, artR, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.fillStyle = "#141414";
-  ctx.font = '700 38px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText("LACQUER", x + 84, y + 106);
+  // Authentic transparent polycarbonate inner clamping hub + silver mirror ring
+  const hubOuterR = Math.round(discR * 0.34);
+  const hubInnerR = Math.round(discR * 0.30);
 
-  ctx.font = '700 26px "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif';
-  ctx.textAlign = "right";
-  ctx.fillText(`音盤全集 ${countStr}`, x + w - 84, y + 106);
-
-  // Central Showa geometric emblem
-  const cx = x + w / 2;
-  const cy = y + (h + 152) / 2 - 12;
-  const r = Math.min(w, h) * 0.21;
-
-  ctx.lineWidth = 4.5;
-  ctx.strokeStyle = "#141414";
+  ctx.fillStyle = "rgba(226, 232, 240, 0.42)";
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.arc(cx, cy, hubOuterR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.90)";
+  ctx.lineWidth = 4;
   ctx.stroke();
 
-  ctx.fillStyle = "#141414";
+  ctx.fillStyle = "rgba(20, 23, 28, 0.58)";
   ctx.beginPath();
-  ctx.arc(cx, cy, r, Math.PI, 0);
-  ctx.closePath();
+  ctx.arc(cx, cy, hubInnerR, 0, Math.PI * 2);
   ctx.fill();
-
-  ctx.fillStyle = "#F3EEE4";
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.66, Math.PI, 0);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = "#A63429";
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.27, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = "#141414";
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  ctx.moveTo(cx - r * 1.55, cy);
-  ctx.lineTo(cx + r * 1.55, cy);
-  ctx.stroke();
-
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
   ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - r * 1.18);
-  ctx.lineTo(cx, cy + r * 1.18);
   ctx.stroke();
 
-  ctx.fillStyle = "#141414";
-  ctx.fillRect(cx - r * 0.66, cy + r * 0.30, r * 1.32, 14);
-  ctx.fillRect(cx - r * 0.42, cy + r * 0.52, r * 0.84, 10);
-  ctx.fillRect(cx - r * 0.22, cy + r * 0.72, r * 0.44, 7);
-
-  ctx.restore();
-}
-
-function drawVinylGrooveCoverCanvas(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  trackCount: number
-): void {
-  const countStr = String(trackCount).padStart(2, "0");
+  // Dashed clamping ring
   ctx.save();
+  ctx.setLineDash([8, 5]);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.rect(x, y, w, h);
-  ctx.clip();
+  ctx.arc(cx, cy, Math.round(discR * 0.235), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 
-  ctx.fillStyle = "#131417";
-  ctx.fillRect(x, y, w, h);
-
-  const cx = x + w / 2;
-  const cy = y + h * 0.5;
-  const outerR = Math.min(w, h) * 0.44;
-
-  ctx.fillStyle = "#191B20";
-  ctx.strokeStyle = "rgba(250,250,250,0.16)";
-  ctx.lineWidth = 2.5;
+  // 12-tooth molded center jewel-case spindle rosette
+  const spindleR = Math.round(discR * 0.155);
+  ctx.fillStyle = "#1E222A";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.52)";
+  ctx.lineWidth = 2.8;
   ctx.beginPath();
-  ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+  ctx.arc(cx, cy, spindleR, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Diagonal specular highlight wedges
-  ctx.fillStyle = "rgba(255,255,255,0.06)";
-  ctx.beginPath();
-  ctx.moveTo(cx, cy);
-  ctx.arc(cx, cy, outerR, -Math.PI * 0.78, -Math.PI * 0.58);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(cx, cy);
-  ctx.arc(cx, cy, outerR, Math.PI * 0.22, Math.PI * 0.42);
-  ctx.closePath();
-  ctx.fill();
-
-  // Microgrooves
-  for (let i = 0; i < 8; i += 1) {
-    const r = outerR * (0.94 - i * 0.072);
-    ctx.strokeStyle =
-      i % 2 === 0 ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.08)";
-    ctx.lineWidth = i === 0 ? 2.4 : 1.6;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 12; i += 1) {
+    const angle = (i * Math.PI * 2) / 12;
     ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.moveTo(cx + Math.cos(angle) * (spindleR * 0.42), cy + Math.sin(angle) * (spindleR * 0.42));
+    ctx.lineTo(cx + Math.cos(angle) * (spindleR * 0.86), cy + Math.sin(angle) * (spindleR * 0.86));
     ctx.stroke();
   }
 
-  // Stark off-white center label
-  const labelR = outerR * 0.36;
-  ctx.fillStyle = "#F5F2EB";
-  ctx.strokeStyle = "#111111";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(cx, cy, labelR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.strokeStyle = "rgba(17,17,17,0.45)";
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.arc(cx, cy, labelR * 0.87, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.fillStyle = "#111111";
-  ctx.font = '700 18px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("LACQUER", cx, cy - labelR * 0.48);
-
-  ctx.fillStyle = "#444444";
-  ctx.font = '700 15px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText(`33⅓ · ${countStr}/12`, cx, cy + labelR * 0.54);
-
-  ctx.fillStyle = "#131417";
-  ctx.beginPath();
-  ctx.arc(cx, cy, labelR * 0.16, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Tonearm pivot + arm + cartridge
-  const pivotX = x + w * 0.84;
-  const pivotY = y + h * 0.16;
-  const tipX = x + w * 0.69;
-  const tipY = y + h * 0.62;
-
-  ctx.fillStyle = "#23262D";
-  ctx.strokeStyle = "rgba(245,242,235,0.55)";
-  ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  ctx.arc(pivotX, pivotY, 32, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.strokeStyle = "rgba(245,242,235,0.8)";
-  ctx.lineWidth = 5.5;
-  ctx.beginPath();
-  ctx.moveTo(pivotX - 6, pivotY + 18);
-  ctx.lineTo(tipX, tipY);
-  ctx.stroke();
-
-  ctx.save();
-  ctx.translate(tipX, tipY);
-  ctx.rotate((20 * Math.PI) / 180);
-  ctx.fillStyle = "#F5F2EB";
-  ctx.fillRect(-14, -18, 28, 46);
-  ctx.restore();
-
-  ctx.restore();
-}
-
-function drawPromoStampCoverCanvas(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  nodes: readonly TrackNode[],
-  username: string
-): void {
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, w, h);
-  ctx.clip();
-
-  ctx.fillStyle = "#F7F4ED";
-  ctx.fillRect(x, y, w, h);
-
-  ctx.strokeStyle = "#181818";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(x + 36, y + 36, w - 72, h - 72);
-
-  const headBottom = y + 132;
+  ctx.fillStyle = "#111317";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(x + 36, headBottom);
-  ctx.lineTo(x + w - 36, headBottom);
+  ctx.arc(cx, cy, Math.round(discR * 0.048), 0, Math.PI * 2);
+  ctx.fill();
   ctx.stroke();
-
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  ctx.fillStyle = "#555555";
-  ctx.font = '700 18px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText("MASTER PROMO COPY", x + 64, y + 58);
-
-  ctx.fillStyle = "#141414";
-  ctx.font = '700 24px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText(`@${username}`, x + 64, y + 88);
-
-  // Actual disc tracklist lines
-  const rowCount = 9;
-  const rowStep = Math.floor((h - 190) / rowCount);
-  for (let i = 0; i < rowCount; i += 1) {
-    const node = nodes[i];
-    const num = String(i + 1).padStart(2, "0");
-    const rowY = headBottom + 24 + i * rowStep;
-
-    ctx.strokeStyle = "rgba(24,24,24,0.14)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(x + 64, rowY + rowStep - 10);
-    ctx.lineTo(x + w - 64, rowY + rowStep - 10);
-    ctx.stroke();
-
-    ctx.fillStyle = node ? "#181818" : "#999999";
-    ctx.font = node
-      ? '600 21px ui-monospace, SFMono-Regular, Menlo, monospace'
-      : '400 21px ui-monospace, SFMono-Regular, Menlo, monospace';
-    const rawLine = node
-      ? `${num}  ${node.title} — ${node.artist}`
-      : `${num}  ────────────────────`;
-    drawWrappedText(ctx, rawLine, x + 66, rowY + 4, w - 136, rowStep, 1);
-  }
-
-  // Tilted vermilion rubber stamp: 見本盤 / NOT FOR SALE
-  ctx.save();
-  ctx.translate(x + w * 0.69, y + h * 0.30);
-  ctx.rotate((-14 * Math.PI) / 180);
-  ctx.globalAlpha = 0.88;
-
-  ctx.fillStyle = "rgba(247, 244, 237, 0.72)";
-  ctx.fillRect(-132, -56, 264, 112);
-  ctx.strokeStyle = "#B42318";
-  ctx.lineWidth = 6;
-  ctx.strokeRect(-132, -56, 264, 112);
-  ctx.lineWidth = 2;
-  ctx.strokeRect(-120, -44, 240, 88);
-
-  ctx.fillStyle = "#B42318";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = '700 42px "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif';
-  ctx.fillText("見 本 盤", 0, -8);
-
-  ctx.font = '700 16px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText("NOT FOR SALE", 0, 28);
-  ctx.restore();
 
   ctx.restore();
 }
@@ -1377,55 +1164,43 @@ export async function generateJacketPng(
   ctx.fillStyle = "#14161A";
   ctx.fillRect(cavityX, cavityY, cavityW, cavityH);
 
-  if (coverStyle === "washi-wave") {
-    drawWashiWaveCoverCanvas(ctx, cavityX, cavityY, cavityW, artH);
-  } else if (coverStyle === "ukiyo-moon") {
-    drawUkiyoMoonCoverCanvas(ctx, cavityX, cavityY, cavityW, artH);
-  } else if (coverStyle === "showa-grid") {
-    drawShowaGridCoverCanvas(
+  // Load album artworks up front — every curated cover style showcases real track artwork
+  const maxArts = coverStyle === "collage" ? 4 : 1;
+  const artworkUrls = extractDiscArtworks(
+    disc.nodes,
+    maxArts,
+    disc.featuredNodeId
+  );
+  const loadedArtworks = (
+    await Promise.all(artworkUrls.map((url) => loadCorsImage(url)))
+  ).filter((img): img is HTMLImageElement => img !== null);
+
+  if (coverStyle === "framed-print") {
+    drawFramedPrintCoverCanvas(
       ctx,
       cavityX,
       cavityY,
       cavityW,
       artH,
-      disc.nodes.length
+      loadedArtworks[0] ?? null
     );
-  } else if (coverStyle === "vinyl-groove") {
-    drawVinylGrooveCoverCanvas(
+  } else if (coverStyle === "cd-disc") {
+    // Full-scale 12cm CD fills the entire cavity so the bottom obi naturally wraps over its lower rim
+    drawCdDiscCoverCanvas(
       ctx,
       cavityX,
       cavityY,
       cavityW,
-      artH,
-      disc.nodes.length
-    );
-  } else if (coverStyle === "promo-stamp") {
-    drawPromoStampCoverCanvas(
-      ctx,
-      cavityX,
-      cavityY,
-      cavityW,
-      artH,
-      disc.nodes,
-      disc.username
+      cavityH,
+      loadedArtworks[0] ?? null
     );
   } else {
-    // Track artwork covers ("collage", "single", "jp-obi") rendered in crisp monochrome
-    const maxArts = coverStyle === "collage" ? 4 : 1;
-    const artworkUrls = extractDiscArtworks(disc.nodes, maxArts);
-    const loadedArtworks = (
-      await Promise.all(artworkUrls.map((url) => loadCorsImage(url)))
-    ).filter((img): img is HTMLImageElement => img !== null);
-
+    // Full-bleed artwork covers ("collage", "single", "jp-obi") rendered in crisp monochrome
     ctx.save();
     ctx.filter = "grayscale(100%) contrast(105%)";
     if (loadedArtworks.length === 0) {
       ctx.filter = "none";
-      if (coverStyle === "jp-obi") {
-        drawUkiyoMoonCoverCanvas(ctx, cavityX, cavityY, cavityW, artH);
-      } else {
-        drawEmptyTrayBackground(ctx, cavityX, cavityY, cavityW, artH);
-      }
+      drawEmptyTrayBackground(ctx, cavityX, cavityY, cavityW, artH);
     } else if (loadedArtworks.length === 1 || coverStyle !== "collage") {
       drawCoverImage(ctx, loadedArtworks[0], cavityX, cavityY, cavityW, artH);
     } else if (loadedArtworks.length === 2) {
@@ -1512,11 +1287,11 @@ export async function generateJacketPng(
     options.shortUrl && encodeQrMatrix(options.shortUrl, "Q")
   );
 
-  const bioLine =
-    disc.bio?.trim() ||
-    (disc.nodes.length === 0
-      ? "まだ曲が刻まれていません"
-      : `${disc.nodes.length}曲の系譜原盤`);
+  const featuredLine = formatFeaturedTrackLine(disc);
+  const subtitleLine = featuredLine || "まだ曲が刻まれていません";
+  const horizontalSubtitleLine = featuredLine
+    ? `♪ ${featuredLine}`
+    : subtitleLine;
 
   const drawAvatarAt = async (ax: number, ay: number, aSize: number) => {
     let avatarDrawn = false;
@@ -1555,50 +1330,31 @@ export async function generateJacketPng(
     ctx.fillStyle = colorSpec.accentHex;
     ctx.fillRect(cavityX, cavityY, vObiW - 3, 18);
 
-    // Top 標本盤 badge
-    const badgeW = vObiW - 56;
-    const badgeX = cavityX + Math.round((vObiW - badgeW) / 2);
-    const badgeY = cavityY + 46;
-    ctx.strokeStyle = "rgba(17, 17, 17, 0.45)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(badgeX, badgeY);
-    ctx.lineTo(badgeX + badgeW, badgeY);
-    ctx.moveTo(badgeX, badgeY + 44);
-    ctx.lineTo(badgeX + badgeW, badgeY + 44);
-    ctx.stroke();
-
-    ctx.fillStyle = "#111111";
-    ctx.font = '700 22px "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("標 本 盤", cavityX + vObiW / 2, badgeY + 23);
-
-    // Vertical @username & bio columns
+    // Vertical @username & bio columns (zero decorative filler label)
     ctx.fillStyle = "#111111";
     ctx.font = '700 24px ui-monospace, SFMono-Regular, Menlo, monospace';
     drawVerticalJapaneseText(
       ctx,
       `@${disc.username}`,
       cavityX + Math.round(vObiW * 0.64),
-      cavityY + 132,
+      cavityY + 68,
       28,
-      19
+      21
     );
 
     ctx.fillStyle = "#444444";
     ctx.font = '400 20px "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif';
     drawVerticalJapaneseText(
       ctx,
-      bioLine,
+      horizontalSubtitleLine,
       cavityX + Math.round(vObiW * 0.34),
-      cavityY + 132,
+      cavityY + 68,
       26,
-      20
+      23
     );
 
-    // Bottom avatar inside vertical obi
-    const vAvatarSize = 104;
+    // Bottom avatar inside vertical obi (same 112px size as horizontal obi)
+    const vAvatarSize = 112;
     await drawAvatarAt(
       cavityX + Math.round((vObiW - vAvatarSize) / 2),
       cavityY + cavityH - vAvatarSize - 34,
@@ -1637,7 +1393,15 @@ export async function generateJacketPng(
     ctx.fillStyle = "#444444";
     ctx.font =
       '400 21px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif';
-    drawWrappedText(ctx, bioLine, textX, obiY + 108, textMaxW, 30, 2);
+    drawWrappedText(
+      ctx,
+      horizontalSubtitleLine,
+      textX,
+      obiY + 108,
+      textMaxW,
+      30,
+      2
+    );
   }
 
   ctx.restore();

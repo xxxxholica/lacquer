@@ -6,6 +6,7 @@ export const SAMPLE_DISC: LacquerDisc = {
   avatarUrl: "preset:vinyl",
   caseColor: "vermilion",
   coverStyle: "jp-obi",
+  featuredLabel: "origin",
   updatedAt: "2026-11-18T07:55:00.000Z",
   nodes: [
     {

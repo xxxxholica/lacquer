@@ -51,14 +51,20 @@ const COVER_STYLE_SET = new Set([
   "collage",
   "single",
   "jp-obi",
-  "washi-wave",
-  "ukiyo-moon",
-  "showa-grid",
-  "vinyl-groove",
-  "promo-stamp",
+  "framed-print",
+  "cd-disc",
 ]);
 
-const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "cc", "cv", "n", "e"]);
+const FEATURED_LABEL_SET = new Set([
+  "favorite",
+  "moved",
+  "origin",
+  "anthem",
+  "night",
+  "recommend",
+]);
+
+const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "cc", "cv", "ft", "fl", "n", "e"]);
 const ALLOWED_TRACK_KEYS = new Set(["s", "id", "r", "m"]);
 const ALLOWED_EDGE_KEYS = new Set(["f", "t", "c", "m"]);
 
@@ -178,6 +184,31 @@ export function validatePortableDisc(input) {
 
   if (!Array.isArray(input.n) || input.n.length > MAX_PORTABLE_TRACKS) {
     return { success: false, error: `曲リストは最大${MAX_PORTABLE_TRACKS}曲までです` };
+  }
+
+  let featuredTrackIndex;
+  if (input.ft !== undefined) {
+    if (
+      typeof input.ft !== "number" ||
+      !Number.isInteger(input.ft) ||
+      input.ft < 0 ||
+      input.ft >= input.n.length
+    ) {
+      return { success: false, error: "お気に入り曲の指定が不正です" };
+    }
+    if (input.ft > 0) {
+      featuredTrackIndex = input.ft;
+    }
+  }
+
+  let featuredLabel;
+  if (input.fl !== undefined) {
+    if (typeof input.fl !== "string" || !FEATURED_LABEL_SET.has(input.fl)) {
+      return { success: false, error: "お気に入り曲のラベル指定が不正です" };
+    }
+    if (input.fl !== "favorite") {
+      featuredLabel = input.fl;
+    }
   }
 
   const rawTracks = [];
@@ -302,6 +333,8 @@ export function validatePortableDisc(input) {
     ...(avatar ? { a: avatar } : {}),
     ...(caseColor ? { cc: caseColor } : {}),
     ...(coverStyle ? { cv: coverStyle } : {}),
+    ...(featuredTrackIndex !== undefined ? { ft: featuredTrackIndex } : {}),
+    ...(featuredLabel ? { fl: featuredLabel } : {}),
     n: normalizedTracks,
     e: normalizedEdges,
   };
