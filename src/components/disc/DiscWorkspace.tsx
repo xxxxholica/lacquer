@@ -24,7 +24,7 @@ import { ContextPlayerPane } from "@/components/player/ContextPlayerPane";
 import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { consumeSkipDiscIntro, markSkipDiscIntro } from "@/lib/discIntroState";
-import { formatProfilePath } from "@/lib/handle";
+import { formatProfilePath, formatSharedDiscPath } from "@/lib/handle";
 import {
   getMyDiscStorageSnapshot,
   hasSubstantiveDisc,
@@ -41,11 +41,17 @@ const DISC_INTRO_FADE_MS = 260;
 interface DiscWorkspaceProps {
   routeUsername: string;
   initialCatalogDisc: LacquerDisc | null;
+  /** Pre-hydrated read-only disc restored from a shared URL hash or PNG jacket */
+  sharedDisc?: LacquerDisc | null;
+  /** Encoded `v1.<b64url>` payload for preserving shared links in CD/QR switching */
+  sharedPayload?: string;
 }
 
 export function DiscWorkspace({
   routeUsername,
   initialCatalogDisc,
+  sharedDisc = null,
+  sharedPayload,
 }: DiscWorkspaceProps) {
   const router = useRouter();
   const isDesktop = useIsDesktop();
@@ -70,7 +76,8 @@ export function DiscWorkspace({
       if (new URLSearchParams(window.location.search).get("profile") === "1") {
         return "done";
       }
-      return consumeSkipDiscIntro(routeUsername) ? "done" : "holding";
+      const skipKey = sharedDisc ? sharedDisc.username : routeUsername;
+      return consumeSkipDiscIntro(skipKey) ? "done" : "holding";
     }
   );
   const mountedAtRef = useRef<number | null>(null);
@@ -88,6 +95,16 @@ export function DiscWorkspace({
     resolvedReadOnly,
     notFound,
   } = useMemo(() => {
+    if (sharedDisc) {
+      const savedMine = isClient ? localStorageDiscRepository.loadMyDisc() : null;
+      return {
+        hasOwnDisc: hasSubstantiveDisc(savedMine),
+        resolvedDisc: sharedDisc,
+        resolvedReadOnly: true,
+        notFound: false,
+      };
+    }
+
     if (!isClient) {
       return {
         hasOwnDisc: false,
@@ -113,7 +130,7 @@ export function DiscWorkspace({
       resolvedReadOnly: resolved.readOnly,
       notFound: resolved.notFound,
     };
-  }, [isClient, storageSnapshot, routeUsername, initialCatalogDisc]);
+  }, [isClient, storageSnapshot, routeUsername, initialCatalogDisc, sharedDisc]);
 
   useEffect(() => {
     if (resolvedDisc) {
@@ -190,10 +207,13 @@ export function DiscWorkspace({
     router.push(formatProfilePath(forked.username));
   }, [disc, forkDiscAsMine, router, stopPlayback]);
 
-  const isWaitingClient = !isClient && !initialCatalogDisc;
+  const isWaitingClient = !sharedDisc && !isClient && !initialCatalogDisc;
   const isWaitingStoreSync =
     resolvedDisc !== null &&
-    disc.username.toLowerCase() !== resolvedDisc.username.toLowerCase();
+    (sharedDisc
+      ? disc !== sharedDisc
+      : disc.username.toLowerCase() !== resolvedDisc.username.toLowerCase() ||
+        isReadOnly !== resolvedReadOnly);
   const isReadyToMountWorkspace =
     !isWaitingClient && !isWaitingStoreSync && !notFound;
 
@@ -217,17 +237,20 @@ export function DiscWorkspace({
     return () => window.clearTimeout(timer);
   }, [introPhase, isReadyToMountWorkspace]);
 
-  // `?profile=1` (e.g. from the home header menu) opens the profile modal once
+  // `?profile=1` (e.g. from the home header menu or QR header) opens the profile modal once
   useEffect(() => {
     if (!isReadyToMountWorkspace) return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("profile") !== "1") return;
     const frame = window.requestAnimationFrame(() => {
       setProfileOpen(true);
-      router.replace(formatProfilePath(disc.username), { scroll: false });
+      const cleanPath = sharedPayload
+        ? formatSharedDiscPath(sharedPayload)
+        : formatProfilePath(disc.username);
+      router.replace(cleanPath, { scroll: false });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [isReadyToMountWorkspace, disc.username, router]);
+  }, [isReadyToMountWorkspace, disc.username, sharedPayload, router]);
 
   if (notFound && !isWaitingClient) {
     return (
@@ -247,6 +270,7 @@ export function DiscWorkspace({
             bio={disc.bio}
             activeView="cd"
             readOnly={isReadOnly}
+            sharedPayload={sharedPayload}
             onOpenProfile={handleOpenProfile}
             isProfileOpen={profileOpen}
           />
@@ -311,6 +335,7 @@ export function DiscWorkspace({
             open={profileOpen}
             onClose={() => setProfileOpen(false)}
             readOnly={isReadOnly}
+            sharedPayload={sharedPayload}
             onSelectTrack={(nodeId) => {
               setProfileOpen(false);
               handleSelectTrack(nodeId);

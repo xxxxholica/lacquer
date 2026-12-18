@@ -3,7 +3,8 @@
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Plus, Search, X } from "lucide-react";
+import { AlertCircle, ImageUp, Pencil, Plus, Search, X } from "lucide-react";
+import { DiscImageImportTrigger } from "@/components/disc/DiscImageImportTrigger";
 import { CdJewelCaseCard } from "@/components/gallery/CdJewelCaseCard";
 import { AccountMenu } from "@/components/layout/AccountMenu";
 import { ProfileModal } from "@/components/modals/ProfileModal";
@@ -12,8 +13,9 @@ import {
   CURATED_DISCS,
   DEFAULT_MY_USERNAME,
 } from "@/constants/catalogDiscs";
+import { importDiscFromImageFile } from "@/lib/discImageImport";
 import { clearSkipDiscIntro } from "@/lib/discIntroState";
-import { formatProfilePath } from "@/lib/handle";
+import { formatProfilePath, formatSharedDiscPath } from "@/lib/handle";
 import {
   getMyDiscStorageSnapshot,
   hasSubstantiveDisc,
@@ -44,7 +46,20 @@ export function TopGalleryPage() {
     null
   );
   const [query, setQuery] = useState("");
+  const [dropActive, setDropActive] = useState(false);
+  const [dropError, setDropError] = useState<string | null>(null);
   const searchId = useId();
+
+  const handleDroppedImage = async (file: File | undefined) => {
+    if (!file) return;
+    setDropError(null);
+    const result = await importDiscFromImageFile(file);
+    if (!result.ok) {
+      setDropError(result.error);
+      return;
+    }
+    router.push(formatSharedDiscPath(result.encodedPayload));
+  };
 
   useEffect(() => {
     clearSkipDiscIntro();
@@ -101,7 +116,42 @@ export function TopGalleryPage() {
   }, [galleryEntries, query]);
 
   return (
-    <div className="min-h-dvh w-full flex flex-col bg-[#FAFAFA] text-[#111111]">
+    <div
+      className="min-h-dvh w-full flex flex-col bg-[#FAFAFA] text-[#111111] relative"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+          setDropActive(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) {
+          setDropActive(false);
+        }
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files?.length) return;
+        e.preventDefault();
+        setDropActive(false);
+        void handleDroppedImage(e.dataTransfer.files[0]);
+      }}
+    >
+      {dropActive ? (
+        <div
+          aria-live="polite"
+          className="fixed inset-0 z-50 bg-[#111111]/80 flex items-center justify-center p-6 pointer-events-none"
+        >
+          <div className="bg-white border-2 border-[#111111] shadow-[6px_6px_0px_#111111] px-8 py-6 text-center">
+            <ImageUp className="w-8 h-8 mx-auto text-[#111111]" aria-hidden="true" />
+            <p className="mt-2 font-mono text-sm font-bold tracking-wider text-[#111111]">
+              ジャケット画像をドロップして復元
+            </p>
+            <p className="mt-1 text-xs text-[#666666]">
+              PNG原本メタデータまたは画像内QRからディスクを開きます
+            </p>
+          </div>
+        </div>
+      ) : null}
       {/* Top Utility Bar */}
       <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2.5 sticky top-0 z-40">
         <Link
@@ -134,17 +184,21 @@ export function TopGalleryPage() {
           </p>
 
           <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-3">
-            <Link
-              href={formatProfilePath(myUsername)}
-              className="px-4 py-2.5 bg-[#111111] text-white text-xs font-bold tracking-wider inline-flex items-center justify-center gap-2 hover:bg-[#333333] whitespace-nowrap shrink-0 transition-colors"
-            >
-              {hasOwnDisc ? (
-                <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              ) : (
-                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-              )}
-              <span>{hasOwnDisc ? "原盤を編む" : "新規作成"}</span>
-            </Link>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <Link
+                href={formatProfilePath(myUsername)}
+                className="px-4 py-2.5 bg-[#111111] text-white text-xs font-bold tracking-wider inline-flex items-center justify-center gap-2 hover:bg-[#333333] whitespace-nowrap shrink-0 transition-colors"
+              >
+                {hasOwnDisc ? (
+                  <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                )}
+                <span>{hasOwnDisc ? "原盤を編む" : "新規作成"}</span>
+              </Link>
+
+              <DiscImageImportTrigger variant="button" />
+            </div>
 
             <search className="flex-1 max-w-md">
               <div className="relative flex items-center">
@@ -180,6 +234,17 @@ export function TopGalleryPage() {
               </div>
             </search>
           </div>
+
+          {dropError ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className="mt-3 max-w-lg px-3 py-2 bg-[#111111] text-white text-xs flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{dropError}</span>
+            </p>
+          ) : null}
 
           </div>
         </section>

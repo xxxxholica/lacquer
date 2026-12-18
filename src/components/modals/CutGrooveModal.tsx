@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { MAX_DISC_GROOVES, MAX_NOTE_LENGTH } from "@/constants/presets";
+import { fetchYoutubeTrack, searchItunesTracks } from "@/lib/catalogClient";
 import { wouldCreateCycle } from "@/lib/dag";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { EdgeFieldsSection } from "@/components/modals/EdgeFieldsSection";
@@ -196,24 +197,16 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
     setSearchLoading(true);
     setSearchError(null);
     try {
-      const res = await fetch(
-        `/api/itunes?term=${encodeURIComponent(term)}`
-      );
-      const json = (await res.json()) as {
-        results?: CatalogCandidate[];
-        error?: string;
-      };
-      if (!res.ok) {
-        setSearchError(json.error ?? "検索に失敗しました");
-        setCandidates([]);
-        return;
-      }
-      setCandidates(json.results ?? []);
-      if ((json.results ?? []).length === 0) {
+      const results = await searchItunesTracks(term);
+      setCandidates(results);
+      if (results.length === 0) {
         setSearchError("該当する楽曲が見つかりませんでした。");
       }
-    } catch {
-      setSearchError("ネットワークエラーが発生しました。");
+    } catch (err) {
+      setSearchError(
+        err instanceof Error ? err.message : "検索に失敗しました。"
+      );
+      setCandidates([]);
     } finally {
       setSearchLoading(false);
     }
@@ -226,20 +219,12 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
     setYtLoading(true);
     setYtError(null);
     try {
-      const res = await fetch(
-        `/api/youtube?url=${encodeURIComponent(url)}`
+      const candidate = await fetchYoutubeTrack(url);
+      selectCandidate(candidate);
+    } catch (err) {
+      setYtError(
+        err instanceof Error ? err.message : "動画情報の取得に失敗しました。"
       );
-      const json = (await res.json()) as {
-        result?: CatalogCandidate;
-        error?: string;
-      };
-      if (!res.ok || !json.result) {
-        setYtError(json.error ?? "動画情報の取得に失敗しました");
-        return;
-      }
-      selectCandidate(json.result);
-    } catch {
-      setYtError("ネットワークエラーが発生しました。");
     } finally {
       setYtLoading(false);
     }

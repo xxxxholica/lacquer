@@ -1,8 +1,12 @@
 const HANDLE_REGEX = /^[A-Za-z0-9_-]{1,32}$/;
+export const SHORT_ID_REGEX = /^[A-Za-z0-9]{8}$/;
 
 const RESERVED_HANDLES = new Set([
   "api",
   "u",
+  "s",
+  "disc",
+  "qr",
   "studio",
   "_next",
   "favicon.ico",
@@ -33,15 +37,57 @@ export function isValidHandle(value: string): boolean {
 }
 
 /**
- * Build the public `/@username` profile path.
+ * Validate an 8-character Base62 short URL identifier.
  */
-export function formatProfilePath(username: string): string {
-  return `/@${encodeURIComponent(username)}`;
+export function isValidShortId(value: string): boolean {
+  return SHORT_ID_REGEX.test(value);
 }
 
 /**
- * Build the public `/@username/qr` 3D CD share path.
+ * Build the static `/disc?u=<username>` profile path.
+ */
+export function formatProfilePath(username: string): string {
+  return `/disc?u=${encodeURIComponent(username)}`;
+}
+
+/**
+ * Build the static `/disc?u=<username>&profile=1` path that opens the profile modal.
+ */
+export function formatProfileModalPath(username: string): string {
+  return `/disc?u=${encodeURIComponent(username)}&profile=1`;
+}
+
+/**
+ * Build the static `/qr?u=<username>` 3D CD share path.
  */
 export function formatProfileQrPath(username: string): string {
-  return `/@${encodeURIComponent(username)}/qr`;
+  return `/qr?u=${encodeURIComponent(username)}`;
+}
+
+/**
+ * Build the static `/disc#<payload>` shared disc path.
+ */
+export function formatSharedDiscPath(encodedPayload: string): string {
+  return `/disc#${encodedPayload}`;
+}
+
+/**
+ * Build the static `/disc?profile=1#<payload>` path for a shared disc.
+ */
+export function formatSharedDiscProfilePath(encodedPayload: string): string {
+  return `/disc?profile=1#${encodedPayload}`;
+}
+
+/**
+ * Build the static `/qr#<payload>` shared 3D CD path.
+ */
+export function formatSharedQrPath(encodedPayload: string): string {
+  return `/qr#${encodedPayload}`;
+}
+
+/**
+ * Build the same-origin short URL path `/s/<id>`.
+ */
+export function formatShortSharePath(shortId: string): string {
+  return `/s/${shortId}`;
 }

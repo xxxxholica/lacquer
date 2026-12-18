@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { lookupItunesPreviewUrl } from "@/lib/catalogClient";
 import { advanceToNextBranch } from "@/lib/playbackActions";
 import { isValidItunesTrackId, sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { useDiscStore } from "@/store/useDiscStore";
@@ -139,26 +140,10 @@ export function AudioDeckEngine() {
 
     void (async () => {
       try {
-        const res = await fetch(
-          `/api/itunes?id=${encodeURIComponent(targetSourceId)}`,
-          { signal: controller.signal }
-        );
-
-        if (cancelled) return;
-
-        if (!res.ok) {
-          forceLookupNodeIdRef.current = null;
-          setMediaError(
-            res.status === 404
-              ? UNSUPPORTED_PREVIEW_MESSAGE
-              : FETCH_FAILED_MESSAGE
-          );
-          setPlayingState(false);
-          return;
-        }
-
-        const data = (await res.json()) as { previewUrl?: string };
-        const freshUrl = sanitizeHttpsUrl(data.previewUrl);
+        const freshUrl = await lookupItunesPreviewUrl(targetSourceId, {
+          force: forceLookup,
+          signal: controller.signal,
+        });
 
         if (cancelled) return;
 

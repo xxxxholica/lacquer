@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { formatProfilePath, formatProfileQrPath } from "@/lib/handle";
+import {
+  formatProfileModalPath,
+  formatProfilePath,
+  formatProfileQrPath,
+  formatSharedDiscPath,
+  formatSharedDiscProfilePath,
+  formatSharedQrPath,
+} from "@/lib/handle";
 
 type HeaderView = "cd" | "qr";
 
@@ -13,6 +20,8 @@ interface HeaderBarProps {
   /** Viewing someone else's disc (no "write a bio" prompt) */
   readOnly: boolean;
   activeView: HeaderView;
+  /** Optional encoded payload when viewing a shared portable disc */
+  sharedPayload?: string;
   /** When omitted, the profile trigger navigates to the CD view and opens it there */
   onOpenProfile?: () => void;
   isProfileOpen?: boolean;
@@ -24,11 +33,20 @@ export function HeaderBar({
   bio,
   readOnly,
   activeView,
+  sharedPayload,
   onOpenProfile,
   isProfileOpen = false,
 }: HeaderBarProps) {
-  const cdPath = formatProfilePath(username);
-  const qrPath = formatProfileQrPath(username);
+  const cdPath = sharedPayload
+    ? formatSharedDiscPath(sharedPayload)
+    : formatProfilePath(username);
+  const qrPath = sharedPayload
+    ? formatSharedQrPath(sharedPayload)
+    : formatProfileQrPath(username);
+  const profileLinkHref = sharedPayload
+    ? formatSharedDiscProfilePath(sharedPayload)
+    : formatProfileModalPath(username);
+
   const bioText = bio?.trim();
   const bioLine = bioText || (readOnly ? "" : "自己紹介を書く");
 
@@ -100,7 +118,7 @@ export function HeaderBar({
             </button>
           ) : (
             <Link
-              href={`${cdPath}?profile=1`}
+              href={profileLinkHref}
               aria-label={profileLabel}
               title={bioText || undefined}
               className={triggerClass}

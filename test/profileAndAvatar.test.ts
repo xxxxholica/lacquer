@@ -36,17 +36,45 @@ describe("handle helpers", () => {
     assert.equal(handleMod.isValidHandle(""), false);
     assert.equal(handleMod.isValidHandle("master cut"), false);
     assert.equal(handleMod.isValidHandle("studio"), false);
+    assert.equal(handleMod.isValidHandle("disc"), false);
+    assert.equal(handleMod.isValidHandle("qr"), false);
+    assert.equal(handleMod.isValidHandle("s"), false);
     assert.equal(handleMod.isValidHandle("API"), false);
     assert.equal(handleMod.isValidHandle("u"), false);
     assert.equal(handleMod.isValidHandle("_next"), false);
   });
 
-  it("formatProfilePath と formatProfileQrPath が /@username 形式を返す", () => {
-    assert.equal(handleMod.formatProfilePath("ambient_press"), "/@ambient_press");
+  it("formatProfilePath と formatProfileQrPath が静的ルート形式を返す", () => {
+    assert.equal(
+      handleMod.formatProfilePath("ambient_press"),
+      "/disc?u=ambient_press"
+    );
+    assert.equal(
+      handleMod.formatProfileModalPath("ambient_press"),
+      "/disc?u=ambient_press&profile=1"
+    );
     assert.equal(
       handleMod.formatProfileQrPath("ambient_press"),
-      "/@ambient_press/qr"
+      "/qr?u=ambient_press"
     );
+    assert.equal(
+      handleMod.formatSharedDiscPath("v1.abc"),
+      "/disc#v1.abc"
+    );
+    assert.equal(
+      handleMod.formatSharedQrPath("v1.abc"),
+      "/qr#v1.abc"
+    );
+    assert.equal(handleMod.formatShortSharePath("Ab12Cd34"), "/s/Ab12Cd34");
+  });
+
+  it("isValidShortId が大小英数字8文字のみ許可する", () => {
+    assert.equal(handleMod.isValidShortId("Ab12Cd34"), true);
+    assert.equal(handleMod.isValidShortId("00000000"), true);
+    assert.equal(handleMod.isValidShortId("Ab12Cd3"), false);
+    assert.equal(handleMod.isValidShortId("Ab12Cd345"), false);
+    assert.equal(handleMod.isValidShortId("Ab12_d34"), false);
+    assert.equal(handleMod.isValidShortId("Ab12-d34"), false);
   });
 });
 

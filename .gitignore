@@ -59,5 +59,8 @@ GoogleService-Info.plist
 *.tsbuildinfo
 next-env.d.ts
 
+# local shortener db
+.lacquer-shortener.sqlite*
+
 # playwright mcp artifacts
 .playwright-mcp/

@@ -1,0 +1,108 @@
+# Nginx configuration template for Lacquer (static export + minimal shortener backend).
+# Replace `lacquer.example.com`, certificate paths, and root path for your host.
+
+map $uri $lacquer_cache_control {
+    "~^/api/"           "no-store";
+    "~^/s/"             "no-store";
+    "~^/_next/static/"  "public, max-age=31536000, immutable";
+    "~(\.html|/)$"      "no-cache";
+    default             "public, max-age=86400";
+}
+
+map $remote_addr $lacquer_rate_key {
+    ~^(?<v6net>[0-9a-fA-F]+:[0-9a-fA-F]+:[0-9a-fA-F]+:[0-9a-fA-F]+): $v6net;
+    ~^(?<v6short>[0-9a-fA-F]+(:[0-9a-fA-F]+)?(:[0-9a-fA-F]+)?)::     $v6short;
+    default $remote_addr;
+}
+
+limit_req_zone $lacquer_rate_key zone=lacquer_share_write:2m rate=20r/m;
+limit_req_zone $lacquer_rate_key zone=lacquer_share_read:2m rate=120r/m;
+limit_req_status 429;
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name lacquer.example.com;
+
+    # Optional: enable host-specific probe blocking / geo rules
+    # include snippets/geo-jp-only.conf;
+    # include snippets/block-probes.conf;
+
+    ssl_certificate /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+
+    root /srv/lacquer/dist;
+    index index.html;
+
+    gzip on;
+    gzip_vary on;
+    gzip_comp_level 6;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript text/javascript application/json image/svg+xml;
+
+    add_header Cache-Control $lacquer_cache_control;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+    add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https:; connect-src 'self' https://itunes.apple.com https://www.youtube.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+
+    # Compatibility redirects for legacy /@username paths
+    location ~ ^/@([A-Za-z0-9_-]{1,32})/qr/?$ {
+        return 302 /qr?u=$1;
+    }
+    location ~ ^/@([A-Za-z0-9_-]{1,32})/?$ {
+        return 302 /disc?u=$1;
+    }
+
+    # Short URL write & read API (minimal zero-dependency Node shortener on localhost)
+    location = /api/share {
+        limit_req zone=lacquer_share_write burst=10 nodelay;
+        client_max_body_size 20k;
+        proxy_pass http://127.0.0.1:8790;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+
+    location ~ ^/api/share/[A-Za-z0-9]{8}/?$ {
+        limit_req zone=lacquer_share_read burst=30 nodelay;
+        proxy_pass http://127.0.0.1:8790;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+
+    # Short URL redirect endpoint (/s/<8-char Base62> -> 302 /disc#<payload>)
+    location ~ ^/s/[A-Za-z0-9]{8}/?$ {
+        limit_req zone=lacquer_share_read burst=30 nodelay;
+        proxy_pass http://127.0.0.1:8790;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+
+    # Normalize trailing slashes on static Next.js routes without index.html
+    location = /disc/   { return 301 /disc$is_args$args; }
+    location = /qr/     { return 301 /qr$is_args$args; }
+    location = /studio/ { return 301 /studio$is_args$args; }
+
+    # Static exported Next.js routes
+    location / {
+        try_files $uri $uri.html $uri/ =404;
+    }
+
+    error_page 404 /404.html;
+    location = /404.html {
+        internal;
+    }
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name lacquer.example.com;
+    return 301 https://$host$request_uri;
+}

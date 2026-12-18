@@ -1,0 +1,272 @@
+// Zero-dependency canonical validator for PortableDiscV1 (shared by the shortener server).
+
+export const PORTABLE_DISC_VERSION = 1;
+export const PORTABLE_HASH_PREFIX = "v1.";
+export const MAX_PORTABLE_TRACKS = 12;
+export const MAX_PORTABLE_ROOTS = 3;
+export const MAX_PORTABLE_EDGES = 66;
+export const MAX_PORTABLE_BIO_LENGTH = 160;
+export const MAX_PORTABLE_NOTE_LENGTH = 140;
+export const MAX_PORTABLE_EDGE_NOTE_LENGTH = 60;
+export const MAX_PORTABLE_JSON_BYTES = 16_384;
+export const MAX_PORTABLE_HASH_LENGTH = 16_384;
+
+const HANDLE_REGEX = /^[A-Za-z0-9_-]{1,32}$/;
+const ITUNES_TRACK_ID_REGEX = /^\d{1,20}$/;
+const YOUTUBE_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
+
+const RESERVED_HANDLES = new Set([
+  "api",
+  "u",
+  "s",
+  "disc",
+  "qr",
+  "studio",
+  "_next",
+  "favicon.ico",
+  "robots.txt",
+  "sitemap.xml",
+]);
+
+const AVATAR_PRESET_SET = new Set([
+  "vinyl",
+  "wave",
+  "grid",
+  "prism",
+  "needle",
+  "ring",
+]);
+
+const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "n", "e"]);
+const ALLOWED_TRACK_KEYS = new Set(["s", "id", "r", "m"]);
+const ALLOWED_EDGE_KEYS = new Set(["f", "t", "c", "m"]);
+
+function isPlainObject(value) {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.getPrototypeOf(value) === Object.prototype
+  );
+}
+
+function hasOnlyAllowedKeys(obj, allowed) {
+  for (const key of Object.keys(obj)) {
+    if (!allowed.has(key)) return false;
+  }
+  return true;
+}
+
+function isValidHandle(value) {
+  return (
+    HANDLE_REGEX.test(value) &&
+    !RESERVED_HANDLES.has(value.toLowerCase())
+  );
+}
+
+function hasPortableCycle(nodeCount, edges) {
+  const inDegree = new Int32Array(nodeCount);
+  const adjacency = Array.from({ length: nodeCount }, () => []);
+
+  for (const edge of edges) {
+    if (edge.f === edge.t) return true;
+    adjacency[edge.f].push(edge.t);
+    inDegree[edge.t] += 1;
+  }
+
+  const queue = [];
+  for (let i = 0; i < nodeCount; i += 1) {
+    if (inDegree[i] === 0) queue.push(i);
+  }
+
+  let visited = 0;
+  for (let head = 0; head < queue.length; head += 1) {
+    const current = queue[head];
+    visited += 1;
+    for (const next of adjacency[current]) {
+      inDegree[next] -= 1;
+      if (inDegree[next] === 0) queue.push(next);
+    }
+  }
+
+  return visited !== nodeCount;
+}
+
+/**
+ * Strictly validate and canonicalize a PortableDiscV1 object on the server.
+ * Rejects arbitrary URLs, extra keys, cycles, non-preset avatars, and oversized payloads.
+ * @param {unknown} input
+ * @returns {{ success: true, data: object, canonicalJson: string } | { success: false, error: string }}
+ */
+export function validatePortableDisc(input) {
+  if (!isPlainObject(input)) {
+    return { success: false, error: "ディスク形式はJSONオブジェクトである必要があります" };
+  }
+  if (!hasOnlyAllowedKeys(input, ALLOWED_DISC_KEYS)) {
+    return { success: false, error: "ディスク形式に許可されていないフィールドが含まれています" };
+  }
+  if (input.v !== PORTABLE_DISC_VERSION) {
+    return { success: false, error: "未対応のディスク形式バージョンです" };
+  }
+  if (typeof input.u !== "string") {
+    return { success: false, error: "ユーザー名が不正です" };
+  }
+  const username = input.u.trim();
+  if (!isValidHandle(username)) {
+    return { success: false, error: "ユーザー名の形式が不正です" };
+  }
+
+  let bio;
+  if (input.b !== undefined) {
+    if (typeof input.b !== "string" || input.b.length > MAX_PORTABLE_BIO_LENGTH) {
+      return { success: false, error: "自己紹介が不正または文字数上限を超えています" };
+    }
+    const trimmedBio = input.b.trim();
+    if (trimmedBio) {
+      bio = trimmedBio.slice(0, MAX_PORTABLE_BIO_LENGTH);
+    }
+  }
+
+  let avatar;
+  if (input.a !== undefined) {
+    if (typeof input.a !== "string" || !AVATAR_PRESET_SET.has(input.a)) {
+      return { success: false, error: "アバター指定は内蔵プリセットのみ対応しています" };
+    }
+    avatar = input.a;
+  }
+
+  if (!Array.isArray(input.n) || input.n.length > MAX_PORTABLE_TRACKS) {
+    return { success: false, error: `曲リストは最大${MAX_PORTABLE_TRACKS}曲までです` };
+  }
+
+  const rawTracks = [];
+  for (let i = 0; i < input.n.length; i += 1) {
+    const item = input.n[i];
+    if (!isPlainObject(item) || !hasOnlyAllowedKeys(item, ALLOWED_TRACK_KEYS)) {
+      return { success: false, error: `n[${i}]: 曲データの形式が不正です` };
+    }
+    if (item.s !== "i" && item.s !== "y") {
+      return { success: false, error: `n[${i}]: サービス種別が不正です` };
+    }
+    if (typeof item.id !== "string") {
+      return { success: false, error: `n[${i}]: 曲IDが不正です` };
+    }
+    const sourceId = item.id.trim();
+    if (item.s === "i" && !ITUNES_TRACK_ID_REGEX.test(sourceId)) {
+      return { success: false, error: `n[${i}]: iTunesトラックIDが不正です` };
+    }
+    if (item.s === "y" && !YOUTUBE_ID_REGEX.test(sourceId)) {
+      return { success: false, error: `n[${i}]: YouTube動画IDが不正です` };
+    }
+    if (item.r !== undefined && item.r !== 1) {
+      return { success: false, error: `n[${i}]: 原点フラグが不正です` };
+    }
+
+    let note;
+    if (item.m !== undefined) {
+      if (typeof item.m !== "string" || item.m.length > MAX_PORTABLE_NOTE_LENGTH) {
+        return { success: false, error: `n[${i}]: 曲メモが長すぎます` };
+      }
+      const trimmedNote = item.m.trim();
+      if (trimmedNote) {
+        note = trimmedNote.slice(0, MAX_PORTABLE_NOTE_LENGTH);
+      }
+    }
+
+    const track = { s: item.s, id: sourceId };
+    if (item.r === 1) track.r = 1;
+    if (note) track.m = note;
+    rawTracks.push(track);
+  }
+
+  if (!Array.isArray(input.e) || input.e.length > MAX_PORTABLE_EDGES) {
+    return { success: false, error: "接続数が上限を超えています" };
+  }
+
+  const normalizedEdges = [];
+  const edgePairs = new Set();
+  const incomingCounts = new Int32Array(rawTracks.length);
+
+  for (let i = 0; i < input.e.length; i += 1) {
+    const item = input.e[i];
+    if (!isPlainObject(item) || !hasOnlyAllowedKeys(item, ALLOWED_EDGE_KEYS)) {
+      return { success: false, error: `e[${i}]: 接続データの形式が不正です` };
+    }
+    if (
+      typeof item.f !== "number" ||
+      typeof item.t !== "number" ||
+      !Number.isInteger(item.f) ||
+      !Number.isInteger(item.t) ||
+      item.f < 0 ||
+      item.t < 0 ||
+      item.f >= rawTracks.length ||
+      item.t >= rawTracks.length
+    ) {
+      return { success: false, error: `e[${i}]: 接続先の曲インデックスが範囲外です` };
+    }
+    if (item.f === item.t) {
+      return { success: false, error: `e[${i}]: 同一曲への自己ループは禁止されています` };
+    }
+    if (item.c !== "s" && item.c !== "d") {
+      return { success: false, error: `e[${i}]: 接続カテゴリが不正です` };
+    }
+    const pairKey = `${item.f}->${item.t}`;
+    if (edgePairs.has(pairKey)) {
+      return { success: false, error: `e[${i}]: 重複した接続が含まれています` };
+    }
+    edgePairs.add(pairKey);
+    incomingCounts[item.t] += 1;
+
+    let note;
+    if (item.m !== undefined) {
+      if (typeof item.m !== "string" || item.m.length > MAX_PORTABLE_EDGE_NOTE_LENGTH) {
+        return { success: false, error: `e[${i}]: 接続メモが長すぎます` };
+      }
+      const trimmedNote = item.m.trim();
+      if (trimmedNote) {
+        note = trimmedNote.slice(0, MAX_PORTABLE_EDGE_NOTE_LENGTH);
+      }
+    }
+
+    const edge = { f: item.f, t: item.t, c: item.c };
+    if (note) edge.m = note;
+    normalizedEdges.push(edge);
+  }
+
+  if (hasPortableCycle(rawTracks.length, normalizedEdges)) {
+    return { success: false, error: "系譜グラフに循環参照が含まれています" };
+  }
+
+  let rootCount = 0;
+  const normalizedTracks = rawTracks.map((track, idx) => {
+    const isRoot = incomingCounts[idx] === 0;
+    if (isRoot) rootCount += 1;
+    const next = { s: track.s, id: track.id };
+    if (isRoot) next.r = 1;
+    if (track.m) next.m = track.m;
+    return next;
+  });
+
+  if (rootCount > MAX_PORTABLE_ROOTS) {
+    return {
+      success: false,
+      error: `原点（ROOT）は最大${MAX_PORTABLE_ROOTS}曲までです`,
+    };
+  }
+
+  const canonical = {
+    v: PORTABLE_DISC_VERSION,
+    u: username,
+    ...(bio ? { b: bio } : {}),
+    ...(avatar ? { a: avatar } : {}),
+    n: normalizedTracks,
+    e: normalizedEdges,
+  };
+
+  const canonicalJson = JSON.stringify(canonical);
+  if (Buffer.byteLength(canonicalJson, "utf-8") > MAX_PORTABLE_JSON_BYTES) {
+    return { success: false, error: "ディスクデータのサイズ上限を超えています" };
+  }
+
+  return { success: true, data: canonical, canonicalJson };
+}

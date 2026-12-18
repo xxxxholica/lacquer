@@ -29,8 +29,12 @@ import { resizeAvatarFile } from "@/lib/avatarImage";
 import {
   formatProfilePath,
   formatProfileQrPath,
+  formatSharedDiscPath,
+  formatSharedQrPath,
   normalizeUsernameHandle,
 } from "@/lib/handle";
+import { encodePortableDiscPayload, toPortableDisc } from "@/lib/portableDisc";
+import { createShortShareUrl } from "@/lib/shareApi";
 import {
   addAvatarToStock,
   loadSyncedAvatarStock,
@@ -64,6 +68,8 @@ interface ProfileModalProps {
   onUsernameChanged?: (nextUsername: string) => void;
   /** Show this disc (view-only) instead of the editor store disc, e.g. on the home gallery */
   discOverride?: LacquerDisc;
+  /** Optional encoded payload when viewing a shared portable disc */
+  sharedPayload?: string;
   /** Show the black "開く" link to the CD page (used outside the CD view) */
   showOpenLink?: boolean;
 }
@@ -186,6 +192,7 @@ function ProfileModalContent({
   onBeforeNavigate,
   commitBeforeCloseRef,
   discOverride,
+  sharedPayload,
   showOpenLink,
 }: Omit<ProfileModalProps, "open"> & {
   onBeforeNavigate: () => void;
@@ -290,7 +297,16 @@ function ProfileModalContent({
   const handleCopyUrl = async () => {
     setCopyError(null);
     try {
-      const shareUrl = `${window.location.origin}${formatProfilePath(disc.username)}`;
+      const portable = toPortableDisc(disc);
+      let shareUrl: string;
+      try {
+        const shortRecord = await createShortShareUrl(portable);
+        shareUrl = shortRecord.url;
+      } catch {
+        const payload =
+          sharedPayload ?? (await encodePortableDiscPayload(portable));
+        shareUrl = `${window.location.origin}${formatSharedDiscPath(payload)}`;
+      }
       await navigator.clipboard.writeText(shareUrl);
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
@@ -301,7 +317,7 @@ function ProfileModalContent({
         setUrlCopied(false);
       }, 2000);
     } catch {
-      setCopyError("URLのコピーに失敗しました。");
+      setCopyError("共有URLのコピーに失敗しました。");
     }
   };
 
@@ -515,7 +531,11 @@ function ProfileModalContent({
             <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
               {showOpenLink ? (
                 <Link
-                  href={formatProfilePath(disc.username)}
+                  href={
+                    sharedPayload
+                      ? formatSharedDiscPath(sharedPayload)
+                      : formatProfilePath(disc.username)
+                  }
                   onClick={onBeforeNavigate}
                   aria-label={`@${disc.username} の原盤を開く`}
                   className="h-7 px-3 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] inline-flex items-center justify-center shrink-0 text-[11px] font-bold tracking-wider transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
@@ -528,13 +548,13 @@ function ProfileModalContent({
                 onClick={handleCopyUrl}
                 aria-label={
                   urlCopied
-                    ? "ページURLをコピーしました"
-                    : `ページURLをコピー (/@${disc.username})`
+                    ? "共有URLをコピーしました"
+                    : `共有URLをコピー (@${disc.username})`
                 }
                 title={
                   urlCopied
-                    ? "ページURLをコピーしました"
-                    : `ページURLをコピー (/@${disc.username})`
+                    ? "共有URLをコピーしました"
+                    : `共有URLをコピー (@${disc.username})`
                 }
                 className={`w-7 h-7 border border-[#111111] inline-flex items-center justify-center shrink-0 transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
                   urlCopied
@@ -550,10 +570,14 @@ function ProfileModalContent({
               </button>
 
               <Link
-                href={formatProfileQrPath(disc.username)}
+                href={
+                  sharedPayload
+                    ? formatSharedQrPath(sharedPayload)
+                    : formatProfileQrPath(disc.username)
+                }
                 onClick={onBeforeNavigate}
-                aria-label={`共有QRカードを開く (/@${disc.username})`}
-                title="共有QRカード（3D CD）"
+                aria-label={`共有QRカードを開く (@${disc.username})`}
+                title="共有QRカード（3D CD / PNG書き出し）"
                 className="w-7 h-7 border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white inline-flex items-center justify-center shrink-0 transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
               >
                 <QrCode className="w-3.5 h-3.5" />
@@ -879,6 +903,7 @@ export function ProfileModal({
   onForkDisc,
   onUsernameChanged,
   discOverride,
+  sharedPayload,
   showOpenLink,
 }: ProfileModalProps) {
   const commitBeforeCloseRef = useRef<(() => void) | null>(null);
@@ -899,6 +924,7 @@ export function ProfileModal({
         <ProfileModalContent
           readOnly={discOverride ? true : readOnly}
           discOverride={discOverride}
+          sharedPayload={sharedPayload}
           showOpenLink={showOpenLink}
           onClose={onClose}
           onSelectTrack={onSelectTrack}

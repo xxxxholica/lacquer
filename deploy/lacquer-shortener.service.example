@@ -1,0 +1,51 @@
+[Unit]
+Description=Lacquer short URL service (zero-dependency Node + SQLite)
+After=network.target
+
+[Service]
+Type=simple
+User=lacquer-shortener
+Group=lacquer-shortener
+WorkingDirectory=/srv/lacquer/app
+Environment=SHORTENER_HOST=127.0.0.1
+Environment=SHORTENER_PORT=8790
+Environment=SHORTENER_DB_PATH=/srv/lacquer/data/shares.sqlite
+Environment=SHARE_TTL_DAYS=90
+Environment=MAX_SHARE_RECORDS=100000
+ExecStart=/usr/local/bin/node /srv/lacquer/app/shortener.mjs
+Restart=on-failure
+RestartSec=3
+
+# --- Sandbox hardening (zero outbound network access required) ---
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/lacquer/data
+InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+UMask=0077
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

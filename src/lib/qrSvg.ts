@@ -3,22 +3,46 @@ import { encode } from "uqr";
 export const QR_QUIET_ZONE = 4;
 const MAX_QR_INPUT_LENGTH = 512;
 
-interface QrSvgModel {
+export type QrEccLevel = "L" | "M" | "Q" | "H";
+
+export interface QrMatrixModel {
+  size: number;
+  data: boolean[][];
+}
+
+export interface QrSvgModel {
   size: number;
   viewBox: string;
   pathData: string;
 }
 
 /**
- * Encode a URL or short string into a compact crisp-edges SVG path model with a 4-module quiet zone.
+ * Encode a short string into a boolean QR module matrix (without quiet zone).
  */
-export function buildQrSvgModel(value: string): QrSvgModel | null {
+export function encodeQrMatrix(
+  value: string,
+  ecc: QrEccLevel = "M"
+): QrMatrixModel | null {
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > MAX_QR_INPUT_LENGTH) {
     return null;
   }
 
-  const { data, size } = encode(trimmed, { ecc: "M", border: 0 });
+  const { data, size } = encode(trimmed, { ecc, border: 0 });
+  return { size, data };
+}
+
+/**
+ * Encode a URL or short string into a compact crisp-edges SVG path model with a 4-module quiet zone.
+ */
+export function buildQrSvgModel(
+  value: string,
+  ecc: QrEccLevel = "M"
+): QrSvgModel | null {
+  const matrix = encodeQrMatrix(value, ecc);
+  if (!matrix) return null;
+
+  const { data, size } = matrix;
   const segments: string[] = [];
 
   for (let y = 0; y < size; y += 1) {

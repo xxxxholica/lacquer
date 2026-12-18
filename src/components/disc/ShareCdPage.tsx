@@ -11,10 +11,13 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Download,
   Eject,
   FastForward,
+  Loader2,
   Pause,
   Play,
+  RefreshCw,
   Rewind,
 } from "lucide-react";
 import {
@@ -27,7 +30,9 @@ import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
 import { markSkipDiscIntro, setActiveQrUsername } from "@/lib/discIntroState";
-import { formatProfilePath } from "@/lib/handle";
+import { formatProfilePath, formatSharedDiscPath } from "@/lib/handle";
+import { generateJacketPng } from "@/lib/jacketExport";
+import { encodePortableDiscPayload, toPortableDisc } from "@/lib/portableDisc";
 import { buildQrSvgModel } from "@/lib/qrSvg";
 import {
   getMyDiscStorageSnapshot,
@@ -35,14 +40,21 @@ import {
   localStorageDiscRepository,
   subscribeToMyDiscStorage,
 } from "@/lib/repository/discRepository";
+import { createShortShareUrl, type ShortShareRecord } from "@/lib/shareApi";
 import type { LacquerDisc } from "@/types/lacquer";
 
 interface ShareCdPageProps {
   routeUsername: string;
   initialCatalogDisc: LacquerDisc | null;
+  sharedDisc?: LacquerDisc | null;
+  sharedPayload?: string;
 }
 
 type CdFace = "front" | "back";
+
+type ShortShareResult =
+  | { key: string; status: "ready"; record: ShortShareRecord }
+  | { key: string; status: "unavailable"; error: string };
 
 const AUTO_SPIN_DEG_PER_SEC = 18;
 const FAST_SPIN_DEG_PER_SEC = 180;
@@ -58,17 +70,13 @@ function getNearestCoterminalAngle(current: number, targetMod: 0 | 180): number 
   return baseTurns * 360 + targetMod;
 }
 
-const subscribeNoop = () => () => {};
-const getClientOrigin = () => window.location.origin;
-const getServerOrigin = () => "";
-
-function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
-  const origin = useSyncExternalStore(
-    subscribeNoop,
-    getClientOrigin,
-    getServerOrigin
-  );
-
+function ShareCdShowcase({
+  disc,
+  sharedPayload,
+}: {
+  disc: LacquerDisc;
+  sharedPayload?: string;
+}) {
   const [reducedMotion] = useState(() =>
     typeof window !== "undefined"
       ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -79,6 +87,10 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
   const [activeFace, setActiveFace] = useState<CdFace>("back");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [statusMessage, setStatusMessage] = useState("");
+  const [exportingPng, setExportingPng] = useState(false);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [shortResult, setShortResult] = useState<ShortShareResult | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   const router = useRouter();
   const sceneRef = useRef<HTMLDivElement | null>(null);
@@ -103,7 +115,16 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
     didHoldSpin: boolean;
   } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
   const lastAnnouncementRef = useRef("");
+
+  const portableDisc = useMemo(() => toPortableDisc(disc), [disc]);
+  const portableKey = useMemo(() => JSON.stringify(portableDisc), [portableDisc]);
+  const requestKey = `${portableKey}::${retryCount}`;
+  const shortState =
+    shortResult && shortResult.key === requestKey
+      ? shortResult
+      : ({ status: "loading" } as const);
 
   useEffect(() => {
     setActiveQrUsername(disc.username);
@@ -118,17 +139,52 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
     };
   }, []);
 
-  const profilePath = formatProfilePath(disc.username);
-  const shareUrl = origin ? `${origin}${profilePath}` : "";
-  const displayUrl = shareUrl
-    ? shareUrl.replace(/^https?:\/\//, "")
-    : profilePath;
+  // Issue (or reuse cached) 8-char short URL for the back-face QR and jacket export
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+
+    void (async () => {
+      try {
+        const record = await createShortShareUrl(portableDisc, controller.signal);
+        if (!cancelled) {
+          setShortResult({ key: requestKey, status: "ready", record });
+        }
+      } catch (err) {
+        if (cancelled || controller.signal.aborted) return;
+        setShortResult({
+          key: requestKey,
+          status: "unavailable",
+          error:
+            err instanceof Error
+              ? err.message
+              : "短縮URLの発行に失敗しました",
+        });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [requestKey, portableDisc]);
+
+  const backHref = sharedPayload
+    ? formatSharedDiscPath(sharedPayload)
+    : formatProfilePath(disc.username);
+
+  const shortUrl =
+    shortState.status === "ready" ? shortState.record.url : null;
+  const displayUrl = shortUrl ? shortUrl.replace(/^https?:\/\//, "") : "";
   const qrModel = useMemo(
-    () => (shareUrl ? buildQrSvgModel(shareUrl) : null),
-    [shareUrl]
+    () => (shortUrl ? buildQrSvgModel(shortUrl, "Q") : null),
+    [shortUrl]
   );
   const artworks = useMemo(
     () => extractDiscArtworks(disc.nodes, 4),
@@ -186,7 +242,7 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
     []
   );
 
-  // Continuous turntable auto-rotation (with gradual X-axis self-righting) & shuttle hold
+  // Continuous turntable auto-rotation & shuttle hold
   useEffect(() => {
     if (!isAutoRotating && shuttleDir === 0) return;
 
@@ -297,8 +353,7 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
     }
   };
 
-  // Drop-in entrance on every show; also clears any leftover eject state when
-  // the page is restored from the router cache (effects re-run on re-show).
+  // Drop-in entrance animation
   useEffect(() => {
     const initialRx = reducedMotion ? 0 : REST_TILT_X;
     const initialRy = reducedMotion ? 180 : INITIAL_QR_RY;
@@ -340,13 +395,11 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
       scene?.getAnimations().forEach((a) => a.cancel());
       shadow?.getAnimations().forEach((a) => a.cancel());
       isEjectingRef.current = false;
-      // Next show starts spinning again (unless reduced motion)
       setIsAutoRotating(!reducedMotion);
     };
   }, [reducedMotion, applyTransform]);
 
   const handleEject = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    // Let modifier / middle clicks open normally in a new tab
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
       return;
     }
@@ -355,12 +408,12 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
 
     const scene = sceneRef.current;
     if (reducedMotion || !scene || typeof scene.animate !== "function") {
-      router.push(profilePath);
+      router.push(backHref);
       return;
     }
 
     isEjectingRef.current = true;
-    router.prefetch(profilePath);
+    router.prefetch(backHref);
 
     const exitDistance = scene.getBoundingClientRect().bottom + 40;
     const sceneAnim = scene.animate(
@@ -385,7 +438,7 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
       .catch(() => undefined)
       .then(() => {
         markSkipDiscIntro(disc.username);
-        router.push(profilePath);
+        router.push(backHref);
       });
   };
 
@@ -401,20 +454,31 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
     });
   };
 
-  const handleCopyUrl = async () => {
-    const targetUrl =
-      shareUrl ||
-      (typeof window !== "undefined"
-        ? `${window.location.origin}${profilePath}`
-        : profilePath);
-    if (!targetUrl) return;
+  const showTemporaryNotice = (message: string) => {
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    setExportNotice(message);
+    announceStatus(message);
+    noticeTimerRef.current = window.setTimeout(() => {
+      noticeTimerRef.current = null;
+      setExportNotice(null);
+    }, 4000);
+  };
 
+  const handleCopyUrl = async () => {
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = null;
     }
 
     try {
+      let targetUrl = shortUrl;
+      if (!targetUrl) {
+        const encoded =
+          sharedPayload ?? (await encodePortableDiscPayload(portableDisc));
+        targetUrl = `${window.location.origin}${formatSharedDiscPath(encoded)}`;
+      }
       await navigator.clipboard.writeText(targetUrl);
       setCopyState("copied");
       announceStatus("コピーしました");
@@ -430,6 +494,50 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
     }, 2000);
   };
 
+  const handleExportPng = async () => {
+    if (exportingPng) return;
+    setExportingPng(true);
+    try {
+      let resolvedShortUrl = shortUrl;
+      if (!resolvedShortUrl) {
+        try {
+          const record = await createShortShareUrl(portableDisc);
+          resolvedShortUrl = record.url;
+          setShortResult({ key: requestKey, status: "ready", record });
+        } catch {
+          resolvedShortUrl = null;
+        }
+      }
+
+      const exported = await generateJacketPng(disc, {
+        shortUrl: resolvedShortUrl,
+      });
+
+      const downloadUrl = URL.createObjectURL(exported.blob);
+      const anchor = document.createElement("a");
+      anchor.href = downloadUrl;
+      anchor.download = exported.filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 5000);
+
+      if (exported.qrIncluded) {
+        showTemporaryNotice("PNG保存完了（JSON原本＋短縮URL QR入り）");
+      } else {
+        showTemporaryNotice(
+          "PNG原本を保存しました（短縮URLサーバー未接続のためQRなし）"
+        );
+      }
+    } catch (err) {
+      showTemporaryNotice(
+        err instanceof Error ? err.message : "PNG画像の書き出しに失敗しました"
+      );
+    } finally {
+      setExportingPng(false);
+    }
+  };
+
   return (
     <div className="h-dvh w-full flex flex-col overflow-hidden bg-[#FAFAFA]">
       <HeaderBar
@@ -438,13 +546,13 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
         bio={disc.bio}
         activeView="qr"
         readOnly={true}
+        sharedPayload={sharedPayload}
       />
 
       {/* Full-Screen 3D Interactive Canvas */}
       <main
         onPointerDown={(e) => {
           if (e.button !== 0) return;
-          // Preserve OS left/right edge swipe-back gestures on touch devices
           if (
             e.pointerType === "touch" &&
             (e.clientX < EDGE_SWIPE_GUARD_PX ||
@@ -551,12 +659,11 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
             }}
             className="lacquer-cd3d-box lacquer-cd3d-qr-box aspect-[142/125] w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-[#111111]"
           >
-            {/* FRONT FACE: CD Jewel Case Cover (mirrors Home Gallery card) */}
+            {/* FRONT FACE: CD Jewel Case Cover */}
             <div
               aria-hidden={activeFace !== "front" ? true : undefined}
               className="lacquer-cd3d-front p-[3px] lacquer-jewel-shell flex overflow-hidden"
             >
-              {/* Ribbed Plastic Spine + Hinges */}
               <div
                 aria-hidden="true"
                 className="w-[13.5%] shrink-0 lacquer-jewel-spine border-r border-[#111111]/35 flex flex-col items-center justify-between py-2.5 px-1 relative"
@@ -568,7 +675,6 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
                 <span className="w-full h-4 lacquer-jewel-hinge" />
               </div>
 
-              {/* Front Booklet Cavity + Artwork + Obi Strip + Glare */}
               <div className="flex-1 min-w-0 relative lacquer-jewel-cavity bg-[#14161a] flex flex-col justify-end overflow-hidden">
                 <div className="absolute inset-0">
                   <CdCoverArtwork artworks={artworks} grayscaleHover={false} />
@@ -627,13 +733,12 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
               </div>
             </div>
 
-            {/* BACK FACE: Scannable QR Code Back Inlay */}
+            {/* BACK FACE: Scannable Short-URL QR Code Back Inlay */}
             <div
               aria-hidden={activeFace !== "back" ? true : undefined}
               className="lacquer-cd3d-back p-[3px] lacquer-jewel-shell flex overflow-hidden"
             >
               <div className="flex-1 min-w-0 relative lacquer-jewel-cavity bg-[#FAFAFA] flex flex-col justify-between p-3.5 sm:p-5 overflow-hidden">
-                {/* Back Inlay Header */}
                 <div className="flex items-center justify-between gap-2 border-b border-[#E5E5E5] pb-1.5 sm:pb-2">
                   <span className="font-mono text-[8px] sm:text-[10px] font-semibold tracking-[0.16em] text-[#666666] uppercase">
                     LACQUER // MASTER DISC
@@ -643,12 +748,12 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
                   </span>
                 </div>
 
-                {/* High-Contrast QR Code Card (no washing glare over finder patterns) */}
+                {/* High-Contrast QR Code Card (Short URL ONLY) */}
                 <div className="my-auto mx-auto bg-white border border-[#111111] p-2 sm:p-2.5 shadow-[2px_2px_0px_#111111]">
                   {qrModel ? (
                     <svg
                       role="img"
-                      aria-label={`@${disc.username} の共有QRコード`}
+                      aria-label={`@${disc.username} の短縮URL共有QRコード`}
                       viewBox={qrModel.viewBox}
                       shapeRendering="crispEdges"
                       className="w-[calc(var(--cd-w)*0.42)] h-[calc(var(--cd-w)*0.42)] block"
@@ -663,30 +768,46 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
                       <path d={qrModel.pathData} fill="#111111" />
                     </svg>
                   ) : (
-                    <div className="w-[calc(var(--cd-w)*0.42)] h-[calc(var(--cd-w)*0.42)] flex items-center justify-center font-mono text-[10px] text-[#666666]">
-                      QR
+                    <div className="w-[calc(var(--cd-w)*0.42)] h-[calc(var(--cd-w)*0.42)] flex flex-col items-center justify-center text-center px-2 gap-1.5">
+                      {shortState.status === "loading" ? (
+                        <>
+                          <Loader2
+                            className="w-5 h-5 animate-spin text-[#444444]"
+                            aria-hidden="true"
+                          />
+                          <span className="font-mono text-[9px] tracking-widest text-[#666666]">
+                            ISSUING URL...
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-mono text-[9px] font-bold tracking-wider text-[#111111]">
+                            SHORT URL OFFLINE
+                          </span>
+                          <span className="text-[9px] leading-snug text-[#666666]">
+                            PNG保存でJSON原本を書き出せます
+                          </span>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
 
-                {/* Back Inlay Footer */}
                 <div className="flex items-center justify-between gap-2 border-t border-[#E5E5E5] pt-1.5 sm:pt-2">
                   <span className="font-mono text-[11px] sm:text-xs font-bold text-[#111111] truncate">
                     @{disc.username}
                   </span>
                   <span className="font-mono text-[8px] sm:text-[10px] font-semibold tracking-widest text-[#666666] uppercase shrink-0">
-                    SCAN TO PLAY
+                    {shortUrl ? "90D SHORT LINK" : "PNG MASTER"}
                   </span>
                 </div>
 
-                {/* Subtle edge-only polycarbonate rim reflection */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 shadow-[inset_1px_1px_0_rgba(255,255,255,0.85),inset_-1px_-1px_0_rgba(15,23,42,0.18)]"
                 />
               </div>
 
-              {/* Matching Right-Side Plastic Spine Edge when flipped 180deg */}
               <div
                 aria-hidden="true"
                 className="w-[8.5%] shrink-0 lacquer-jewel-spine border-l border-[#111111]/30 flex flex-col items-center justify-between py-2.5 px-0.5"
@@ -696,7 +817,7 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
               </div>
             </div>
 
-            {/* LEFT 3D SPINE: Printed Paper Insert inside Clear Shell */}
+            {/* LEFT 3D SPINE */}
             <div
               aria-hidden="true"
               className="lacquer-cd3d-left flex flex-col items-center justify-between py-4 px-0.5 overflow-hidden select-none pointer-events-none"
@@ -712,7 +833,6 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
               </span>
             </div>
 
-            {/* RIGHT / TOP / BOTTOM 3D POLYCARBONATE EDGES */}
             <div
               aria-hidden="true"
               className="lacquer-cd3d-right pointer-events-none"
@@ -735,40 +855,86 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
           className="lacquer-cd3d-shadow mt-6 sm:mt-8 [@media(max-height:480px)]:mt-3 w-[calc(var(--cd-w)*0.74)] h-4"
         />
 
-        {/* On-Canvas URL Label: host/@username [COPY] */}
+        {/* On-Canvas Short URL Label / Fallback Copy */}
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
-          className="relative z-20 mt-4 sm:mt-5 [@media(max-height:480px)]:mt-1 max-w-full flex items-center cursor-auto"
+          className="relative z-20 mt-4 sm:mt-5 [@media(max-height:480px)]:mt-1 max-w-full flex flex-col items-center gap-1 cursor-auto"
         >
-          <button
-            type="button"
-            onClick={handleCopyUrl}
-            aria-label={`ページURLをコピー (${displayUrl})`}
-            title={shareUrl || profilePath}
-            className="group max-w-full min-h-8 px-1.5 flex items-center gap-2 font-mono text-[11px] sm:text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
-          >
-            <span className="truncate text-[#444444] group-hover:text-[#111111] transition-colors">
-              {displayUrl}
-            </span>
-            <span
-              className={`shrink-0 font-bold tracking-wider underline-offset-2 group-hover:underline ${
-                copyState === "error" ? "text-[#DC2626]" : "text-[#111111]"
-              }`}
+          {shortState.status === "ready" ? (
+            <button
+              type="button"
+              onClick={handleCopyUrl}
+              aria-label={`短縮共有URLをコピー (${displayUrl})`}
+              title={`${shortUrl} (有効期限: 90日)`}
+              className="group max-w-full min-h-8 px-1.5 flex items-center gap-2 font-mono text-[11px] sm:text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
             >
-              [{copyState === "copied" ? "COPIED" : copyState === "error" ? "FAILED" : "COPY"}]
-            </span>
-          </button>
+              <span className="truncate text-[#444444] group-hover:text-[#111111] transition-colors">
+                {displayUrl}
+              </span>
+              <span
+                className={`shrink-0 font-bold tracking-wider underline-offset-2 group-hover:underline ${
+                  copyState === "error" ? "text-[#DC2626]" : "text-[#111111]"
+                }`}
+              >
+                [
+                {copyState === "copied"
+                  ? "COPIED"
+                  : copyState === "error"
+                    ? "FAILED"
+                    : "COPY"}
+                ]
+              </span>
+            </button>
+          ) : shortState.status === "loading" ? (
+            <p className="min-h-8 px-1.5 flex items-center font-mono text-[11px] text-[#666666]">
+              短縮URLを発行中...
+            </p>
+          ) : (
+            <div className="min-h-8 flex flex-wrap items-center justify-center gap-2 font-mono text-[11px]">
+              <button
+                type="button"
+                onClick={() => setRetryCount((c) => c + 1)}
+                className="inline-flex items-center gap-1 text-[#444444] hover:text-[#111111] underline underline-offset-2"
+              >
+                <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                <span>短縮URLを再試行</span>
+              </button>
+              <span aria-hidden="true" className="text-[#CCCCCC]">
+                |
+              </span>
+              <button
+                type="button"
+                onClick={handleCopyUrl}
+                className="font-bold text-[#111111] hover:underline underline-offset-2"
+              >
+                [
+                {copyState === "copied"
+                  ? "COPIED"
+                  : copyState === "error"
+                    ? "FAILED"
+                    : "直接URLをコピー"}
+                ]
+              </button>
+            </div>
+          )}
+
+          {exportNotice ? (
+            <p className="px-2.5 py-1 bg-[#111111] text-white font-mono text-[10px] tracking-wider">
+              {exportNotice}
+            </p>
+          ) : null}
+
           <span role="status" aria-live="polite" className="sr-only">
             {statusMessage}
           </span>
         </div>
 
-        {/* On-Canvas Controls: [Play/Pause | RW | FF | Eject] */}
+        {/* On-Canvas Controls: [Play/Pause | RW | FF | Eject] + [PNG保存] */}
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
-          className="absolute bottom-5 sm:bottom-7 [@media(max-height:480px)]:bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5"
+          className="absolute bottom-5 sm:bottom-7 [@media(max-height:480px)]:bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 max-w-[calc(100%-2rem)]"
         >
           <div
             role="toolbar"
@@ -835,9 +1001,9 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
             </button>
 
             <Link
-              href={profilePath}
+              href={backHref}
               onClick={handleEject}
-              aria-label={`元のページへ戻る (/@${disc.username})`}
+              aria-label={`元のページへ戻る (@${disc.username})`}
               title="EJECT / 元のページへ戻る"
               className="w-10 h-9 border-l border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white inline-flex items-center justify-center transition-colors active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111]"
             >
@@ -845,6 +1011,20 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
             </Link>
           </div>
 
+          <button
+            type="button"
+            disabled={exportingPng}
+            onClick={() => void handleExportPng()}
+            title="QRコードとJSON原本を埋め込んだジャケットPNGを保存"
+            className="h-9 px-3 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] disabled:opacity-60 shadow-[3px_3px_0px_#111111] inline-flex items-center justify-center gap-1.5 font-mono text-[11px] font-bold tracking-wider whitespace-nowrap shrink-0 transition-colors active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+          >
+            {exportingPng ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>{exportingPng ? "書き出し中" : "PNG保存"}</span>
+          </button>
         </div>
       </main>
     </div>
@@ -854,6 +1034,8 @@ function ShareCdShowcase({ disc }: { disc: LacquerDisc }) {
 export function ShareCdPage({
   routeUsername,
   initialCatalogDisc,
+  sharedDisc = null,
+  sharedPayload,
 }: ShareCdPageProps) {
   const storageSnapshot = useSyncExternalStore(
     subscribeToMyDiscStorage,
@@ -863,6 +1045,15 @@ export function ShareCdPage({
   const isClient = storageSnapshot !== null;
 
   const { hasOwnDisc, resolvedDisc, notFound } = useMemo(() => {
+    if (sharedDisc) {
+      const savedMine = isClient ? localStorageDiscRepository.loadMyDisc() : null;
+      return {
+        hasOwnDisc: hasSubstantiveDisc(savedMine),
+        resolvedDisc: sharedDisc,
+        notFound: false,
+      };
+    }
+
     if (!isClient) {
       return {
         hasOwnDisc: false,
@@ -882,9 +1073,9 @@ export function ShareCdPage({
       resolvedDisc: disc,
       notFound: disc === null,
     };
-  }, [isClient, storageSnapshot, routeUsername, initialCatalogDisc]);
+  }, [isClient, storageSnapshot, routeUsername, initialCatalogDisc, sharedDisc]);
 
-  if (!isClient && !initialCatalogDisc) {
+  if (!sharedDisc && !isClient && !initialCatalogDisc) {
     return <DiscLoadingScreen />;
   }
 
@@ -894,5 +1085,5 @@ export function ShareCdPage({
     );
   }
 
-  return <ShareCdShowcase disc={resolvedDisc} />;
+  return <ShareCdShowcase disc={resolvedDisc} sharedPayload={sharedPayload} />;
 }

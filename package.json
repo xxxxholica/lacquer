@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:shortener": "ALLOWED_ORIGIN=http://localhost:3000 node server/shortener.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -17,6 +18,7 @@
     "elkjs": "^0.12.1",
     "lucide-react": "^1.74.0",
     "next": "16.4.6",
+    "qr": "^0.7.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "uqr": "^0.1.3",
