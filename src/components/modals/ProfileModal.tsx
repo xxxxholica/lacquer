@@ -25,10 +25,24 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import {
+  CdCoverArtwork,
+  extractDiscArtworks,
+} from "@/components/gallery/CdCoverArtwork";
 import { ModalDialog } from "@/components/modals/ModalDialog";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
 import { resizeAvatarFile } from "@/lib/avatarImage";
+import {
+  CASE_COLOR_IDS,
+  CASE_COLOR_SPECS,
+  COVER_STYLE_IDS,
+  COVER_STYLE_SPECS,
+  resolveCaseColor,
+  resolveCoverStyle,
+  type CaseColorId,
+  type CoverStyleId,
+} from "@/lib/discTheme";
 import {
   formatDiscHref,
   formatProfilePath,
@@ -229,6 +243,7 @@ function ProfileModalContent({
   const stopPlayback = usePlayerStore((s) => s.stopPlayback);
 
   const [isEditing, setIsEditing] = useState(false);
+  const [editTab, setEditTab] = useState<"case" | "icons">("case");
   const [urlCopied, setUrlCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -421,6 +436,25 @@ function ProfileModalContent({
       avatarUrl: nextAvatarUrl,
     });
   };
+
+  const applyCaseTheme = (patch: {
+    caseColor?: CaseColorId;
+    coverStyle?: CoverStyleId;
+  }) => {
+    setAvatarError(null);
+    setMetaError(null);
+    updateDiscMeta({
+      username: disc.username,
+      bio: draftBio,
+      avatarUrl: disc.avatarUrl,
+      ...patch,
+    });
+  };
+
+  const activeCaseColor = resolveCaseColor(disc.caseColor);
+  const activeCoverStyle = resolveCoverStyle(disc.coverStyle);
+  const discArtworks = extractDiscArtworks(disc.nodes, 4);
+  const isPreviewVerticalObi = COVER_STYLE_SPECS[activeCoverStyle].usesVerticalObi;
 
   const handleAvatarFileChange = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -706,27 +740,221 @@ function ProfileModalContent({
         ) : null}
       </div>
 
-      {/* Middle Grid Area: 12-Track Grid (View) <-> 12-Slot Icon Picker Grid (Settings) */}
+      {/* Middle Grid Area: 12-Track Grid (View) <-> Case & Icon Editor (Settings) */}
       <div className="lacquer-panel-stage bg-[#FAFAFA]">
         {!readOnly ? (
-          <fieldset
+          <div
             data-side="icons"
             data-active={isEditing}
             aria-hidden={!isEditing ? true : undefined}
             inert={!isEditing}
-            className="lacquer-panel-pane border-0 p-3.5 sm:p-4 m-0"
+            className="lacquer-panel-pane p-3.5 sm:p-4"
           >
-          <legend className="sr-only">アイコンを選択</legend>
-          <div className="h-6 mb-2.5 flex items-center justify-between gap-2">
-            <p
-              aria-hidden="true"
-              className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#666666] whitespace-nowrap shrink-0"
-            >
-              ICONS — {iconCountFormatted} / {totalIconSlots}
-            </p>
-          </div>
+            {/* Editor Sub-Tabs: CASE / ICONS */}
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div
+                role="tablist"
+                aria-label="編集項目"
+                className="inline-flex items-stretch border border-[#111111] bg-white font-mono text-[10px] font-bold tracking-wider"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={editTab === "case"}
+                  onClick={() => setEditTab("case")}
+                  className={`px-2.5 h-6 inline-flex items-center justify-center transition-colors cursor-pointer ${
+                    editTab === "case"
+                      ? "bg-[#111111] text-white"
+                      : "text-[#111111] hover:bg-[#F0F0F0]"
+                  }`}
+                >
+                  CASE
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={editTab === "icons"}
+                  onClick={() => setEditTab("icons")}
+                  className={`px-2.5 h-6 border-l border-[#111111] inline-flex items-center justify-center transition-colors cursor-pointer ${
+                    editTab === "icons"
+                      ? "bg-[#111111] text-white"
+                      : "text-[#111111] hover:bg-[#F0F0F0]"
+                  }`}
+                >
+                  ICONS ({iconCountFormatted}/{totalIconSlots})
+                </button>
+              </div>
+              <span className="font-mono text-[10px] text-[#666666] truncate">
+                {editTab === "case"
+                  ? `${CASE_COLOR_SPECS[activeCaseColor].label} / ${COVER_STYLE_SPECS[activeCoverStyle].label}`
+                  : "プロフィール共通アイコン"}
+              </span>
+            </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">
+            {editTab === "case" ? (
+              <div className="flex flex-col gap-3.5">
+                {/* Compact Live Jewel Case Preview */}
+                <div className="flex items-center gap-3.5 border border-[#E5E5E5] bg-white p-2.5">
+                  <div className="w-32 sm:w-36 shrink-0">
+                    <div
+                      data-case-color={activeCaseColor}
+                      className="relative aspect-[142/125] w-full p-[2px] lacquer-jewel-shell flex overflow-hidden pointer-events-none select-none"
+                    >
+                      <div
+                        aria-hidden="true"
+                        className="w-[13.5%] shrink-0 lacquer-jewel-spine border-r border-[#111111]/35 flex flex-col items-center justify-between py-1 px-0.5"
+                      >
+                        <span className="w-full h-1.5 lacquer-jewel-hinge" />
+                        <span className="px-0.5 py-0.5 lacquer-jewel-badge font-mono text-[6px] font-bold [writing-mode:vertical-rl] rotate-180 tabular-nums">
+                          {countFormatted}/{MAX_DISC_GROOVES}
+                        </span>
+                        <span className="w-full h-1.5 lacquer-jewel-hinge" />
+                      </div>
+                      <div className="flex-1 min-w-0 relative lacquer-jewel-cavity bg-[#14161a] flex flex-col justify-end overflow-hidden">
+                        <div className="absolute inset-0">
+                          <CdCoverArtwork
+                            artworks={discArtworks}
+                            coverStyle={activeCoverStyle}
+                            nodes={disc.nodes}
+                            username={previewUsername}
+                            grayscaleHover={false}
+                          />
+                        </div>
+                        {isPreviewVerticalObi ? (
+                          <div className="absolute inset-y-0 left-0 z-10 w-[30%] bg-[#FAF7F0]/95 border-r border-[#111111]/80 flex flex-col items-center overflow-hidden">
+                            <span
+                              className="w-full h-1 shrink-0"
+                              style={{
+                                backgroundColor: "var(--jewel-accent, #a63429)",
+                              }}
+                            />
+                            <span className="my-auto font-mono text-[6px] font-bold text-[#111111] [writing-mode:vertical-rl] truncate max-h-[70%]">
+                              @{previewUsername}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="relative z-10 mt-auto bg-white/94 border-t border-[#111111]/80 px-1.5 py-1 flex items-center gap-1">
+                            <span className="font-mono text-[7px] font-bold text-[#111111] truncate">
+                              @{previewUsername}
+                            </span>
+                          </div>
+                        )}
+                        <div className="pointer-events-none absolute inset-0 z-20 lacquer-jewel-glare" />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono text-[10px] font-bold tracking-widest uppercase text-[#666666]">
+                      DISC JACKET PREVIEW
+                    </p>
+                    <p className="text-xs font-bold text-[#111111] mt-1">
+                      {CASE_COLOR_SPECS[activeCaseColor].label}ケース ×{" "}
+                      {COVER_STYLE_SPECS[activeCoverStyle].label}
+                    </p>
+                    <p className="text-[11px] text-[#666666] leading-snug mt-0.5">
+                      {COVER_STYLE_SPECS[activeCoverStyle].description}。この盤の棚・3D表示・PNG書き出し・共有URLに反映されます。
+                    </p>
+                  </div>
+                </div>
+
+                {/* Case Color Swatches (7 colors) */}
+                <fieldset className="border-0 p-0 m-0">
+                  <legend className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#666666] mb-1.5">
+                    CASE COLOR
+                  </legend>
+                  <div className="grid grid-cols-7 gap-1.5">
+                    {CASE_COLOR_IDS.map((colorId) => {
+                      const spec = CASE_COLOR_SPECS[colorId];
+                      const selected = activeCaseColor === colorId;
+                      return (
+                        <button
+                          key={colorId}
+                          type="button"
+                          aria-pressed={selected}
+                          aria-label={`ケースカラー: ${spec.label}`}
+                          title={spec.label}
+                          onClick={() => applyCaseTheme({ caseColor: colorId })}
+                          className={`flex flex-col items-center gap-1 p-1 bg-white cursor-pointer transition-[border-color,transform] duration-150 active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+                            selected
+                              ? "border-2 border-[#111111]"
+                              : "border border-[#CCCCCC] hover:border-[#111111]"
+                          }`}
+                        >
+                          <span
+                            className="relative w-full aspect-square border border-[#111111]/35 flex items-center justify-center"
+                            style={{ backgroundColor: spec.swatch }}
+                          >
+                            {selected ? (
+                              <Check
+                                className={`w-3.5 h-3.5 ${
+                                  spec.isDark ? "text-white" : "text-[#111111]"
+                                }`}
+                                aria-hidden="true"
+                              />
+                            ) : null}
+                          </span>
+                          <span className="text-[9px] font-bold text-[#222222] leading-none truncate max-w-full">
+                            {spec.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                {/* Cover Design Grid (8 styles) */}
+                <fieldset className="border-0 p-0 m-0">
+                  <legend className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#666666] mb-1.5">
+                    COVER DESIGN
+                  </legend>
+                  <div className="grid grid-cols-4 gap-2">
+                    {COVER_STYLE_IDS.map((styleId) => {
+                      const spec = COVER_STYLE_SPECS[styleId];
+                      const selected = activeCoverStyle === styleId;
+                      return (
+                        <button
+                          key={styleId}
+                          type="button"
+                          aria-pressed={selected}
+                          aria-label={`カバーデザイン: ${spec.label}`}
+                          title={`${spec.label} — ${spec.description}`}
+                          onClick={() => applyCaseTheme({ coverStyle: styleId })}
+                          className={`group relative flex flex-col overflow-hidden bg-white text-left cursor-pointer transition-[border-color,transform] duration-150 active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+                            selected
+                              ? "border-2 border-[#111111]"
+                              : "border border-[#CCCCCC] hover:border-[#111111]"
+                          }`}
+                        >
+                          <div className="relative aspect-square w-full overflow-hidden bg-[#14161a]">
+                            <CdCoverArtwork
+                              artworks={discArtworks}
+                              coverStyle={styleId}
+                              nodes={disc.nodes}
+                              username={previewUsername}
+                              grayscaleHover={false}
+                              showThumbnailObi={true}
+                            />
+                            {selected ? <SelectedTileBadge /> : null}
+                          </div>
+                          <span
+                            className={`w-full px-1.5 py-1 text-[9.5px] font-bold text-center truncate border-t ${
+                              selected
+                                ? "bg-[#111111] text-white border-[#111111]"
+                                : "bg-white text-[#111111] border-[#E5E5E5]"
+                            }`}
+                          >
+                            {spec.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              </div>
+            ) : (
+              <fieldset className="border-0 p-0 m-0">
+                <legend className="sr-only">アイコンを選択</legend>
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">
             {/* Tile 1: Image Upload */}
             <div className="relative aspect-square w-full">
               <input
@@ -855,8 +1083,10 @@ function ProfileModalContent({
                 </div>
               );
             })}
+                </div>
+              </fieldset>
+            )}
           </div>
-        </fieldset>
         ) : null}
 
         <div

@@ -11,6 +11,7 @@ import {
 } from "@/constants/presets";
 import { SAMPLE_DISC } from "@/constants/sampleDisc";
 import { normalizeOrphanRoots, wouldCreateCycle } from "@/lib/dag";
+import { isCaseColorId, isCoverStyleId, type CaseColorId, type CoverStyleId } from "@/lib/discTheme";
 import { isValidHandle, normalizeUsernameHandle } from "@/lib/handle";
 import { localStorageDiscRepository } from "@/lib/repository/discRepository";
 import { sanitizeAvatarUrl, sanitizeHttpsUrl } from "@/lib/urlSafety";
@@ -71,6 +72,8 @@ interface DiscStoreState {
     username: string;
     bio?: string;
     avatarUrl?: string;
+    caseColor?: CaseColorId;
+    coverStyle?: CoverStyleId;
   }) => UpdateDiscMetaResult;
   addRootNode: (payload: CutTrackPayload) => ActionResult;
   addDerivedNode: (
@@ -160,11 +163,13 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
   forkDiscAsMine: (sourceDisc) => {
     const profile = localStorageDiscRepository.loadProfile();
     const newId = generateId("disc");
-    // Fork only the grooves (tracks & edges); keep my shared profile identity
+    // Fork the grooves & case styling; keep my shared profile identity
     const forked: LacquerDisc = {
       username: profile.username || DEFAULT_MY_USERNAME,
       bio: "",
       avatarUrl: sanitizeAvatarUrl(profile.avatarUrl),
+      ...(sourceDisc.caseColor ? { caseColor: sourceDisc.caseColor } : {}),
+      ...(sourceDisc.coverStyle ? { coverStyle: sourceDisc.coverStyle } : {}),
       nodes: sourceDisc.nodes.map((node) => ({ ...node })),
       edges: sourceDisc.edges.map((edge) => ({ ...edge })),
       updatedAt: new Date().toISOString(),
@@ -211,12 +216,26 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       patch.avatarUrl !== undefined
         ? sanitizeAvatarUrl(patch.avatarUrl)
         : disc.avatarUrl;
+    const nextCaseColor =
+      patch.caseColor !== undefined
+        ? isCaseColorId(patch.caseColor)
+          ? patch.caseColor
+          : undefined
+        : disc.caseColor;
+    const nextCoverStyle =
+      patch.coverStyle !== undefined
+        ? isCoverStyleId(patch.coverStyle)
+          ? patch.coverStyle
+          : undefined
+        : disc.coverStyle;
 
     const saved = persistDisc(activeDiscId, {
       ...disc,
       username: normalized,
       bio: patch.bio?.trim().slice(0, 160) ?? "",
       avatarUrl: nextAvatar,
+      caseColor: nextCaseColor,
+      coverStyle: nextCoverStyle,
     });
     set({
       disc: saved.disc,
@@ -517,6 +536,8 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       username: disc.username || DEFAULT_MY_USERNAME,
       bio: "",
       avatarUrl: disc.avatarUrl,
+      ...(disc.caseColor ? { caseColor: disc.caseColor } : {}),
+      ...(disc.coverStyle ? { coverStyle: disc.coverStyle } : {}),
       nodes: [],
       edges: [],
       updatedAt: new Date().toISOString(),

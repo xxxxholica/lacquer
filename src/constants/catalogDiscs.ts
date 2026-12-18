@@ -7,6 +7,8 @@ const AMBIENT_PRESS_DISC: LacquerDisc = {
   username: "ambient_press",
   bio: "深夜の机で聴き続けた電子音とピアノ。残響と無音のあいだに街の記憶が浮かび上がるまでの6溝。",
   avatarUrl: "preset:wave",
+  caseColor: "moss",
+  coverStyle: "ukiyo-moon",
   updatedAt: "2026-11-18T09:10:00.000Z",
   nodes: [
     {
@@ -150,6 +152,8 @@ const WAX_DIGGA_DISC: LacquerDisc = {
   username: "wax_digga",
   bio: "モード・ジャズと70sソウルの熱が、サンプリングを経由して現代の低音へ至る8溝。",
   avatarUrl: "preset:prism",
+  caseColor: "amber",
+  coverStyle: "vinyl-groove",
   updatedAt: "2026-11-18T11:30:00.000Z",
   nodes: [
     {
@@ -344,6 +348,8 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
   username: "guitar_tape",
   bio: "爆音シューゲイザーと鋭利な日本語ギターポップが、深夜のカセットへ録音されていった8溝。",
   avatarUrl: "preset:grid",
+  caseColor: "smoke",
+  coverStyle: "promo-stamp",
   updatedAt: "2026-11-18T14:20:00.000Z",
   nodes: [
     {
@@ -538,6 +544,8 @@ const CITY_BREEZE_DISC: LacquerDisc = {
   username: "city_breeze",
   bio: "70年代東京の洗練された都市ポップスが、R&Bと新世代のグルーヴへ受け継がれる7溝。",
   avatarUrl: "preset:ring",
+  caseColor: "indigo",
+  coverStyle: "washi-wave",
   updatedAt: "2026-11-18T16:40:00.000Z",
   nodes: [
     {
@@ -717,6 +725,8 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
   username: "club_circuit",
   bio: "テクノの電子パルスとレイヴの多幸感が、東京のフロアを経由して現在へ繋がる8溝。",
   avatarUrl: "preset:needle",
+  caseColor: "ivory",
+  coverStyle: "showa-grid",
   updatedAt: "2026-11-18T19:00:00.000Z",
   nodes: [
     {

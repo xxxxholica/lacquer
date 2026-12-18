@@ -124,18 +124,36 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
 }
 
 .lacquer-jewel-shell {
-  border-radius: 3px;
-  background: linear-gradient(
+  --jewel-shell-bg: linear-gradient(
     145deg,
     rgba(255, 255, 255, 0.96) 0%,
     rgba(226, 232, 240, 0.88) 48%,
     rgba(203, 213, 225, 0.92) 100%
   );
-  border: 1px solid rgba(17, 24, 39, 0.42);
+  --jewel-shell-border: rgba(17, 24, 39, 0.42);
+  --jewel-spine-bg: #d6dce4;
+  --jewel-rib-light: rgba(255, 255, 255, 0.92);
+  --jewel-rib-mid: rgba(203, 213, 225, 0.7);
+  --jewel-rib-dark: rgba(15, 23, 42, 0.36);
+  --jewel-hinge-bg: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.92),
+    rgba(203, 213, 225, 0.75) 55%,
+    rgba(15, 23, 42, 0.28)
+  );
+  --jewel-hinge-border: rgba(15, 23, 42, 0.32);
+  --jewel-badge-bg: rgba(255, 255, 255, 0.88);
+  --jewel-badge-border: rgba(17, 17, 17, 0.26);
+  --jewel-badge-ink: #111111;
+  --jewel-accent: #b91c1c;
+
+  border-radius: 3px;
+  background: var(--jewel-shell-bg);
+  border: 1px solid var(--jewel-shell-border);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
     inset 0 -1px 0 rgba(17, 24, 39, 0.28),
-    inset 1px 0 0 rgba(255, 255, 255, 0.8),
+    inset 1px 0 0 rgba(255, 255, 255, 0.72),
     inset -1px 0 0 rgba(17, 24, 39, 0.24),
     0 1px 2px rgba(17, 24, 39, 0.16),
     0 10px 22px -10px rgba(17, 24, 39, 0.32),
@@ -146,6 +164,192 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
       transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
       box-shadow 240ms ease;
   }
+}
+
+[data-case-color="smoke"] {
+  --jewel-shell-bg: linear-gradient(
+    145deg,
+    rgba(72, 78, 88, 0.96) 0%,
+    rgba(38, 42, 49, 0.96) 48%,
+    rgba(22, 25, 30, 0.98) 100%
+  );
+  --jewel-shell-border: rgba(10, 12, 16, 0.82);
+  --jewel-spine-bg: #1e2127;
+  --jewel-rib-light: rgba(255, 255, 255, 0.24);
+  --jewel-rib-mid: rgba(56, 62, 72, 0.65);
+  --jewel-rib-dark: rgba(5, 7, 10, 0.78);
+  --jewel-hinge-bg: linear-gradient(
+    to bottom,
+    rgba(118, 126, 138, 0.72),
+    rgba(44, 49, 57, 0.92) 55%,
+    rgba(10, 12, 16, 0.88)
+  );
+  --jewel-hinge-border: rgba(10, 12, 16, 0.72);
+  --jewel-badge-bg: rgba(250, 250, 250, 0.92);
+  --jewel-badge-border: rgba(17, 24, 39, 0.55);
+  --jewel-badge-ink: #111111;
+  --jewel-accent: #b91c1c;
+  --cd-edge-left: linear-gradient(to right, #1f2329 0%, #3b414b 22%, #2b3038 78%, #121418 100%);
+  --cd-edge-right: linear-gradient(to right, #2e333c 0%, #484f5c 44%, rgba(5, 7, 10, 0.72) 48%, #5b6370 52%, #1d2026 100%);
+  --cd-edge-top: linear-gradient(to bottom, #484f5c 0%, #2a2f37 48%, rgba(5, 7, 10, 0.6) 52%, #363c46 100%);
+  --cd-edge-bottom: linear-gradient(to top, #353b45 0%, #1c2026 48%, rgba(5, 7, 10, 0.68) 52%, #2b3038 100%);
+  --cd-edge-ink: #f8fafc;
+  --cd-edge-muted: #cbd5e1;
+}
+
+[data-case-color="ivory"] {
+  --jewel-shell-bg: linear-gradient(
+    145deg,
+    rgba(253, 251, 245, 0.98) 0%,
+    rgba(238, 233, 221, 0.95) 48%,
+    rgba(218, 211, 195, 0.97) 100%
+  );
+  --jewel-shell-border: rgba(68, 59, 46, 0.42);
+  --jewel-spine-bg: #e3ddd0;
+  --jewel-rib-light: rgba(255, 254, 250, 0.92);
+  --jewel-rib-mid: rgba(222, 215, 200, 0.76);
+  --jewel-rib-dark: rgba(74, 64, 48, 0.3);
+  --jewel-hinge-bg: linear-gradient(
+    to bottom,
+    rgba(255, 253, 247, 0.96),
+    rgba(224, 217, 202, 0.85) 55%,
+    rgba(88, 76, 58, 0.3)
+  );
+  --jewel-hinge-border: rgba(74, 64, 48, 0.34);
+  --jewel-badge-bg: rgba(255, 253, 248, 0.94);
+  --jewel-badge-border: rgba(68, 59, 46, 0.32);
+  --jewel-badge-ink: #1c1917;
+  --jewel-accent: #a63429;
+  --cd-edge-left: linear-gradient(to right, #d6cfc0 0%, #fbf9f3 20%, #f5f1e7 80%, #b7ae9c 100%);
+  --cd-edge-right: linear-gradient(to right, #ebe6da 0%, #fbf9f3 44%, rgba(68, 59, 46, 0.32) 48%, #ffffff 52%, #d5cebf 100%);
+  --cd-edge-top: linear-gradient(to bottom, #fbf9f3 0%, #dcd5c6 48%, rgba(68, 59, 46, 0.25) 52%, #ede8dc 100%);
+  --cd-edge-bottom: linear-gradient(to top, #ebe6da 0%, #c4bbaa 48%, rgba(68, 59, 46, 0.3) 52%, #dcd5c6 100%);
+  --cd-edge-ink: #1c1917;
+  --cd-edge-muted: #6b6154;
+}
+
+[data-case-color="vermilion"] {
+  --jewel-shell-bg: linear-gradient(
+    145deg,
+    rgba(196, 74, 60, 0.96) 0%,
+    rgba(154, 46, 36, 0.96) 48%,
+    rgba(116, 30, 23, 0.98) 100%
+  );
+  --jewel-shell-border: rgba(72, 18, 14, 0.72);
+  --jewel-spine-bg: #8d2920;
+  --jewel-rib-light: rgba(255, 214, 206, 0.4);
+  --jewel-rib-mid: rgba(158, 48, 38, 0.7);
+  --jewel-rib-dark: rgba(56, 12, 9, 0.68);
+  --jewel-hinge-bg: linear-gradient(
+    to bottom,
+    rgba(232, 132, 118, 0.75),
+    rgba(156, 46, 36, 0.9) 55%,
+    rgba(64, 14, 10, 0.82)
+  );
+  --jewel-hinge-border: rgba(68, 16, 12, 0.65);
+  --jewel-badge-bg: rgba(252, 249, 244, 0.94);
+  --jewel-badge-border: rgba(72, 18, 14, 0.45);
+  --jewel-badge-ink: #1a1210;
+  --jewel-accent: #a33327;
+  --cd-edge-left: linear-gradient(to right, #7a2018 0%, #ba4236 22%, #9a2e24 78%, #5e1711 100%);
+  --cd-edge-right: linear-gradient(to right, #9b3025 0%, #c85245 44%, rgba(56, 12, 9, 0.62) 48%, #d76b5e 52%, #7c221a 100%);
+  --cd-edge-top: linear-gradient(to bottom, #c85245 0%, #8f2a20 48%, rgba(56, 12, 9, 0.52) 52%, #aa392e 100%);
+  --cd-edge-bottom: linear-gradient(to top, #9b3025 0%, #6e1c15 48%, rgba(56, 12, 9, 0.58) 52%, #8c2920 100%);
+  --cd-edge-ink: #fcf8f5;
+  --cd-edge-muted: #f5cdc7;
+}
+
+[data-case-color="indigo"] {
+  --jewel-shell-bg: linear-gradient(
+    145deg,
+    rgba(66, 98, 142, 0.96) 0%,
+    rgba(38, 60, 94, 0.96) 48%,
+    rgba(24, 39, 64, 0.98) 100%
+  );
+  --jewel-shell-border: rgba(15, 24, 42, 0.75);
+  --jewel-spine-bg: #203454;
+  --jewel-rib-light: rgba(214, 228, 250, 0.36);
+  --jewel-rib-mid: rgba(42, 68, 106, 0.7);
+  --jewel-rib-dark: rgba(10, 18, 34, 0.72);
+  --jewel-hinge-bg: linear-gradient(
+    to bottom,
+    rgba(130, 160, 204, 0.7),
+    rgba(38, 62, 98, 0.92) 55%,
+    rgba(12, 20, 38, 0.85)
+  );
+  --jewel-hinge-border: rgba(12, 20, 38, 0.68);
+  --jewel-badge-bg: rgba(248, 250, 252, 0.94);
+  --jewel-badge-border: rgba(15, 24, 42, 0.45);
+  --jewel-badge-ink: #0f172a;
+  --jewel-accent: #263c5e;
+  --cd-edge-left: linear-gradient(to right, #192a46 0%, #3d5d8a 22%, #263c5e 78%, #121e33 100%);
+  --cd-edge-right: linear-gradient(to right, #284064 0%, #4b6e9e 44%, rgba(10, 18, 34, 0.64) 48%, #6083b4 52%, #1b2c49 100%);
+  --cd-edge-top: linear-gradient(to bottom, #4b6e9e 0%, #24395a 48%, rgba(10, 18, 34, 0.56) 52%, #314c74 100%);
+  --cd-edge-bottom: linear-gradient(to top, #284064 0%, #17263f 48%, rgba(10, 18, 34, 0.62) 52%, #223656 100%);
+  --cd-edge-ink: #f8fafc;
+  --cd-edge-muted: #c9d8ee;
+}
+
+[data-case-color="moss"] {
+  --jewel-shell-bg: linear-gradient(
+    145deg,
+    rgba(74, 110, 90, 0.96) 0%,
+    rgba(47, 74, 59, 0.96) 48%,
+    rgba(30, 49, 39, 0.98) 100%
+  );
+  --jewel-shell-border: rgba(18, 32, 24, 0.75);
+  --jewel-spine-bg: #294134;
+  --jewel-rib-light: rgba(216, 238, 224, 0.36);
+  --jewel-rib-mid: rgba(52, 82, 65, 0.7);
+  --jewel-rib-dark: rgba(12, 24, 18, 0.72);
+  --jewel-hinge-bg: linear-gradient(
+    to bottom,
+    rgba(136, 174, 152, 0.7),
+    rgba(46, 74, 58, 0.92) 55%,
+    rgba(14, 26, 19, 0.84)
+  );
+  --jewel-hinge-border: rgba(14, 26, 19, 0.66);
+  --jewel-badge-bg: rgba(248, 250, 248, 0.94);
+  --jewel-badge-border: rgba(18, 32, 24, 0.45);
+  --jewel-badge-ink: #132018;
+  --jewel-accent: #2f4a3b;
+  --cd-edge-left: linear-gradient(to right, #20362a 0%, #486b57 22%, #2f4a3b 78%, #16261d 100%);
+  --cd-edge-right: linear-gradient(to right, #314e3e 0%, #577d67 44%, rgba(12, 24, 18, 0.64) 48%, #6d937d 52%, #22382b 100%);
+  --cd-edge-top: linear-gradient(to bottom, #577d67 0%, #2c4637 48%, rgba(12, 24, 18, 0.54) 52%, #3b5c49 100%);
+  --cd-edge-bottom: linear-gradient(to top, #314e3e 0%, #1d3025 48%, rgba(12, 24, 18, 0.62) 52%, #2a4335 100%);
+  --cd-edge-ink: #f6faf7;
+  --cd-edge-muted: #cbe0d3;
+}
+
+[data-case-color="amber"] {
+  --jewel-shell-bg: linear-gradient(
+    145deg,
+    rgba(188, 130, 68, 0.96) 0%,
+    rgba(148, 96, 42, 0.96) 48%,
+    rgba(108, 66, 26, 0.98) 100%
+  );
+  --jewel-shell-border: rgba(66, 38, 14, 0.72);
+  --jewel-spine-bg: #825222;
+  --jewel-rib-light: rgba(255, 232, 200, 0.42);
+  --jewel-rib-mid: rgba(154, 100, 44, 0.7);
+  --jewel-rib-dark: rgba(54, 30, 10, 0.68);
+  --jewel-hinge-bg: linear-gradient(
+    to bottom,
+    rgba(226, 176, 118, 0.76),
+    rgba(148, 96, 42, 0.9) 55%,
+    rgba(62, 34, 12, 0.82)
+  );
+  --jewel-hinge-border: rgba(62, 34, 12, 0.65);
+  --jewel-badge-bg: rgba(253, 250, 244, 0.94);
+  --jewel-badge-border: rgba(66, 38, 14, 0.45);
+  --jewel-badge-ink: #1c140c;
+  --jewel-accent: #96602a;
+  --cd-edge-left: linear-gradient(to right, #6e441a 0%, #b47a3c 22%, #925e29 78%, #543212 100%);
+  --cd-edge-right: linear-gradient(to right, #935f2a 0%, #c68c4d 44%, rgba(54, 30, 10, 0.62) 48%, #d6a267 52%, #72471c 100%);
+  --cd-edge-top: linear-gradient(to bottom, #c68c4d 0%, #865524 48%, rgba(54, 30, 10, 0.54) 52%, #a26b32 100%);
+  --cd-edge-bottom: linear-gradient(to top, #935f2a 0%, #643c16 48%, rgba(54, 30, 10, 0.6) 52%, #815222 100%);
+  --cd-edge-ink: #fdf9f4;
+  --cd-edge-muted: #f3dcc0;
 }
 
 .group:hover .lacquer-jewel-shell,
@@ -165,41 +369,42 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
 }
 
 .lacquer-jewel-spine {
-  background-color: #d6dce4;
+  background-color: var(--jewel-spine-bg, #d6dce4);
   background-image:
     linear-gradient(
       to right,
-      rgba(255, 255, 255, 0.62) 0%,
-      rgba(255, 255, 255, 0.12) 26%,
-      rgba(15, 23, 42, 0.04) 68%,
-      rgba(15, 23, 42, 0.32) 100%
+      rgba(255, 255, 255, 0.48) 0%,
+      rgba(255, 255, 255, 0.08) 26%,
+      rgba(15, 23, 42, 0.06) 68%,
+      rgba(15, 23, 42, 0.34) 100%
     ),
     repeating-linear-gradient(
       to bottom,
-      rgba(255, 255, 255, 0.92) 0px,
-      rgba(255, 255, 255, 0.92) 1px,
-      rgba(203, 213, 225, 0.7) 1px,
-      rgba(203, 213, 225, 0.7) 2.5px,
-      rgba(15, 23, 42, 0.36) 2.5px,
-      rgba(15, 23, 42, 0.36) 4px
+      var(--jewel-rib-light, rgba(255, 255, 255, 0.92)) 0px,
+      var(--jewel-rib-light, rgba(255, 255, 255, 0.92)) 1px,
+      var(--jewel-rib-mid, rgba(203, 213, 225, 0.7)) 1px,
+      var(--jewel-rib-mid, rgba(203, 213, 225, 0.7)) 2.5px,
+      var(--jewel-rib-dark, rgba(15, 23, 42, 0.36)) 2.5px,
+      var(--jewel-rib-dark, rgba(15, 23, 42, 0.36)) 4px
     );
   box-shadow:
-    inset 1px 0 0 rgba(255, 255, 255, 0.85),
-    inset -2px 0 3px rgba(15, 23, 42, 0.25);
+    inset 1px 0 0 rgba(255, 255, 255, 0.52),
+    inset -2px 0 3px rgba(15, 23, 42, 0.28);
 }
 
 .lacquer-jewel-hinge {
   border-radius: 1.5px;
-  background: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.92),
-    rgba(203, 213, 225, 0.75) 55%,
-    rgba(15, 23, 42, 0.28)
-  );
-  border: 1px solid rgba(15, 23, 42, 0.32);
+  background: var(--jewel-hinge-bg);
+  border: 1px solid var(--jewel-hinge-border, rgba(15, 23, 42, 0.32));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 1px 2px rgba(15, 23, 42, 0.2);
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 1px 2px rgba(15, 23, 42, 0.24);
+}
+
+.lacquer-jewel-badge {
+  background-color: var(--jewel-badge-bg, rgba(255, 255, 255, 0.88));
+  border: 1px solid var(--jewel-badge-border, rgba(17, 17, 17, 0.26));
+  color: var(--jewel-badge-ink, #111111);
 }
 
 .lacquer-jewel-cavity {
@@ -525,18 +730,22 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   -webkit-backface-visibility: hidden;
   transform-origin: left center;
   transform: translateZ(calc(var(--cd-depth) / -2)) rotateY(-90deg);
-  background: linear-gradient(
-    to right,
-    #cbd5e1 0%,
-    #f8fafc 20%,
-    #f8fafc 80%,
-    #94a3b8 100%
+  background: var(
+    --cd-edge-left,
+    linear-gradient(
+      to right,
+      #cbd5e1 0%,
+      #f8fafc 20%,
+      #f8fafc 80%,
+      #94a3b8 100%
+    )
   );
+  color: var(--cd-edge-ink, #111111);
   border-top: 1px solid rgba(17, 24, 39, 0.45);
   border-bottom: 1px solid rgba(17, 24, 39, 0.45);
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -2px 0 rgba(15, 23, 42, 0.2);
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 0 rgba(15, 23, 42, 0.24);
 }
 
 .lacquer-cd3d-right {
@@ -549,7 +758,8 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   -webkit-backface-visibility: hidden;
   transform-origin: right center;
   transform: translateZ(calc(var(--cd-depth) / -2)) rotateY(90deg);
-  background:
+  background: var(
+    --cd-edge-right,
     linear-gradient(
       to right,
       rgba(226, 232, 240, 0.96) 0%,
@@ -557,7 +767,8 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
       rgba(17, 24, 39, 0.36) 48%,
       rgba(255, 255, 255, 0.92) 52%,
       rgba(203, 213, 225, 0.94) 100%
-    );
+    )
+  );
   border-top: 1px solid rgba(17, 24, 39, 0.42);
   border-bottom: 1px solid rgba(17, 24, 39, 0.42);
 }
@@ -572,12 +783,15 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   -webkit-backface-visibility: hidden;
   transform-origin: center top;
   transform: translateZ(calc(var(--cd-depth) / -2)) rotateX(90deg);
-  background: linear-gradient(
-    to bottom,
-    rgba(248, 250, 252, 0.96) 0%,
-    rgba(203, 213, 225, 0.92) 48%,
-    rgba(15, 23, 42, 0.28) 52%,
-    rgba(226, 232, 240, 0.95) 100%
+  background: var(
+    --cd-edge-top,
+    linear-gradient(
+      to bottom,
+      rgba(248, 250, 252, 0.96) 0%,
+      rgba(203, 213, 225, 0.92) 48%,
+      rgba(15, 23, 42, 0.28) 52%,
+      rgba(226, 232, 240, 0.95) 100%
+    )
   );
   border-left: 1px solid rgba(17, 24, 39, 0.38);
   border-right: 1px solid rgba(17, 24, 39, 0.38);
@@ -593,12 +807,15 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   -webkit-backface-visibility: hidden;
   transform-origin: center bottom;
   transform: translateZ(calc(var(--cd-depth) / -2)) rotateX(-90deg);
-  background: linear-gradient(
-    to top,
-    rgba(226, 232, 240, 0.96) 0%,
-    rgba(148, 163, 184, 0.92) 48%,
-    rgba(15, 23, 42, 0.32) 52%,
-    rgba(203, 213, 225, 0.92) 100%
+  background: var(
+    --cd-edge-bottom,
+    linear-gradient(
+      to top,
+      rgba(226, 232, 240, 0.96) 0%,
+      rgba(148, 163, 184, 0.92) 48%,
+      rgba(15, 23, 42, 0.32) 52%,
+      rgba(203, 213, 225, 0.92) 100%
+    )
   );
   border-left: 1px solid rgba(17, 24, 39, 0.42);
   border-right: 1px solid rgba(17, 24, 39, 0.42);

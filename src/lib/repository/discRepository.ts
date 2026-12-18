@@ -196,10 +196,23 @@ function parseSavedDiscList(raw: unknown): StoredSavedDisc[] {
     const validated = validateDiscObject(rec.disc);
     if (!validated.success) continue;
 
+    // Backfill default sample case/cover styling onto previously stored starter samples
+    let normalizedDisc = validated.data;
+    if (sampleUsername && (!normalizedDisc.caseColor || !normalizedDisc.coverStyle)) {
+      const sampleMaster = getCuratedDiscByUsername(sampleUsername);
+      if (sampleMaster) {
+        normalizedDisc = {
+          ...normalizedDisc,
+          caseColor: normalizedDisc.caseColor ?? sampleMaster.caseColor,
+          coverStyle: normalizedDisc.coverStyle ?? sampleMaster.coverStyle,
+        };
+      }
+    }
+
     const savedAt =
       typeof rec.savedAt === "string" && rec.savedAt.trim()
         ? rec.savedAt.trim().slice(0, 64)
-        : validated.data.updatedAt;
+        : normalizedDisc.updatedAt;
 
     seenIds.add(rec.id);
     if (encodedPayload) seenPayloads.add(encodedPayload);
@@ -209,7 +222,7 @@ function parseSavedDiscList(raw: unknown): StoredSavedDisc[] {
       savedAt,
       ...(encodedPayload ? { encodedPayload } : {}),
       ...(sampleUsername ? { sampleUsername } : {}),
-      disc: validated.data,
+      disc: normalizedDisc,
     });
   }
   return out;

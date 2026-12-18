@@ -388,6 +388,8 @@ export async function hydratePortableDisc(
     username: portable.u,
     bio: portable.b ?? "",
     avatarUrl: portable.a ? `preset:${portable.a}` : undefined,
+    ...(portable.cc ? { caseColor: portable.cc } : {}),
+    ...(portable.cv ? { coverStyle: portable.cv } : {}),
     nodes,
     edges,
     updatedAt: nowIso,

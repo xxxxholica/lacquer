@@ -31,6 +31,11 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
 import { markSkipDiscIntro, setActiveQrUsername } from "@/lib/discIntroState";
 import {
+  COVER_STYLE_SPECS,
+  resolveCaseColor,
+  resolveCoverStyle,
+} from "@/lib/discTheme";
+import {
   formatDiscHref,
   formatProfileQrPath,
   formatSharedDiscPath,
@@ -211,6 +216,9 @@ function ShareCdShowcase({
     () => extractDiscArtworks(disc.nodes, 4),
     [disc.nodes]
   );
+  const caseColor = resolveCaseColor(disc.caseColor);
+  const coverStyle = resolveCoverStyle(disc.coverStyle);
+  const isVerticalObi = COVER_STYLE_SPECS[coverStyle].usesVerticalObi;
   const countFormatted = String(disc.nodes.length).padStart(2, "0");
   const bioLine =
     disc.bio?.trim() ||
@@ -632,6 +640,7 @@ function ShareCdShowcase({
         <div ref={sceneRef} className="lacquer-cd3d-scene w-[var(--cd-w)]">
           <div
             ref={boxRef}
+            data-case-color={caseColor}
             role="group"
             tabIndex={0}
             aria-label={`@${disc.username} の3D CDケース。ドラッグまたは矢印キーで360度回転、タップまたはEnterで自動回転を止めて表裏を切り替えます。現在${activeFace === "front" ? "ジャケット面" : "QRコード面"}`}
@@ -694,7 +703,7 @@ function ShareCdShowcase({
                 className="w-[13.5%] shrink-0 lacquer-jewel-spine border-r border-[#111111]/35 flex flex-col items-center justify-between py-2.5 px-1 relative"
               >
                 <span className="w-full h-4 lacquer-jewel-hinge" />
-                <span className="px-0.5 py-1 bg-white/85 border border-[#111111]/25 font-mono text-[9px] sm:text-[10px] font-bold tracking-wider text-[#111111] [writing-mode:vertical-rl] rotate-180 tabular-nums">
+                <span className="px-0.5 py-1 lacquer-jewel-badge font-mono text-[9px] sm:text-[10px] font-bold tracking-wider [writing-mode:vertical-rl] rotate-180 tabular-nums">
                   {countFormatted}/{MAX_DISC_GROOVES}
                 </span>
                 <span className="w-full h-4 lacquer-jewel-hinge" />
@@ -702,7 +711,13 @@ function ShareCdShowcase({
 
               <div className="flex-1 min-w-0 relative lacquer-jewel-cavity bg-[#14161a] flex flex-col justify-end overflow-hidden">
                 <div className="absolute inset-0">
-                  <CdCoverArtwork artworks={artworks} grayscaleHover={false} />
+                  <CdCoverArtwork
+                    artworks={artworks}
+                    coverStyle={coverStyle}
+                    nodes={disc.nodes}
+                    username={disc.username}
+                    grayscaleHover={false}
+                  />
                 </div>
 
                 <span
@@ -722,22 +737,51 @@ function ShareCdShowcase({
                   className="pointer-events-none absolute bottom-0 right-[17%] w-6 h-[5px] z-20 lacquer-jewel-tab-bottom"
                 />
 
-                <div className="relative z-10 mt-auto bg-white/94 border-t border-[#111111]/85 px-3 sm:px-3.5 py-2.5 sm:py-3 flex items-center gap-3">
-                  <UserAvatar
-                    username={disc.username}
-                    avatarUrl={disc.avatarUrl}
-                    sizeClass="w-10 h-10 sm:w-12 sm:h-12"
-                    decorative={true}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-mono text-xs sm:text-sm font-bold text-[#111111] truncate">
-                      @{disc.username}
-                    </p>
-                    <p className="text-[11px] sm:text-xs text-[#444444] leading-snug truncate mt-0.5">
-                      {bioLine}
-                    </p>
+                {isVerticalObi ? (
+                  <div className="absolute inset-y-0 left-0 z-10 w-[30%] bg-[#FAF7F0]/95 border-r border-[#111111]/85 flex flex-col items-center overflow-hidden">
+                    <span
+                      aria-hidden="true"
+                      className="w-full h-2 shrink-0"
+                      style={{ backgroundColor: "var(--jewel-accent, #a63429)" }}
+                    />
+                    <div className="flex-1 min-h-0 w-full px-2 py-3 flex flex-col items-center justify-between gap-2 overflow-hidden">
+                      <span className="font-serif text-[10px] sm:text-xs font-bold tracking-[0.24em] text-[#111111] border-y border-[#111111]/40 py-0.5 shrink-0">
+                        標本盤
+                      </span>
+                      <div className="flex-1 min-h-0 flex items-center justify-center gap-1.5 overflow-hidden">
+                        <span className="font-mono text-xs sm:text-sm font-bold text-[#111111] [writing-mode:vertical-rl] max-h-full truncate">
+                          @{disc.username}
+                        </span>
+                        <span className="font-serif text-[10px] sm:text-xs text-[#444444] [writing-mode:vertical-rl] max-h-full truncate">
+                          {bioLine}
+                        </span>
+                      </div>
+                      <UserAvatar
+                        username={disc.username}
+                        avatarUrl={disc.avatarUrl}
+                        sizeClass="w-8 h-8 sm:w-10 sm:h-10"
+                        decorative={true}
+                      />
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="relative z-10 mt-auto bg-white/94 border-t border-[#111111]/85 px-3 sm:px-3.5 py-2.5 sm:py-3 flex items-center gap-3">
+                    <UserAvatar
+                      username={disc.username}
+                      avatarUrl={disc.avatarUrl}
+                      sizeClass="w-10 h-10 sm:w-12 sm:h-12"
+                      decorative={true}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono text-xs sm:text-sm font-bold text-[#111111] truncate">
+                        @{disc.username}
+                      </p>
+                      <p className="text-[11px] sm:text-xs text-[#444444] leading-snug truncate mt-0.5">
+                        {bioLine}
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 <div
                   aria-hidden="true"
@@ -847,13 +891,13 @@ function ShareCdShowcase({
               aria-hidden="true"
               className="lacquer-cd3d-left flex flex-col items-center justify-between py-4 px-0.5 overflow-hidden select-none pointer-events-none"
             >
-              <span className="font-mono text-[8px] sm:text-[9px] font-bold tracking-[0.2em] text-[#666666] [writing-mode:vertical-rl] rotate-180 uppercase">
+              <span className="font-mono text-[8px] sm:text-[9px] font-bold tracking-[0.2em] text-[var(--cd-edge-muted,#666666)] [writing-mode:vertical-rl] rotate-180 uppercase">
                 LACQUER
               </span>
-              <span className="font-mono text-[8px] sm:text-[10px] font-bold tracking-wider text-[#111111] [writing-mode:vertical-rl] rotate-180 truncate max-h-[58%]">
+              <span className="font-mono text-[8px] sm:text-[10px] font-bold tracking-wider text-[var(--cd-edge-ink,#111111)] [writing-mode:vertical-rl] rotate-180 truncate max-h-[58%]">
                 @{disc.username}
               </span>
-              <span className="font-mono text-[8px] sm:text-[9px] font-semibold text-[#666666] [writing-mode:vertical-rl] rotate-180 tabular-nums">
+              <span className="font-mono text-[8px] sm:text-[9px] font-semibold text-[var(--cd-edge-muted,#666666)] [writing-mode:vertical-rl] rotate-180 tabular-nums">
                 {countFormatted}/{MAX_DISC_GROOVES}
               </span>
             </div>

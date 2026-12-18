@@ -9,6 +9,11 @@ import {
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
 import {
+  COVER_STYLE_SPECS,
+  resolveCaseColor,
+  resolveCoverStyle,
+} from "@/lib/discTheme";
+import {
   formatCreatedDiscPath,
   formatProfilePath,
   formatSavedDiscPath,
@@ -33,6 +38,10 @@ export function CdJewelCaseCard({
   const { disc, isOwner, kind, id } = entry;
   const trackCountFormatted = String(disc.nodes.length).padStart(2, "0");
   const artworks = extractDiscArtworks(disc.nodes, 4);
+  const caseColor = resolveCaseColor(disc.caseColor);
+  const coverStyle = resolveCoverStyle(disc.coverStyle);
+  const isVerticalObi = COVER_STYLE_SPECS[coverStyle].usesVerticalObi;
+
   const discHref =
     kind === "created"
       ? formatCreatedDiscPath(id)
@@ -46,10 +55,41 @@ export function CdJewelCaseCard({
       ? "まだ曲が刻まれていません — 原盤を編む"
       : `${disc.nodes.length}曲の系譜原盤`);
 
+  const verticalObiBody = (
+    <>
+      <span
+        aria-hidden="true"
+        className="w-full h-1.5 shrink-0"
+        style={{ backgroundColor: "var(--jewel-accent, #a63429)" }}
+      />
+      <div className="flex-1 min-h-0 w-full px-1.5 py-2 flex flex-col items-center justify-between gap-1.5 overflow-hidden">
+        <span className="font-serif text-[8.5px] font-bold tracking-[0.2em] text-[#111111] border-y border-[#111111]/40 py-0.5 shrink-0">
+          標本盤
+        </span>
+        <div className="flex-1 min-h-0 flex items-center justify-center gap-1 overflow-hidden">
+          <span className="font-mono text-[10px] font-bold text-[#111111] [writing-mode:vertical-rl] max-h-full truncate">
+            @{disc.username}
+          </span>
+          <span className="font-serif text-[9px] text-[#444444] [writing-mode:vertical-rl] max-h-full truncate">
+            {bioLine}
+          </span>
+        </div>
+        <UserAvatar
+          username={disc.username}
+          avatarUrl={disc.avatarUrl}
+          sizeClass="w-7 h-7"
+          decorative={true}
+          priority={priority}
+        />
+      </div>
+    </>
+  );
+
   return (
     <article className="block group relative isolate">
       {/* Outer Translucent Polycarbonate Jewel Case Shell */}
       <div
+        data-case-color={caseColor}
         className={`relative aspect-[142/125] w-full p-[3px] lacquer-jewel-shell group-has-[a:focus-visible]:outline group-has-[a:focus-visible]:outline-2 group-has-[a:focus-visible]:outline-offset-4 group-has-[a:focus-visible]:outline-[#111111] flex overflow-hidden ${
           deleteMode ? "outline outline-2 outline-offset-2 outline-[#DC2626]" : ""
         }`}
@@ -60,7 +100,7 @@ export function CdJewelCaseCard({
           className="w-[13.5%] shrink-0 lacquer-jewel-spine border-r border-[#111111]/35 flex flex-col items-center justify-between py-1.5 px-1 relative"
         >
           <span className="w-full h-3 lacquer-jewel-hinge" />
-          <span className="px-0.5 py-1 bg-white/85 border border-[#111111]/25 font-mono text-[8.5px] font-bold tracking-wider text-[#111111] [writing-mode:vertical-rl] rotate-180 tabular-nums">
+          <span className="px-0.5 py-1 lacquer-jewel-badge font-mono text-[8.5px] font-bold tracking-wider [writing-mode:vertical-rl] rotate-180 tabular-nums">
             {trackCountFormatted}/{MAX_DISC_GROOVES}
           </span>
           <span className="w-full h-3 lacquer-jewel-hinge" />
@@ -77,10 +117,13 @@ export function CdJewelCaseCard({
             />
           ) : null}
 
-          {/* Artwork Mosaic or Empty CD Tray Rosette */}
+          {/* Cover Artwork / Monochrome Graphic Preset */}
           <div className="absolute inset-0">
             <CdCoverArtwork
               artworks={artworks}
+              coverStyle={coverStyle}
+              nodes={disc.nodes}
+              username={disc.username}
               priority={priority}
               grayscaleHover={!deleteMode}
             />
@@ -104,8 +147,24 @@ export function CdJewelCaseCard({
             className="pointer-events-none absolute bottom-0 right-[17%] w-5 h-[5px] z-20 lacquer-jewel-tab-bottom"
           />
 
-          {/* User Icon & Handle Booklet Obi Strip INSIDE the Case */}
-          {deleteMode ? (
+          {/* Booklet Obi Strip: Japanese Vertical Left Obi OR Standard Bottom Obi */}
+          {isVerticalObi ? (
+            deleteMode ? (
+              <div className="absolute inset-y-0 left-0 z-40 w-[30%] bg-[#FAF7F0]/95 border-r border-[#111111]/85 flex flex-col items-center overflow-hidden">
+                {verticalObiBody}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onOpenProfile?.(entry)}
+                aria-haspopup="dialog"
+                aria-label={`@${disc.username} のプロフィールを開く`}
+                className="absolute inset-y-0 left-0 z-40 w-[30%] bg-[#FAF7F0]/95 hover:bg-[#FAF7F0] border-r border-[#111111]/85 flex flex-col items-center overflow-hidden cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111]"
+              >
+                {verticalObiBody}
+              </button>
+            )
+          ) : deleteMode ? (
             <div className="relative z-40 mt-auto w-full text-left bg-white/94 border-t border-[#111111]/85 px-2.5 py-2 flex items-center gap-2.5">
               <UserAvatar
                 username={disc.username}

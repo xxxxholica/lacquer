@@ -37,7 +37,28 @@ const AVATAR_PRESET_SET = new Set([
   "ring",
 ]);
 
-const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "n", "e"]);
+const CASE_COLOR_SET = new Set([
+  "clear",
+  "smoke",
+  "ivory",
+  "vermilion",
+  "indigo",
+  "moss",
+  "amber",
+]);
+
+const COVER_STYLE_SET = new Set([
+  "collage",
+  "single",
+  "jp-obi",
+  "washi-wave",
+  "ukiyo-moon",
+  "showa-grid",
+  "vinyl-groove",
+  "promo-stamp",
+]);
+
+const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "cc", "cv", "n", "e"]);
 const ALLOWED_TRACK_KEYS = new Set(["s", "id", "r", "m"]);
 const ALLOWED_EDGE_KEYS = new Set(["f", "t", "c", "m"]);
 
@@ -133,6 +154,26 @@ export function validatePortableDisc(input) {
       return { success: false, error: "アバター指定は内蔵プリセットのみ対応しています" };
     }
     avatar = input.a;
+  }
+
+  let caseColor;
+  if (input.cc !== undefined) {
+    if (typeof input.cc !== "string" || !CASE_COLOR_SET.has(input.cc)) {
+      return { success: false, error: "ケースカラーの指定が不正です" };
+    }
+    if (input.cc !== "clear") {
+      caseColor = input.cc;
+    }
+  }
+
+  let coverStyle;
+  if (input.cv !== undefined) {
+    if (typeof input.cv !== "string" || !COVER_STYLE_SET.has(input.cv)) {
+      return { success: false, error: "カバーデザインの指定が不正です" };
+    }
+    if (input.cv !== "collage") {
+      coverStyle = input.cv;
+    }
   }
 
   if (!Array.isArray(input.n) || input.n.length > MAX_PORTABLE_TRACKS) {
@@ -259,6 +300,8 @@ export function validatePortableDisc(input) {
     u: username,
     ...(bio ? { b: bio } : {}),
     ...(avatar ? { a: avatar } : {}),
+    ...(caseColor ? { cc: caseColor } : {}),
+    ...(coverStyle ? { cv: coverStyle } : {}),
     n: normalizedTracks,
     e: normalizedEdges,
   };

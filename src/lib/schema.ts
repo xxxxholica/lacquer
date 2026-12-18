@@ -6,6 +6,7 @@ import {
   MAX_ROOT_GROOVES,
 } from "../constants/presets.ts";
 import { hasAnyCycle, normalizeOrphanRoots } from "./dag.ts";
+import { CASE_COLOR_IDS, COVER_STYLE_IDS } from "./discTheme.ts";
 import { isValidHandle } from "./handle.ts";
 import {
   isSafeAvatarUrl,
@@ -103,6 +104,8 @@ const LacquerDiscSchema = z
       ),
     bio: z.string().max(160).optional(),
     avatarUrl: optionalAvatarUrlSchema,
+    caseColor: z.enum(CASE_COLOR_IDS).optional(),
+    coverStyle: z.enum(COVER_STYLE_IDS).optional(),
     nodes: z
       .array(TrackNodeSchema)
       .max(MAX_DISC_GROOVES, `曲数は最大${MAX_DISC_GROOVES}曲までです`),
@@ -203,6 +206,8 @@ export function validateDiscObject(input: unknown): DiscValidationResult {
     username: parsed.data.username,
     bio: parsed.data.bio,
     avatarUrl: parsed.data.avatarUrl,
+    ...(parsed.data.caseColor ? { caseColor: parsed.data.caseColor } : {}),
+    ...(parsed.data.coverStyle ? { coverStyle: parsed.data.coverStyle } : {}),
     nodes: normalizedNodes,
     updatedAt: parsed.data.updatedAt,
     edges: normalizedEdges,

@@ -1,4 +1,12 @@
 import type { LacquerDisc } from "../types/lacquer";
+import {
+  DEFAULT_CASE_COLOR,
+  DEFAULT_COVER_STYLE,
+  isCaseColorId,
+  isCoverStyleId,
+  type CaseColorId,
+  type CoverStyleId,
+} from "./discTheme.ts";
 import { isValidHandle } from "./handle.ts";
 import { AVATAR_PRESET_IDS, isValidItunesTrackId, type AvatarPresetId } from "./urlSafety.ts";
 import { YOUTUBE_ID_REGEX } from "./youtube.ts";
@@ -33,6 +41,8 @@ export interface PortableDiscV1 {
   u: string;
   b?: string;
   a?: AvatarPresetId;
+  cc?: CaseColorId;
+  cv?: CoverStyleId;
   n: PortableTrackNode[];
   e: PortableEdge[];
 }
@@ -42,7 +52,7 @@ export type PortableValidationResult =
   | { success: false; error: string };
 
 const AVATAR_PRESET_SET = new Set<string>(AVATAR_PRESET_IDS);
-const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "n", "e"]);
+const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "cc", "cv", "n", "e"]);
 const ALLOWED_TRACK_KEYS = new Set(["s", "id", "r", "m"]);
 const ALLOWED_EDGE_KEYS = new Set(["f", "t", "c", "m"]);
 const HASH_PAYLOAD_REGEX = /^v1\.([A-Za-z0-9_-]{1,16380})$/;
@@ -133,6 +143,26 @@ export function validatePortableDisc(input: unknown): PortableValidationResult {
       return { success: false, error: "アバター指定は内蔵プリセットのみ対応しています" };
     }
     avatar = input.a as AvatarPresetId;
+  }
+
+  let caseColor: CaseColorId | undefined;
+  if (input.cc !== undefined) {
+    if (!isCaseColorId(input.cc)) {
+      return { success: false, error: "ケースカラーの指定が不正です" };
+    }
+    if (input.cc !== DEFAULT_CASE_COLOR) {
+      caseColor = input.cc;
+    }
+  }
+
+  let coverStyle: CoverStyleId | undefined;
+  if (input.cv !== undefined) {
+    if (!isCoverStyleId(input.cv)) {
+      return { success: false, error: "カバーデザインの指定が不正です" };
+    }
+    if (input.cv !== DEFAULT_COVER_STYLE) {
+      coverStyle = input.cv;
+    }
   }
 
   if (!Array.isArray(input.n) || input.n.length > MAX_PORTABLE_TRACKS) {
@@ -270,6 +300,8 @@ export function validatePortableDisc(input: unknown): PortableValidationResult {
     u: username,
     ...(bio ? { b: bio } : {}),
     ...(avatar ? { a: avatar } : {}),
+    ...(caseColor ? { cc: caseColor } : {}),
+    ...(coverStyle ? { cv: coverStyle } : {}),
     n: normalizedTracks,
     e: normalizedEdges,
   };
@@ -338,12 +370,23 @@ export function toPortableDisc(disc: LacquerDisc): PortableDiscV1 {
     }
   }
 
+  const caseColor =
+    isCaseColorId(disc.caseColor) && disc.caseColor !== DEFAULT_CASE_COLOR
+      ? disc.caseColor
+      : undefined;
+  const coverStyle =
+    isCoverStyleId(disc.coverStyle) && disc.coverStyle !== DEFAULT_COVER_STYLE
+      ? disc.coverStyle
+      : undefined;
+
   const bio = disc.bio?.trim().slice(0, MAX_PORTABLE_BIO_LENGTH);
   const candidate: PortableDiscV1 = {
     v: PORTABLE_DISC_VERSION,
     u: isValidHandle(disc.username.trim()) ? disc.username.trim() : "my_disc",
     ...(bio ? { b: bio } : {}),
     ...(avatarPreset ? { a: avatarPreset } : {}),
+    ...(caseColor ? { cc: caseColor } : {}),
+    ...(coverStyle ? { cv: coverStyle } : {}),
     n: tracks,
     e: edges,
   };
@@ -359,6 +402,8 @@ export function toPortableDisc(disc: LacquerDisc): PortableDiscV1 {
     u: candidate.u,
     ...(bio ? { b: bio } : {}),
     ...(avatarPreset ? { a: avatarPreset } : {}),
+    ...(caseColor ? { cc: caseColor } : {}),
+    ...(coverStyle ? { cv: coverStyle } : {}),
     n: tracks.slice(0, MAX_PORTABLE_ROOTS).map((t) => ({ ...t, r: 1 })),
     e: [],
   };

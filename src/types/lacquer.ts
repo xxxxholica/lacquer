@@ -1,3 +1,5 @@
+import type { CaseColorId, CoverStyleId } from "../lib/discTheme";
+
 type SourceType = "itunes" | "youtube";
 
 export type RouteCategory = "structural" | "serendipity";
@@ -30,6 +32,8 @@ export interface LacquerDisc {
   username: string;
   bio?: string;
   avatarUrl?: string;
+  caseColor?: CaseColorId;
+  coverStyle?: CoverStyleId;
   nodes: TrackNode[];
   edges: LacquerEdge[];
   updatedAt: string;
