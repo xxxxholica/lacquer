@@ -57,6 +57,431 @@ function drawCoverImage(
   ctx.drawImage(img, sx, sy, cropW, cropH, dx, dy, dw, dh);
 }
 
+function traceRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radii: number | [number, number, number, number]
+): void {
+  const [tl, tr, br, bl] =
+    typeof radii === "number" ? [radii, radii, radii, radii] : radii;
+  const maxR = Math.min(w / 2, h / 2);
+  const rTL = Math.min(tl, maxR);
+  const rTR = Math.min(tr, maxR);
+  const rBR = Math.min(br, maxR);
+  const rBL = Math.min(bl, maxR);
+
+  ctx.beginPath();
+  ctx.moveTo(x + rTL, y);
+  ctx.lineTo(x + w - rTR, y);
+  if (rTR > 0) ctx.quadraticCurveTo(x + w, y, x + w, y + rTR);
+  ctx.lineTo(x + w, y + h - rBR);
+  if (rBR > 0) ctx.quadraticCurveTo(x + w, y + h, x + w - rBR, y + h);
+  ctx.lineTo(x + rBL, y + h);
+  if (rBL > 0) ctx.quadraticCurveTo(x, y + h, x, y + h - rBL);
+  ctx.lineTo(x, y + rTL);
+  if (rTL > 0) ctx.quadraticCurveTo(x, y, x + rTL, y);
+  ctx.closePath();
+}
+
+function drawEditorialGridBackground(
+  ctx: CanvasRenderingContext2D,
+  size: number
+): void {
+  ctx.save();
+  ctx.fillStyle = "#FAFAFA";
+  ctx.fillRect(0, 0, size, size);
+
+  const gridStep = 30;
+  ctx.strokeStyle = "#E5E5E5";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let p = gridStep; p < size; p += gridStep) {
+    const aligned = p + 0.5;
+    ctx.moveTo(aligned, 0);
+    ctx.lineTo(aligned, size);
+    ctx.moveTo(0, aligned);
+    ctx.lineTo(size, aligned);
+  }
+  ctx.stroke();
+
+  // Gentle studio edge falloff so the jewel case sits on a physical spec sheet
+  const vignette = ctx.createRadialGradient(
+    size * 0.5,
+    size * 0.46,
+    size * 0.28,
+    size * 0.5,
+    size * 0.5,
+    size * 0.78
+  );
+  vignette.addColorStop(0, "rgba(15, 23, 42, 0)");
+  vignette.addColorStop(1, "rgba(15, 23, 42, 0.04)");
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, size, size);
+  ctx.restore();
+}
+
+function drawJewelCaseShell(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  const cornerR = 8;
+
+  // Multi-layer studio cast shadow beneath the polycarbonate case
+  const shadows: Array<{ color: string; blur: number; offsetY: number }> = [
+    { color: "rgba(17, 24, 39, 0.24)", blur: 42, offsetY: 22 },
+    { color: "rgba(17, 24, 39, 0.16)", blur: 14, offsetY: 7 },
+    { color: "rgba(17, 24, 39, 0.14)", blur: 4, offsetY: 2 },
+  ];
+
+  for (const s of shadows) {
+    ctx.save();
+    ctx.shadowColor = s.color;
+    ctx.shadowBlur = s.blur;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = s.offsetY;
+    ctx.fillStyle = "#CBD5E1";
+    traceRoundedRect(ctx, x, y, w, h, cornerR);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Translucent polycarbonate outer shell (matches .lacquer-jewel-shell)
+  ctx.save();
+  traceRoundedRect(ctx, x, y, w, h, cornerR);
+  const shellGrad = ctx.createLinearGradient(x, y, x + w * 0.8, y + h);
+  shellGrad.addColorStop(0, "rgba(255, 255, 255, 0.98)");
+  shellGrad.addColorStop(0.48, "rgba(226, 232, 240, 0.94)");
+  shellGrad.addColorStop(1, "rgba(203, 213, 225, 0.96)");
+  ctx.fillStyle = shellGrad;
+  ctx.fill();
+
+  // Inner top/left specular rim & bottom/right acrylic bevel
+  ctx.clip();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x + 1.5, y + h - 2);
+  ctx.lineTo(x + 1.5, y + 1.5);
+  ctx.lineTo(x + w - 2, y + 1.5);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(17, 24, 39, 0.22)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x + w - 1.5, y + 2);
+  ctx.lineTo(x + w - 1.5, y + h - 1.5);
+  ctx.lineTo(x + 2, y + h - 1.5);
+  ctx.stroke();
+  ctx.restore();
+
+  // Outer perimeter acrylic hairline
+  ctx.save();
+  traceRoundedRect(ctx, x + 1, y + 1, w - 2, h - 2, cornerR - 1);
+  ctx.strokeStyle = "rgba(17, 24, 39, 0.44)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawJewelHinge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  ctx.save();
+  ctx.shadowColor = "rgba(15, 23, 42, 0.22)";
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 2;
+  traceRoundedRect(ctx, x, y, w, h, 3);
+  const grad = ctx.createLinearGradient(x, y, x, y + h);
+  grad.addColorStop(0, "rgba(255, 255, 255, 0.94)");
+  grad.addColorStop(0.55, "rgba(203, 213, 225, 0.80)");
+  grad.addColorStop(1, "rgba(15, 23, 42, 0.30)");
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  traceRoundedRect(ctx, x + 0.75, y + 0.75, w - 1.5, h - 1.5, 2.5);
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.34)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y + 2);
+  ctx.lineTo(x + w - 2, y + 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawJewelSpine(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  trackCountLabel: string
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+
+  // Base polycarbonate tray tone
+  ctx.fillStyle = "#D6DCE4";
+  ctx.fillRect(x, y, w, h);
+
+  // Repeating horizontal molded plastic ribs (matches .lacquer-jewel-spine)
+  const ribPitch = 9;
+  for (let ry = y; ry < y + h; ry += ribPitch) {
+    ctx.fillStyle = "rgba(255, 255, 255, 0.90)";
+    ctx.fillRect(x, ry, w, 2.2);
+    ctx.fillStyle = "rgba(203, 213, 225, 0.70)";
+    ctx.fillRect(x, ry + 2.2, w, 3.2);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
+    ctx.fillRect(x, ry + 5.4, w, ribPitch - 5.4);
+  }
+
+  // Horizontal cylindrical light gradient across the spine
+  const cylGrad = ctx.createLinearGradient(x, y, x + w, y);
+  cylGrad.addColorStop(0, "rgba(255, 255, 255, 0.64)");
+  cylGrad.addColorStop(0.26, "rgba(255, 255, 255, 0.12)");
+  cylGrad.addColorStop(0.68, "rgba(15, 23, 42, 0.04)");
+  cylGrad.addColorStop(1, "rgba(15, 23, 42, 0.34)");
+  ctx.fillStyle = cylGrad;
+  ctx.fillRect(x, y, w, h);
+
+  // Left specular catch-light & right shadow bevel
+  ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+  ctx.fillRect(x, y, 2, h);
+  const rightShadow = ctx.createLinearGradient(x + w - 8, y, x + w, y);
+  rightShadow.addColorStop(0, "rgba(15, 23, 42, 0)");
+  rightShadow.addColorStop(1, "rgba(15, 23, 42, 0.26)");
+  ctx.fillStyle = rightShadow;
+  ctx.fillRect(x + w - 8, y, 8, h);
+
+  // Top & bottom molded plastic hinge knuckles
+  const hingePadX = 11;
+  const hingePadY = 26;
+  const hingeH = 30;
+  drawJewelHinge(ctx, x + hingePadX, y + hingePadY, w - hingePadX * 2, hingeH);
+  drawJewelHinge(
+    ctx,
+    x + hingePadX,
+    y + h - hingePadY - hingeH,
+    w - hingePadX * 2,
+    hingeH
+  );
+
+  // Center vertical spine track count badge (matches vertical-rl 10/12 tag)
+  const pillW = 36;
+  const pillH = 104;
+  const pillX = x + Math.round((w - pillW) / 2);
+  const pillY = y + Math.round((h - pillH) / 2);
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.90)";
+  ctx.fillRect(pillX, pillY, pillW, pillH);
+  ctx.strokeStyle = "rgba(17, 24, 39, 0.28)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(pillX + 0.75, pillY + 0.75, pillW - 1.5, pillH - 1.5);
+
+  ctx.save();
+  ctx.translate(pillX + pillW / 2, pillY + pillH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = "#111111";
+  ctx.font = '700 18px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(trackCountLabel, 0, 1);
+  ctx.restore();
+
+  ctx.restore();
+
+  // Crisp spine-to-lid divider seam
+  ctx.save();
+  ctx.strokeStyle = "rgba(17, 24, 39, 0.36)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + w, y);
+  ctx.lineTo(x + w, y + h);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBookletRetainerTabs(
+  ctx: CanvasRenderingContext2D,
+  cavityX: number,
+  cavityY: number,
+  cavityW: number,
+  cavityH: number
+): void {
+  const tabW = 50;
+  const tabH = 12;
+  const leftX = cavityX + Math.round(cavityW * 0.17);
+  const rightX = cavityX + Math.round(cavityW * 0.83) - tabW;
+
+  const drawTab = (tx: number, ty: number, isTop: boolean) => {
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.34)";
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = isTop ? 2 : -1;
+    traceRoundedRect(
+      ctx,
+      tx,
+      ty,
+      tabW,
+      tabH,
+      isTop ? [0, 0, 5, 5] : [5, 5, 0, 0]
+    );
+    const grad = ctx.createLinearGradient(tx, ty, tx, ty + tabH);
+    grad.addColorStop(0, "rgba(255, 255, 255, 0.90)");
+    grad.addColorStop(1, "rgba(226, 232, 240, 0.56)");
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    traceRoundedRect(
+      ctx,
+      tx + 0.75,
+      ty + 0.75,
+      tabW - 1.5,
+      tabH - 1.5,
+      isTop ? [0, 0, 4.5, 4.5] : [4.5, 4.5, 0, 0]
+    );
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  drawTab(leftX, cavityY, true);
+  drawTab(rightX, cavityY, true);
+  drawTab(leftX, cavityY + cavityH - tabH, false);
+  drawTab(rightX, cavityY + cavityH - tabH, false);
+}
+
+function drawJewelAcrylicOverlay(
+  ctx: CanvasRenderingContext2D,
+  cavityX: number,
+  cavityY: number,
+  cavityW: number,
+  cavityH: number
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(cavityX, cavityY, cavityW, cavityH);
+  ctx.clip();
+
+  // 1. Hinge-crease vertical refraction seam on the left of the acrylic lid
+  const seamW = 14;
+  const seamGrad = ctx.createLinearGradient(cavityX, 0, cavityX + seamW, 0);
+  seamGrad.addColorStop(0, "rgba(15, 23, 42, 0.44)");
+  seamGrad.addColorStop(0.18, "rgba(15, 23, 42, 0.16)");
+  seamGrad.addColorStop(0.36, "rgba(255, 255, 255, 0.92)");
+  seamGrad.addColorStop(0.62, "rgba(255, 255, 255, 0.40)");
+  seamGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+  ctx.fillStyle = seamGrad;
+  ctx.fillRect(cavityX, cavityY, seamW, cavityH);
+
+  // 2. Primary clear polycarbonate diagonal studio reflection (matches .lacquer-jewel-glare)
+  const diagGrad = ctx.createLinearGradient(
+    cavityX + cavityW * 0.12,
+    cavityY,
+    cavityX + cavityW * 0.92,
+    cavityY + cavityH
+  );
+  diagGrad.addColorStop(0, "rgba(255, 255, 255, 0.42)");
+  diagGrad.addColorStop(0.15, "rgba(255, 255, 255, 0.18)");
+  diagGrad.addColorStop(0.29, "rgba(255, 255, 255, 0.04)");
+  diagGrad.addColorStop(0.30, "rgba(255, 255, 255, 0)");
+  diagGrad.addColorStop(0.34, "rgba(255, 255, 255, 0)");
+  diagGrad.addColorStop(0.35, "rgba(255, 255, 255, 0.40)");
+  diagGrad.addColorStop(0.42, "rgba(255, 255, 255, 0.14)");
+  diagGrad.addColorStop(0.43, "rgba(255, 255, 255, 0)");
+  diagGrad.addColorStop(0.47, "rgba(255, 255, 255, 0)");
+  diagGrad.addColorStop(0.48, "rgba(255, 255, 255, 0.22)");
+  diagGrad.addColorStop(0.515, "rgba(255, 255, 255, 0.04)");
+  diagGrad.addColorStop(0.52, "rgba(255, 255, 255, 0)");
+  diagGrad.addColorStop(0.53, "rgba(15, 23, 42, 0.06)");
+  diagGrad.addColorStop(0.76, "rgba(15, 23, 42, 0.02)");
+  diagGrad.addColorStop(0.90, "rgba(255, 255, 255, 0.16)");
+  diagGrad.addColorStop(1, "rgba(255, 255, 255, 0.30)");
+  ctx.fillStyle = diagGrad;
+  ctx.fillRect(cavityX, cavityY, cavityW, cavityH);
+
+  // Top & bottom subtle acrylic lid sheen
+  const vertSheen = ctx.createLinearGradient(
+    cavityX,
+    cavityY,
+    cavityX,
+    cavityY + cavityH
+  );
+  vertSheen.addColorStop(0, "rgba(255, 255, 255, 0.42)");
+  vertSheen.addColorStop(0.05, "rgba(255, 255, 255, 0.08)");
+  vertSheen.addColorStop(0.16, "rgba(255, 255, 255, 0)");
+  vertSheen.addColorStop(0.88, "rgba(15, 23, 42, 0)");
+  vertSheen.addColorStop(0.97, "rgba(15, 23, 42, 0.12)");
+  vertSheen.addColorStop(1, "rgba(255, 255, 255, 0.26)");
+  ctx.fillStyle = vertSheen;
+  ctx.fillRect(cavityX, cavityY, cavityW, cavityH);
+
+  // 3. Right outer edge glass catch-light & thumb-opening notch
+  const rightRim = ctx.createLinearGradient(
+    cavityX + cavityW - 8,
+    0,
+    cavityX + cavityW,
+    0
+  );
+  rightRim.addColorStop(0, "rgba(255, 255, 255, 0)");
+  rightRim.addColorStop(0.55, "rgba(255, 255, 255, 0.22)");
+  rightRim.addColorStop(1, "rgba(255, 255, 255, 0.65)");
+  ctx.fillStyle = rightRim;
+  ctx.fillRect(cavityX + cavityW - 8, cavityY, 8, cavityH);
+
+  const notchW = 7;
+  const notchH = 96;
+  const notchX = cavityX + cavityW - notchW;
+  const notchY = cavityY + Math.round((cavityH - notchH) / 2);
+  traceRoundedRect(ctx, notchX, notchY, notchW, notchH, [4, 0, 0, 4]);
+  const notchGrad = ctx.createLinearGradient(
+    notchX,
+    notchY,
+    notchX,
+    notchY + notchH
+  );
+  notchGrad.addColorStop(0, "rgba(255, 255, 255, 0.90)");
+  notchGrad.addColorStop(0.5, "rgba(203, 213, 225, 0.58)");
+  notchGrad.addColorStop(1, "rgba(15, 23, 42, 0.34)");
+  ctx.fillStyle = notchGrad;
+  ctx.fill();
+
+  // 4. Recessed cavity inner edge shadow & acrylic highlight rim
+  ctx.strokeStyle = "rgba(17, 24, 39, 0.30)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(cavityX + 1, cavityY + 1, cavityW - 2, cavityH - 2);
+
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cavityX + 3, cavityY + cavityH - 3);
+  ctx.lineTo(cavityX + 3, cavityY + 3);
+  ctx.lineTo(cavityX + cavityW - 3, cavityY + 3);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawEmptyTrayBackground(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -69,27 +494,28 @@ function drawEmptyTrayBackground(
 
   const cx = x + w / 2;
   const cy = y + h / 2;
+  const scale = Math.min(w, h) / 940;
 
   ctx.save();
   ctx.strokeStyle = "rgba(255,255,255,0.14)";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.5;
   for (const r of [140, 210, 280, 350]) {
     ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.arc(cx, cy, r * scale, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   ctx.strokeStyle = "rgba(255,255,255,0.35)";
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.arc(cx, cy, 56, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 56 * scale, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.fillStyle = "rgba(255,255,255,0.55)";
-  ctx.font = '600 20px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = '600 18px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("EMPTY MASTER", cx, cy + 100);
+  ctx.fillText("EMPTY MASTER", cx, cy + 94 * scale);
   ctx.restore();
 }
 
@@ -202,6 +628,38 @@ function drawMonogramAvatar(
   ctx.restore();
 }
 
+const KINSOKU_HEAD_FORBIDDEN = new Set([
+  "、",
+  "。",
+  "，",
+  "．",
+  "・",
+  "！",
+  "？",
+  "：",
+  "；",
+  "）",
+  "」",
+  "』",
+  "】",
+  "〉",
+  "》",
+  "〕",
+  "］",
+  "｝",
+  "…",
+  "ー",
+  ",",
+  ".",
+  "!",
+  "?",
+  ":",
+  ";",
+  ")",
+  "]",
+  "}",
+]);
+
 function drawWrappedText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -219,9 +677,20 @@ function drawWrappedText(
   for (const ch of chars) {
     const candidate = current + ch;
     if (ctx.measureText(candidate).width > maxWidth && current.length > 0) {
-      lines.push(current);
-      current = ch;
-      if (lines.length === maxLines) break;
+      const curChars = Array.from(current);
+      if (
+        lines.length + 1 < maxLines &&
+        KINSOKU_HEAD_FORBIDDEN.has(ch) &&
+        curChars.length > 1
+      ) {
+        const carried = curChars.pop()!;
+        lines.push(curChars.join(""));
+        current = carried + ch;
+      } else {
+        lines.push(current);
+        current = ch;
+        if (lines.length === maxLines) break;
+      }
     } else {
       current = candidate;
     }
@@ -252,19 +721,29 @@ function drawCrispQrBox(
   if (!matrix) return false;
 
   const totalModules = matrix.size + QR_QUIET_ZONE * 2;
-  const innerSize = boxSize - 12;
+  const innerSize = boxSize - 10;
   const modulePx = Math.max(2, Math.floor(innerSize / totalModules));
   const renderedSize = modulePx * totalModules;
   const originX = Math.floor(boxX + (boxSize - renderedSize) / 2);
   const originY = Math.floor(boxY + (boxSize - renderedSize) / 2);
 
-  // Crisp pure white background card + black frame
+  // Subtle matte-sticker lift so the QR sits crisply above the acrylic glare
+  ctx.save();
+  ctx.shadowColor = "rgba(17, 24, 39, 0.14)";
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 2;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(boxX, boxY, boxSize, boxSize);
+  ctx.restore();
+
+  // Crisp pure white background card + black frame + pure #111111 QR modules
   ctx.save();
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(boxX, boxY, boxSize, boxSize);
   ctx.strokeStyle = "#111111";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(boxX + 1.5, boxY + 1.5, boxSize - 3, boxSize - 3);
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(boxX + 1.25, boxY + 1.25, boxSize - 2.5, boxSize - 2.5);
 
   ctx.fillStyle = "#111111";
   for (let row = 0; row < matrix.size; row += 1) {
@@ -286,10 +765,11 @@ function drawCrispQrBox(
 }
 
 /**
- * Render a 1200x1200 CD jacket PNG containing:
- * - Track artwork collage
- * - Bottom obi strip with user profile & track count
- * - Compact QR code encoding ONLY the short URL (when provided)
+ * Render a 1200x1200 CD jewel case PNG containing:
+ * - LACQUER editorial grid backdrop and physical polycarbonate CD jewel case
+ *   (ribbed molded spine with hinge knuckles, booklet retainer tabs, studio glare)
+ * - Track artwork collage and bottom booklet obi strip with user profile
+ * - Compact unglared QR code sticker encoding ONLY the short URL (when provided)
  * - Full portable Lacquer JSON embedded losslessly in a PNG `iTXt` chunk
  */
 export async function generateJacketPng(
@@ -297,8 +777,6 @@ export async function generateJacketPng(
   options: { shortUrl: string | null }
 ): Promise<JacketExportResult> {
   const size = JACKET_EXPORT_SIZE;
-  const obiHeight = 256;
-  const artHeight = size - obiHeight;
 
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -308,74 +786,140 @@ export async function generateJacketPng(
     throw new Error("画像描画コンテキストを作成できませんでした");
   }
 
-  // 1. Load & draw artwork mosaic
+  const countFormatted = String(disc.nodes.length).padStart(2, "0");
+  const trackCountLabel = `${countFormatted}/${MAX_DISC_GROOVES}`;
+
+  // 1. Editorial graph-paper backdrop
+  drawEditorialGridBackground(ctx, size);
+
+  // 2. Physical CD Jewel Case geometry (142:125 polycarbonate proportion)
+  const caseW = 1056;
+  const caseH = 930;
+  const caseX = Math.round((size - caseW) / 2);
+  const caseY = 114;
+  const shellPad = 8;
+
+  const innerX = caseX + shellPad;
+  const innerY = caseY + shellPad;
+  const innerW = caseW - shellPad * 2;
+  const innerH = caseH - shellPad * 2;
+
+  const spineW = Math.round(innerW * 0.135);
+  const cavityX = innerX + spineW;
+  const cavityY = innerY;
+  const cavityW = innerW - spineW;
+  const cavityH = innerH;
+
+  const obiH = 216;
+  const artH = cavityH - obiH;
+  const obiY = cavityY + artH;
+
+  drawJewelCaseShell(ctx, caseX, caseY, caseW, caseH);
+  drawJewelSpine(ctx, innerX, innerY, spineW, innerH, trackCountLabel);
+
+  // 3. Recessed booklet cavity: artwork mosaic + obi strip
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(cavityX, cavityY, cavityW, cavityH);
+  ctx.clip();
+
+  ctx.fillStyle = "#14161A";
+  ctx.fillRect(cavityX, cavityY, cavityW, cavityH);
+
   const artworkUrls = extractDiscArtworks(disc.nodes, 4);
   const loadedArtworks = (
     await Promise.all(artworkUrls.map((url) => loadCorsImage(url)))
   ).filter((img): img is HTMLImageElement => img !== null);
 
   if (loadedArtworks.length === 0) {
-    drawEmptyTrayBackground(ctx, 0, 0, size, artHeight);
+    drawEmptyTrayBackground(ctx, cavityX, cavityY, cavityW, artH);
   } else if (loadedArtworks.length === 1) {
-    drawCoverImage(ctx, loadedArtworks[0], 0, 0, size, artHeight);
+    drawCoverImage(ctx, loadedArtworks[0], cavityX, cavityY, cavityW, artH);
   } else if (loadedArtworks.length === 2) {
-    const halfW = Math.floor(size / 2);
+    const halfW = Math.floor(cavityW / 2);
     ctx.fillStyle = "#111111";
-    ctx.fillRect(0, 0, size, artHeight);
-    drawCoverImage(ctx, loadedArtworks[0], 0, 0, halfW - 1, artHeight);
-    drawCoverImage(ctx, loadedArtworks[1], halfW + 1, 0, size - halfW - 1, artHeight);
+    ctx.fillRect(cavityX, cavityY, cavityW, artH);
+    drawCoverImage(ctx, loadedArtworks[0], cavityX, cavityY, halfW - 1, artH);
+    drawCoverImage(
+      ctx,
+      loadedArtworks[1],
+      cavityX + halfW + 1,
+      cavityY,
+      cavityW - halfW - 1,
+      artH
+    );
   } else if (loadedArtworks.length === 3) {
-    const halfW = Math.floor(size / 2);
-    const halfH = Math.floor(artHeight / 2);
+    const halfW = Math.floor(cavityW / 2);
+    const halfH = Math.floor(artH / 2);
     ctx.fillStyle = "#111111";
-    ctx.fillRect(0, 0, size, artHeight);
-    drawCoverImage(ctx, loadedArtworks[0], 0, 0, halfW - 1, artHeight);
-    drawCoverImage(ctx, loadedArtworks[1], halfW + 1, 0, size - halfW - 1, halfH - 1);
+    ctx.fillRect(cavityX, cavityY, cavityW, artH);
+    drawCoverImage(ctx, loadedArtworks[0], cavityX, cavityY, halfW - 1, artH);
+    drawCoverImage(
+      ctx,
+      loadedArtworks[1],
+      cavityX + halfW + 1,
+      cavityY,
+      cavityW - halfW - 1,
+      halfH - 1
+    );
     drawCoverImage(
       ctx,
       loadedArtworks[2],
-      halfW + 1,
-      halfH + 1,
-      size - halfW - 1,
-      artHeight - halfH - 1
+      cavityX + halfW + 1,
+      cavityY + halfH + 1,
+      cavityW - halfW - 1,
+      artH - halfH - 1
     );
   } else {
-    const halfW = Math.floor(size / 2);
-    const halfH = Math.floor(artHeight / 2);
+    const halfW = Math.floor(cavityW / 2);
+    const halfH = Math.floor(artH / 2);
     ctx.fillStyle = "#111111";
-    ctx.fillRect(0, 0, size, artHeight);
-    drawCoverImage(ctx, loadedArtworks[0], 0, 0, halfW - 1, halfH - 1);
-    drawCoverImage(ctx, loadedArtworks[1], halfW + 1, 0, size - halfW - 1, halfH - 1);
-    drawCoverImage(ctx, loadedArtworks[2], 0, halfH + 1, halfW - 1, artHeight - halfH - 1);
+    ctx.fillRect(cavityX, cavityY, cavityW, artH);
+    drawCoverImage(
+      ctx,
+      loadedArtworks[0],
+      cavityX,
+      cavityY,
+      halfW - 1,
+      halfH - 1
+    );
+    drawCoverImage(
+      ctx,
+      loadedArtworks[1],
+      cavityX + halfW + 1,
+      cavityY,
+      cavityW - halfW - 1,
+      halfH - 1
+    );
+    drawCoverImage(
+      ctx,
+      loadedArtworks[2],
+      cavityX,
+      cavityY + halfH + 1,
+      halfW - 1,
+      artH - halfH - 1
+    );
     drawCoverImage(
       ctx,
       loadedArtworks[3],
-      halfW + 1,
-      halfH + 1,
-      size - halfW - 1,
-      artHeight - halfH - 1
+      cavityX + halfW + 1,
+      cavityY + halfH + 1,
+      cavityW - halfW - 1,
+      artH - halfH - 1
     );
   }
 
-  // Subtle jewel-case corner highlight on artwork area
-  const sheen = ctx.createLinearGradient(0, 0, size, artHeight);
-  sheen.addColorStop(0, "rgba(255,255,255,0.10)");
-  sheen.addColorStop(0.35, "rgba(255,255,255,0)");
-  sheen.addColorStop(1, "rgba(0,0,0,0.08)");
-  ctx.fillStyle = sheen;
-  ctx.fillRect(0, 0, size, artHeight);
-
-  // 2. Bottom Obi Strip
+  // Bottom booklet obi strip inside the case
   ctx.fillStyle = "#FFFFFF";
-  ctx.fillRect(0, artHeight, size, obiHeight);
+  ctx.fillRect(cavityX, obiY, cavityW, obiH);
   ctx.fillStyle = "#111111";
-  ctx.fillRect(0, artHeight, size, 4);
+  ctx.fillRect(cavityX, obiY, cavityW, 3);
 
-  // Avatar (144x144)
-  const padX = 44;
-  const avatarSize = 144;
-  const avatarX = padX;
-  const avatarY = artHeight + Math.floor((obiHeight - avatarSize) / 2) + 2;
+  // Avatar (112x112)
+  const obiPadX = 28;
+  const avatarSize = 112;
+  const avatarX = cavityX + obiPadX;
+  const avatarY = obiY + Math.floor((obiH - avatarSize) / 2) - 2;
 
   let avatarDrawn = false;
   if (disc.avatarUrl) {
@@ -397,39 +941,31 @@ export async function generateJacketPng(
     drawMonogramAvatar(ctx, disc.username, avatarX, avatarY, avatarSize);
   }
   ctx.strokeStyle = "#111111";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(avatarX + 1.5, avatarY + 1.5, avatarSize - 3, avatarSize - 3);
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(avatarX + 1.25, avatarY + 1.25, avatarSize - 2.5, avatarSize - 2.5);
 
-  // Compact QR on the right side of the obi strip (200x200)
-  const qrSize = 200;
-  const qrX = size - padX - qrSize;
-  const qrY = artHeight + Math.floor((obiHeight - qrSize) / 2) + 2;
-  let qrIncluded = false;
-  if (options.shortUrl) {
-    qrIncluded = drawCrispQrBox(ctx, options.shortUrl, qrX, qrY, qrSize);
-  }
+  // Reserve space for the bottom-right QR code sticker (placed after acrylic glare for pure contrast)
+  const qrSize = 176;
+  const qrX = cavityX + cavityW - 20 - qrSize;
+  const qrY = obiY + 18;
+  const hasQrUrl = Boolean(options.shortUrl && encodeQrMatrix(options.shortUrl, "Q"));
 
-  // Profile metadata in the center column
-  const textX = avatarX + avatarSize + 32;
-  const textRightLimit = qrIncluded ? qrX - 32 : size - padX;
-  const textMaxW = Math.max(200, textRightLimit - textX);
-  const countFormatted = String(disc.nodes.length).padStart(2, "0");
+  // Profile metadata in the center column of the booklet obi
+  const textX = avatarX + avatarSize + 24;
+  const textRightLimit = hasQrUrl ? qrX - 22 : cavityX + cavityW - obiPadX;
+  const textMaxW = Math.max(180, textRightLimit - textX);
 
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
 
   ctx.fillStyle = "#666666";
-  ctx.font = '600 18px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText(
-    `LACQUER // MASTER DISC · ${countFormatted}/${MAX_DISC_GROOVES}`,
-    textX,
-    artHeight + 40
-  );
+  ctx.font = '600 15px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillText("LACQUER // MASTER DISC", textX, obiY + 28);
 
   ctx.fillStyle = "#111111";
-  ctx.font = '700 40px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = '700 34px ui-monospace, SFMono-Regular, Menlo, monospace';
   const handleText = `@${disc.username}`;
-  drawWrappedText(ctx, handleText, textX, artHeight + 76, textMaxW, 46, 1);
+  drawWrappedText(ctx, handleText, textX, obiY + 56, textMaxW, 40, 1);
 
   const bioLine =
     disc.bio?.trim() ||
@@ -437,15 +973,46 @@ export async function generateJacketPng(
       ? "まだ曲が刻まれていません"
       : `${disc.nodes.length}曲の系譜原盤`);
   ctx.fillStyle = "#444444";
-  ctx.font = '400 24px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif';
-  drawWrappedText(ctx, bioLine, textX, artHeight + 138, textMaxW, 34, 2);
+  ctx.font = '400 21px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif';
+  drawWrappedText(ctx, bioLine, textX, obiY + 108, textMaxW, 30, 2);
 
-  // 3. Outer crisp 4px border around entire jacket
-  ctx.strokeStyle = "#111111";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, size - 4, size - 4);
+  ctx.restore();
 
-  // 4. Encode canvas to PNG and embed canonical portable JSON into `iTXt` chunk
+  // 4. Physical clear acrylic front lid details (tabs, hinge seam, studio glare, thumb notch)
+  drawBookletRetainerTabs(ctx, cavityX, cavityY, cavityW, cavityH);
+  drawJewelAcrylicOverlay(ctx, cavityX, cavityY, cavityW, cavityH);
+
+  // 5. Crisp QR sticker positioned in bottom-right fast-decode region above glare
+  let qrIncluded = false;
+  if (options.shortUrl) {
+    qrIncluded = drawCrispQrBox(ctx, options.shortUrl, qrX, qrY, qrSize);
+  }
+
+  // 6. Quiet editorial spec footer beneath the case on the grid paper
+  ctx.save();
+  ctx.font = '600 15px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textBaseline = "middle";
+  const footerY = caseY + caseH + 68;
+  ctx.fillStyle = "#777777";
+  ctx.textAlign = "left";
+  ctx.fillText("LACQUER // MUSIC LINEAGE", caseX + 4, footerY);
+
+  ctx.fillStyle = "#555555";
+  ctx.textAlign = "right";
+  const trackSummary =
+    disc.nodes.length === 0
+      ? "EMPTY MASTER"
+      : `${disc.nodes.length} TRACKS`;
+  ctx.fillText(
+    qrIncluded
+      ? `SCAN QR TO LISTEN & TRACE · ${trackSummary}`
+      : `PORTABLE MASTER PNG · ${trackSummary}`,
+    caseX + caseW - 4,
+    footerY
+  );
+  ctx.restore();
+
+  // 7. Encode canvas to PNG and embed canonical portable JSON into `iTXt` chunk
   const rawBlob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) {
