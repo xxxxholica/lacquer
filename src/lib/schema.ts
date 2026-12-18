@@ -4,16 +4,16 @@ import {
   MAX_EDGE_NOTE_LENGTH,
   MAX_NOTE_LENGTH,
   MAX_ROOT_GROOVES,
-} from "@/constants/presets";
-import { hasAnyCycle, normalizeOrphanRoots } from "@/lib/dag";
-import { isValidHandle } from "@/lib/handle";
+} from "../constants/presets.ts";
+import { hasAnyCycle, normalizeOrphanRoots } from "./dag.ts";
+import { isValidHandle } from "./handle.ts";
 import {
   isSafeAvatarUrl,
   isSafeHttpsUrl,
   MAX_AVATAR_DATA_URL_LENGTH,
-} from "@/lib/urlSafety";
-import { YOUTUBE_ID_REGEX } from "@/lib/youtube";
-import type { LacquerDisc, LacquerEdge, TrackNode } from "@/types/lacquer";
+} from "./urlSafety.ts";
+import { YOUTUBE_ID_REGEX } from "./youtube.ts";
+import type { LacquerDisc, LacquerEdge, TrackNode } from "../types/lacquer";
 
 const ITUNES_ID_REGEX = /^[A-Za-z0-9_-]{1,64}$/;
 export const MAX_DISC_JSON_LENGTH = 300_000;

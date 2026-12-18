@@ -18,7 +18,7 @@ interface DiscImageImportTriggerProps {
  */
 export function DiscImageImportTrigger({
   variant,
-  label = "画像を読み込む",
+  label = "読み込む",
 }: DiscImageImportTriggerProps) {
   const router = useRouter();
   const inputId = useId();
@@ -37,7 +37,9 @@ export function DiscImageImportTrigger({
         setError(result.error);
         return;
       }
-      router.push(formatSharedDiscPath(result.encodedPayload));
+      router.push(
+        formatSharedDiscPath(result.encodedPayload, { autosave: true })
+      );
       window.setTimeout(() => {
         window.dispatchEvent(new Event(HASH_NAVIGATED_EVENT));
       }, 0);

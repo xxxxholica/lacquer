@@ -56,11 +56,16 @@ interface UpdateDiscMetaResult {
 
 interface DiscStoreState {
   disc: LacquerDisc;
+  activeDiscId: string | null;
+  isDraftUnsaved: boolean;
   selectedNodeId: string | null;
   isReadOnly: boolean;
 
-  loadDiscForView: (disc: LacquerDisc, options: { readOnly: boolean }) => void;
-  forkDiscAsMine: (sourceDisc: LacquerDisc) => LacquerDisc;
+  loadDiscForView: (
+    disc: LacquerDisc,
+    options: { readOnly: boolean; discId?: string | null; isDraft?: boolean }
+  ) => void;
+  forkDiscAsMine: (sourceDisc: LacquerDisc) => { id: string; disc: LacquerDisc };
   selectNode: (nodeId: string | null) => void;
   updateDiscMeta: (patch: {
     username: string;
@@ -85,17 +90,21 @@ interface DiscStoreState {
   ) => ActionResult;
   deleteEdge: (edgeId: string) => ActionResult;
   deleteNode: (nodeId: string) => void;
+  deleteCurrentDisc: () => boolean;
   resetToSample: () => void;
   resetToBlank: () => void;
 }
 
-function persistDisc(disc: LacquerDisc): LacquerDisc {
+function persistDisc(
+  activeDiscId: string | null,
+  disc: LacquerDisc
+): { id: string; disc: LacquerDisc } {
   const updated: LacquerDisc = {
     ...disc,
     updatedAt: new Date().toISOString(),
   };
-  localStorageDiscRepository.saveMyDisc(updated);
-  return updated;
+  const targetId = activeDiscId || generateId("disc");
+  return localStorageDiscRepository.saveCreatedDisc(targetId, updated);
 }
 
 const READ_ONLY_ERROR = "閲覧専用ページでは編集できません。";
@@ -133,39 +142,39 @@ function createTrackNode(
 
 export const useDiscStore = create<DiscStoreState>((set, get) => ({
   disc: EMPTY_DISC,
+  activeDiscId: null,
+  isDraftUnsaved: false,
   selectedNodeId: null,
   isReadOnly: false,
 
-  loadDiscForView: (disc, { readOnly }) => {
+  loadDiscForView: (disc, { readOnly, discId = null, isDraft = false }) => {
     set({
       disc,
+      activeDiscId: readOnly ? null : discId,
+      isDraftUnsaved: Boolean(!readOnly && isDraft),
       selectedNodeId: disc.nodes[0]?.id ?? null,
       isReadOnly: readOnly,
     });
   },
 
   forkDiscAsMine: (sourceDisc) => {
-    const existingMine = localStorageDiscRepository.loadMyDisc();
-    const targetUsername =
-      existingMine?.username ??
-      (CURATED_USERNAMES.has(sourceDisc.username.toLowerCase())
-        ? DEFAULT_MY_USERNAME
-        : sourceDisc.username);
-    // Fork only the grooves (tracks & edges); the profile (bio / avatar) stays mine
-    const targetAvatar = existingMine?.avatarUrl;
-
+    const profile = localStorageDiscRepository.loadProfile();
+    const newId = generateId("disc");
+    // Fork only the grooves (tracks & edges); keep my shared profile identity
     const forked: LacquerDisc = {
-      username: targetUsername,
-      bio: existingMine?.bio ?? "",
-      avatarUrl: sanitizeAvatarUrl(targetAvatar),
+      username: profile.username || DEFAULT_MY_USERNAME,
+      bio: "",
+      avatarUrl: sanitizeAvatarUrl(profile.avatarUrl),
       nodes: sourceDisc.nodes.map((node) => ({ ...node })),
       edges: sourceDisc.edges.map((edge) => ({ ...edge })),
       updatedAt: new Date().toISOString(),
     };
-    const saved = persistDisc(forked);
+    const saved = persistDisc(newId, forked);
     set({
-      disc: saved,
-      selectedNodeId: saved.nodes[0]?.id ?? null,
+      disc: saved.disc,
+      activeDiscId: saved.id,
+      isDraftUnsaved: false,
+      selectedNodeId: saved.disc.nodes[0]?.id ?? null,
       isReadOnly: false,
     });
     return saved;
@@ -174,7 +183,7 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
   selectNode: (nodeId) => set({ selectedNodeId: nodeId }),
 
   updateDiscMeta: (patch) => {
-    const { disc, isReadOnly } = get();
+    const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) {
       return { ok: false, error: READ_ONLY_ERROR };
     }
@@ -203,18 +212,22 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
         ? sanitizeAvatarUrl(patch.avatarUrl)
         : disc.avatarUrl;
 
-    const next = persistDisc({
+    const saved = persistDisc(activeDiscId, {
       ...disc,
       username: normalized,
       bio: patch.bio?.trim().slice(0, 160) ?? "",
       avatarUrl: nextAvatar,
     });
-    set({ disc: next });
-    return { ok: true, username: next.username };
+    set({
+      disc: saved.disc,
+      activeDiscId: saved.id,
+      isDraftUnsaved: false,
+    });
+    return { ok: true, username: saved.disc.username };
   },
 
   addRootNode: ({ candidate, note }) => {
-    const { disc, isReadOnly } = get();
+    const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
     if (disc.nodes.length >= MAX_DISC_GROOVES) {
@@ -233,16 +246,21 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
 
     const newNode = createTrackNode(generateId("node"), candidate, note, true);
 
-    const next = persistDisc({
+    const saved = persistDisc(activeDiscId, {
       ...disc,
       nodes: [...disc.nodes, newNode],
     });
-    set({ disc: next, selectedNodeId: newNode.id });
+    set({
+      disc: saved.disc,
+      activeDiscId: saved.id,
+      isDraftUnsaved: false,
+      selectedNodeId: newNode.id,
+    });
     return { ok: true, nodeId: newNode.id };
   },
 
   addDerivedNode: ({ candidate, note }, connection) => {
-    const { disc, isReadOnly } = get();
+    const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
     if (disc.nodes.length >= MAX_DISC_GROOVES) {
@@ -269,17 +287,22 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
 
     const newNode = createTrackNode(nodeId, candidate, note, false);
 
-    const next = persistDisc({
+    const saved = persistDisc(activeDiscId, {
       ...disc,
       nodes: [...disc.nodes, newNode],
       edges: [...disc.edges, newEdge],
     });
-    set({ disc: next, selectedNodeId: newNode.id });
+    set({
+      disc: saved.disc,
+      activeDiscId: saved.id,
+      isDraftUnsaved: false,
+      selectedNodeId: newNode.id,
+    });
     return { ok: true, nodeId: newNode.id };
   },
 
   updateNodeMeta: (nodeId, patch) => {
-    const { disc, isReadOnly } = get();
+    const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
     const existing = disc.nodes.find((n) => n.id === nodeId);
@@ -299,16 +322,20 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
         : n
     );
 
-    const next = persistDisc({
+    const saved = persistDisc(activeDiscId, {
       ...disc,
       nodes: nextNodes,
     });
-    set({ disc: next });
+    set({
+      disc: saved.disc,
+      activeDiscId: saved.id,
+      isDraftUnsaved: false,
+    });
     return { ok: true, nodeId };
   },
 
   addEdge: (fromNodeId, toNodeId, category, note) => {
-    const { disc, isReadOnly } = get();
+    const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
     const fromExists = disc.nodes.some((n) => n.id === fromNodeId);
@@ -344,17 +371,21 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       ? disc.nodes.map((n) => (n.id === toNodeId ? { ...n, isRoot: false } : n))
       : disc.nodes;
 
-    const next = persistDisc({
+    const saved = persistDisc(activeDiscId, {
       ...disc,
       nodes: nextNodes,
       edges: [...disc.edges, newEdge],
     });
-    set({ disc: next });
+    set({
+      disc: saved.disc,
+      activeDiscId: saved.id,
+      isDraftUnsaved: false,
+    });
     return { ok: true, nodeId: toNodeId };
   },
 
   updateEdge: (edgeId, patch) => {
-    const { disc, isReadOnly } = get();
+    const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
     const existing = disc.edges.find((e) => e.id === edgeId);
@@ -372,16 +403,20 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
         : e
     );
 
-    const next = persistDisc({
+    const saved = persistDisc(activeDiscId, {
       ...disc,
       edges: nextEdges,
     });
-    set({ disc: next });
+    set({
+      disc: saved.disc,
+      activeDiscId: saved.id,
+      isDraftUnsaved: false,
+    });
     return { ok: true };
   },
 
   deleteEdge: (edgeId) => {
-    const { disc, isReadOnly } = get();
+    const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
     const existing = disc.edges.find((e) => e.id === edgeId);
@@ -399,17 +434,21 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       };
     }
 
-    const next = persistDisc({
+    const saved = persistDisc(activeDiscId, {
       ...disc,
       nodes: normalizedNodes,
       edges: remainingEdges,
     });
-    set({ disc: next });
+    set({
+      disc: saved.disc,
+      activeDiscId: saved.id,
+      isDraftUnsaved: false,
+    });
     return { ok: true };
   },
 
   deleteNode: (nodeId) => {
-    const { disc, selectedNodeId, isReadOnly } = get();
+    const { disc, activeDiscId, selectedNodeId, isReadOnly } = get();
     if (isReadOnly) return;
 
     const remainingNodes = disc.nodes.filter((n) => n.id !== nodeId);
@@ -423,19 +462,39 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
         ? (normalizedNodes[0]?.id ?? null)
         : selectedNodeId;
 
-    const next = persistDisc({
+    const saved = persistDisc(activeDiscId, {
       ...disc,
       nodes: normalizedNodes,
       edges: remainingEdges,
     });
-    set({ disc: next, selectedNodeId: nextSelected });
+    set({
+      disc: saved.disc,
+      activeDiscId: saved.id,
+      isDraftUnsaved: false,
+      selectedNodeId: nextSelected,
+    });
+  },
+
+  deleteCurrentDisc: () => {
+    const { activeDiscId, isDraftUnsaved, isReadOnly } = get();
+    if (isReadOnly) return false;
+    if (activeDiscId && !isDraftUnsaved) {
+      localStorageDiscRepository.deleteCreatedDisc(activeDiscId);
+    }
+    set({
+      disc: EMPTY_DISC,
+      activeDiscId: null,
+      isDraftUnsaved: false,
+      selectedNodeId: null,
+    });
+    return true;
   },
 
   resetToSample: () => {
-    const { disc, isReadOnly } = get();
+    const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return;
 
-    const saved = persistDisc({
+    const saved = persistDisc(activeDiscId, {
       ...SAMPLE_DISC,
       username: disc.username || DEFAULT_MY_USERNAME,
       avatarUrl: disc.avatarUrl ?? SAMPLE_DISC.avatarUrl,
@@ -443,13 +502,15 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       edges: SAMPLE_DISC.edges.map((e) => ({ ...e })),
     });
     set({
-      disc: saved,
-      selectedNodeId: saved.nodes[0]?.id ?? null,
+      disc: saved.disc,
+      activeDiscId: saved.id,
+      isDraftUnsaved: false,
+      selectedNodeId: saved.disc.nodes[0]?.id ?? null,
     });
   },
 
   resetToBlank: () => {
-    const { disc, isReadOnly } = get();
+    const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return;
 
     const blank: LacquerDisc = {
@@ -460,9 +521,11 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       edges: [],
       updatedAt: new Date().toISOString(),
     };
-    const saved = persistDisc(blank);
+    const saved = persistDisc(activeDiscId, blank);
     set({
-      disc: saved,
+      disc: saved.disc,
+      activeDiscId: saved.id,
+      isDraftUnsaved: false,
       selectedNodeId: null,
     });
   },

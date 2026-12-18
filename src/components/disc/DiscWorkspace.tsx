@@ -24,10 +24,16 @@ import { ContextPlayerPane } from "@/components/player/ContextPlayerPane";
 import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { consumeSkipDiscIntro, markSkipDiscIntro } from "@/lib/discIntroState";
-import { formatProfilePath, formatSharedDiscPath } from "@/lib/handle";
+import {
+  formatCreatedDiscPath,
+  formatDiscHref,
+  formatProfilePath,
+  formatSharedDiscPath,
+  type DiscRouteRef,
+} from "@/lib/handle";
+import { setCachedHydratedDisc } from "@/lib/hydratedDiscCache";
 import {
   getMyDiscStorageSnapshot,
-  hasSubstantiveDisc,
   localStorageDiscRepository,
   subscribeToMyDiscStorage,
 } from "@/lib/repository/discRepository";
@@ -39,17 +45,32 @@ const DISC_INTRO_DWELL_MS = 650;
 const DISC_INTRO_FADE_MS = 260;
 
 interface DiscWorkspaceProps {
-  routeUsername: string;
-  initialCatalogDisc: LacquerDisc | null;
+  routeRef: DiscRouteRef;
+  routeUsername?: string;
+  createdDiscId?: string;
+  savedDiscId?: string;
+  isNewDraft?: boolean;
+  initialCatalogDisc?: LacquerDisc | null;
   /** Pre-hydrated read-only disc restored from a shared URL hash or PNG jacket */
   sharedDisc?: LacquerDisc | null;
   /** Encoded `v1.<b64url>` payload for preserving shared links in CD/QR switching */
   sharedPayload?: string;
 }
 
+function makeClientDraftId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `disc_${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `disc_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export function DiscWorkspace({
-  routeUsername,
-  initialCatalogDisc,
+  routeRef,
+  routeUsername = "",
+  createdDiscId,
+  savedDiscId,
+  isNewDraft = false,
+  initialCatalogDisc = null,
   sharedDisc = null,
   sharedPayload,
 }: DiscWorkspaceProps) {
@@ -57,16 +78,22 @@ export function DiscWorkspace({
   const isDesktop = useIsDesktop();
 
   const disc = useDiscStore((s) => s.disc);
+  const activeDiscId = useDiscStore((s) => s.activeDiscId);
+  const isDraftUnsaved = useDiscStore((s) => s.isDraftUnsaved);
   const isReadOnly = useDiscStore((s) => s.isReadOnly);
   const loadDiscForView = useDiscStore((s) => s.loadDiscForView);
   const forkDiscAsMine = useDiscStore((s) => s.forkDiscAsMine);
   const selectNode = useDiscStore((s) => s.selectNode);
   const stopPlayback = usePlayerStore((s) => s.stopPlayback);
 
+  const [draftId] = useState<string>(makeClientDraftId);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [cutIntent, setCutIntent] = useState<CutModalIntent | null>(null);
   const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [saveStatusMessage, setSaveStatusMessage] = useState("");
+  const skipKey =
+    createdDiscId ?? savedDiscId ?? (sharedDisc ? sharedDisc.username : routeUsername || "new");
   const [introPhase, setIntroPhase] = useState<"holding" | "fading" | "done">(
     () => {
       if (typeof window === "undefined") return "holding";
@@ -76,8 +103,10 @@ export function DiscWorkspace({
       if (new URLSearchParams(window.location.search).get("profile") === "1") {
         return "done";
       }
-      const skipKey = sharedDisc ? sharedDisc.username : routeUsername;
-      return consumeSkipDiscIntro(skipKey) ? "done" : "holding";
+      return consumeSkipDiscIntro(skipKey) ||
+        (routeUsername && consumeSkipDiscIntro(routeUsername))
+        ? "done"
+        : "holding";
     }
   );
   const mountedAtRef = useRef<number | null>(null);
@@ -92,15 +121,32 @@ export function DiscWorkspace({
   const {
     hasOwnDisc,
     resolvedDisc,
+    resolvedDiscId,
+    resolvedIsDraft,
     resolvedReadOnly,
+    resolvedPayload,
+    resolvedSampleUsername,
+    resolvedRouteRef,
+    resolvedSavedId,
     notFound,
   } = useMemo(() => {
-    if (sharedDisc) {
-      const savedMine = isClient ? localStorageDiscRepository.loadMyDisc() : null;
+    if (sharedDisc && sharedPayload) {
+      const hasOwn = isClient
+        ? localStorageDiscRepository.listCreatedDiscs().length > 0
+        : false;
+      const savedMatch = isClient
+        ? localStorageDiscRepository.findSavedDiscByPayload(sharedPayload)
+        : null;
       return {
-        hasOwnDisc: hasSubstantiveDisc(savedMine),
+        hasOwnDisc: hasOwn,
         resolvedDisc: sharedDisc,
+        resolvedDiscId: null as string | null,
+        resolvedIsDraft: false,
         resolvedReadOnly: true,
+        resolvedPayload: sharedPayload,
+        resolvedSampleUsername: undefined as string | undefined,
+        resolvedRouteRef: routeRef,
+        resolvedSavedId: savedMatch?.id ?? null,
         notFound: false,
       };
     }
@@ -109,37 +155,264 @@ export function DiscWorkspace({
       return {
         hasOwnDisc: false,
         resolvedDisc: initialCatalogDisc,
+        resolvedDiscId: null as string | null,
+        resolvedIsDraft: false,
         resolvedReadOnly: true,
+        resolvedPayload: undefined as string | undefined,
+        resolvedSampleUsername: initialCatalogDisc?.username,
+        resolvedRouteRef: routeRef,
+        resolvedSavedId: null as string | null,
         notFound: false,
       };
     }
 
     void storageSnapshot;
-    const savedMine = localStorageDiscRepository.loadMyDisc();
-    const hasOwn = hasSubstantiveDisc(savedMine);
-    const found = localStorageDiscRepository.findDiscByUsername(routeUsername);
-    const resolved = found
-      ? { disc: found.disc, readOnly: !found.isOwner, notFound: false }
-      : initialCatalogDisc
-        ? { disc: initialCatalogDisc, readOnly: true, notFound: false }
-        : { disc: null, readOnly: true, notFound: true };
+    const createdList = localStorageDiscRepository.listCreatedDiscs();
+    const hasOwn = createdList.length > 0;
+
+    // 1. Fresh unsaved draft (`/disc?new=1`)
+    if (isNewDraft) {
+      const existingDraft = localStorageDiscRepository.findCreatedDiscById(draftId);
+      if (existingDraft) {
+        return {
+          hasOwnDisc: hasOwn,
+          resolvedDisc: existingDraft.disc,
+          resolvedDiscId: existingDraft.id,
+          resolvedIsDraft: false,
+          resolvedReadOnly: false,
+          resolvedPayload: undefined,
+          resolvedSampleUsername: undefined,
+          resolvedRouteRef: { kind: "created", id: existingDraft.id } as DiscRouteRef,
+          resolvedSavedId: null,
+          notFound: false,
+        };
+      }
+      const draft = localStorageDiscRepository.createDraftDisc(draftId);
+      return {
+        hasOwnDisc: hasOwn,
+        resolvedDisc: draft.disc,
+        resolvedDiscId: draft.id,
+        resolvedIsDraft: true,
+        resolvedReadOnly: false,
+        resolvedPayload: undefined,
+        resolvedSampleUsername: undefined,
+        resolvedRouteRef: { kind: "new" } as DiscRouteRef,
+        resolvedSavedId: null,
+        notFound: false,
+      };
+    }
+
+    // 2. Persisted created disc (`/disc?id=<id>`)
+    if (createdDiscId) {
+      const found = localStorageDiscRepository.findCreatedDiscById(createdDiscId);
+      if (found) {
+        return {
+          hasOwnDisc: hasOwn,
+          resolvedDisc: found.disc,
+          resolvedDiscId: found.id,
+          resolvedIsDraft: false,
+          resolvedReadOnly: false,
+          resolvedPayload: undefined,
+          resolvedSampleUsername: undefined,
+          resolvedRouteRef: { kind: "created", id: found.id } as DiscRouteRef,
+          resolvedSavedId: null,
+          notFound: false,
+        };
+      }
+      return {
+        hasOwnDisc: hasOwn,
+        resolvedDisc: null,
+        resolvedDiscId: null,
+        resolvedIsDraft: false,
+        resolvedReadOnly: true,
+        resolvedPayload: undefined,
+        resolvedSampleUsername: undefined,
+        resolvedRouteRef: routeRef,
+        resolvedSavedId: null,
+        notFound: true,
+      };
+    }
+
+    // 3. Saved external or starter sample disc (`/disc?s=<id>`)
+    if (savedDiscId) {
+      const foundSaved = localStorageDiscRepository.findSavedDiscById(savedDiscId);
+      if (foundSaved) {
+        return {
+          hasOwnDisc: hasOwn,
+          resolvedDisc: foundSaved.disc,
+          resolvedDiscId: null,
+          resolvedIsDraft: false,
+          resolvedReadOnly: true,
+          resolvedPayload: foundSaved.encodedPayload,
+          resolvedSampleUsername: foundSaved.sampleUsername,
+          resolvedRouteRef: { kind: "saved", id: foundSaved.id } as DiscRouteRef,
+          resolvedSavedId: foundSaved.id,
+          notFound: false,
+        };
+      }
+      return {
+        hasOwnDisc: hasOwn,
+        resolvedDisc: null,
+        resolvedDiscId: null,
+        resolvedIsDraft: false,
+        resolvedReadOnly: true,
+        resolvedPayload: undefined,
+        resolvedSampleUsername: undefined,
+        resolvedRouteRef: routeRef,
+        resolvedSavedId: null,
+        notFound: true,
+      };
+    }
+
+    // 4. Sample or legacy `?u=<username>` / bare `/disc`
+    if (initialCatalogDisc) {
+      const savedSampleMatch =
+        localStorageDiscRepository.findSavedDiscBySampleUsername(
+          initialCatalogDisc.username
+        );
+      return {
+        hasOwnDisc: hasOwn,
+        resolvedDisc: initialCatalogDisc,
+        resolvedDiscId: null,
+        resolvedIsDraft: false,
+        resolvedReadOnly: true,
+        resolvedPayload: undefined,
+        resolvedSampleUsername: initialCatalogDisc.username,
+        resolvedRouteRef: {
+          kind: "sample",
+          username: initialCatalogDisc.username,
+        } as DiscRouteRef,
+        resolvedSavedId: savedSampleMatch?.id ?? null,
+        notFound: false,
+      };
+    }
+
+    if (!routeUsername) {
+      if (createdList.length > 0) {
+        return {
+          hasOwnDisc: hasOwn,
+          resolvedDisc: createdList[0].disc,
+          resolvedDiscId: createdList[0].id,
+          resolvedIsDraft: false,
+          resolvedReadOnly: false,
+          resolvedPayload: undefined,
+          resolvedSampleUsername: undefined,
+          resolvedRouteRef: {
+            kind: "created",
+            id: createdList[0].id,
+          } as DiscRouteRef,
+          resolvedSavedId: null,
+          notFound: false,
+        };
+      }
+      const draft = localStorageDiscRepository.createDraftDisc(draftId);
+      return {
+        hasOwnDisc: hasOwn,
+        resolvedDisc: draft.disc,
+        resolvedDiscId: draft.id,
+        resolvedIsDraft: true,
+        resolvedReadOnly: false,
+        resolvedPayload: undefined,
+        resolvedSampleUsername: undefined,
+        resolvedRouteRef: { kind: "new" } as DiscRouteRef,
+        resolvedSavedId: null,
+        notFound: false,
+      };
+    }
+
+    const foundByName =
+      localStorageDiscRepository.findDiscByUsername(routeUsername);
+    if (foundByName) {
+      const isOwnedDraft =
+        foundByName.isOwner &&
+        (!foundByName.id ||
+          !localStorageDiscRepository.findCreatedDiscById(foundByName.id));
+      const effectiveId = foundByName.isOwner
+        ? (foundByName.id ?? draftId)
+        : null;
+      const savedSampleMatch = !foundByName.isOwner
+        ? localStorageDiscRepository.findSavedDiscBySampleUsername(
+            foundByName.disc.username
+          )
+        : null;
+      return {
+        hasOwnDisc: hasOwn,
+        resolvedDisc: foundByName.disc,
+        resolvedDiscId: effectiveId,
+        resolvedIsDraft: isOwnedDraft,
+        resolvedReadOnly: !foundByName.isOwner,
+        resolvedPayload: undefined,
+        resolvedSampleUsername: foundByName.isOwner
+          ? undefined
+          : foundByName.disc.username,
+        resolvedRouteRef: foundByName.isOwner
+          ? isOwnedDraft
+            ? ({ kind: "new" } as DiscRouteRef)
+            : ({ kind: "created", id: effectiveId! } as DiscRouteRef)
+          : ({ kind: "sample", username: foundByName.disc.username } as DiscRouteRef),
+        resolvedSavedId: savedSampleMatch?.id ?? null,
+        notFound: false,
+      };
+    }
 
     return {
       hasOwnDisc: hasOwn,
-      resolvedDisc: resolved.disc,
-      resolvedReadOnly: resolved.readOnly,
-      notFound: resolved.notFound,
+      resolvedDisc: null,
+      resolvedDiscId: null,
+      resolvedIsDraft: false,
+      resolvedReadOnly: true,
+      resolvedPayload: undefined,
+      resolvedSampleUsername: undefined,
+      resolvedRouteRef: routeRef,
+      resolvedSavedId: null,
+      notFound: true,
     };
-  }, [isClient, storageSnapshot, routeUsername, initialCatalogDisc, sharedDisc]);
+  }, [
+    isClient,
+    storageSnapshot,
+    routeRef,
+    routeUsername,
+    createdDiscId,
+    savedDiscId,
+    isNewDraft,
+    draftId,
+    initialCatalogDisc,
+    sharedDisc,
+    sharedPayload,
+  ]);
 
+  // Sync resolved disc into editor store (avoid clobbering in-progress edits on the same created disc)
   useEffect(() => {
-    if (resolvedDisc) {
-      loadDiscForView(resolvedDisc, { readOnly: resolvedReadOnly });
+    if (!resolvedDisc) return;
+    const current = useDiscStore.getState();
+    const alreadyLoadedCreated =
+      !resolvedReadOnly &&
+      !current.isReadOnly &&
+      resolvedDiscId !== null &&
+      current.activeDiscId === resolvedDiscId;
+
+    if (!alreadyLoadedCreated) {
+      loadDiscForView(resolvedDisc, {
+        readOnly: resolvedReadOnly,
+        discId: resolvedDiscId,
+        isDraft: resolvedIsDraft,
+      });
     }
+  }, [resolvedDisc, resolvedReadOnly, resolvedDiscId, resolvedIsDraft, loadDiscForView]);
+
+  // Stop playback only when unmounting the workspace
+  useEffect(() => {
     return () => {
       stopPlayback();
     };
-  }, [resolvedDisc, resolvedReadOnly, loadDiscForView, stopPlayback]);
+  }, [stopPlayback]);
+
+  // Upgrade `/disc?new=1` to `/disc?id=<id>` once the user makes their first edit
+  useEffect(() => {
+    if (!isNewDraft || isReadOnly || isDraftUnsaved || !activeDiscId) return;
+    markSkipDiscIntro(activeDiscId);
+    router.replace(formatCreatedDiscPath(activeDiscId), { scroll: false });
+  }, [isNewDraft, isReadOnly, isDraftUnsaved, activeDiscId, router]);
 
   const handleSelectTrack = useCallback(
     (nodeId: string) => {
@@ -191,31 +464,92 @@ export function DiscWorkspace({
     setProfileOpen(true);
   }, []);
 
-  const handleUsernameChanged = useCallback(
-    (nextUsername: string) => {
-      setProfileOpen(false);
-      markSkipDiscIntro(nextUsername);
-      router.replace(formatProfilePath(nextUsername));
-    },
-    [router]
-  );
+  const handleUsernameChanged = useCallback(() => {
+    if (activeDiscId && routeRef.kind !== "created") {
+      markSkipDiscIntro(activeDiscId);
+      router.replace(formatCreatedDiscPath(activeDiscId), { scroll: false });
+    }
+  }, [activeDiscId, routeRef.kind, router]);
 
   const handleForkDisc = useCallback(() => {
     stopPlayback();
     const forked = forkDiscAsMine(disc);
     setProfileOpen(false);
-    router.push(formatProfilePath(forked.username));
+    markSkipDiscIntro(forked.id);
+    router.push(formatCreatedDiscPath(forked.id));
   }, [disc, forkDiscAsMine, router, stopPlayback]);
+
+  const handleDeleteDisc = useCallback(() => {
+    setProfileOpen(false);
+    router.push("/");
+  }, [router]);
+
+  const canSaveExternal = Boolean(
+    resolvedReadOnly &&
+      resolvedDisc &&
+      (resolvedPayload || resolvedSampleUsername)
+  );
+  const isSavedExternal = Boolean(resolvedSavedId);
+
+  const handleToggleSave = useCallback(() => {
+    if (!resolvedDisc) return;
+
+    if (resolvedSavedId) {
+      if (resolvedPayload) {
+        setCachedHydratedDisc(resolvedPayload, resolvedDisc);
+      }
+      localStorageDiscRepository.removeSavedDisc(resolvedSavedId);
+      setSaveStatusMessage("SAVEDから外しました");
+      if (savedDiscId) {
+        markSkipDiscIntro(resolvedDisc.username);
+        if (resolvedPayload) {
+          router.replace(formatSharedDiscPath(resolvedPayload), {
+            scroll: false,
+          });
+        } else if (resolvedSampleUsername) {
+          router.replace(formatProfilePath(resolvedSampleUsername), {
+            scroll: false,
+          });
+        }
+      }
+      return;
+    }
+
+    if (resolvedPayload) {
+      localStorageDiscRepository.saveExternalDisc({
+        disc: resolvedDisc,
+        encodedPayload: resolvedPayload,
+      });
+      setSaveStatusMessage("SAVEDに保存しました");
+    } else if (resolvedSampleUsername) {
+      localStorageDiscRepository.saveSampleDisc(resolvedDisc);
+      setSaveStatusMessage("SAVEDに保存しました");
+    }
+  }, [
+    resolvedDisc,
+    resolvedPayload,
+    resolvedSampleUsername,
+    resolvedSavedId,
+    savedDiscId,
+    router,
+  ]);
 
   const isWaitingClient = !sharedDisc && !isClient && !initialCatalogDisc;
   const isWaitingStoreSync =
     resolvedDisc !== null &&
-    (sharedDisc
-      ? disc !== sharedDisc
-      : disc.username.toLowerCase() !== resolvedDisc.username.toLowerCase() ||
-        isReadOnly !== resolvedReadOnly);
+    (resolvedReadOnly
+      ? disc !== resolvedDisc || isReadOnly !== true
+      : activeDiscId !== resolvedDiscId || isReadOnly !== false);
   const isReadyToMountWorkspace =
     !isWaitingClient && !isWaitingStoreSync && !notFound;
+
+  const effectiveRouteRef = useMemo<DiscRouteRef>(
+    () =>
+      !isReadOnly && activeDiscId && !isDraftUnsaved
+        ? { kind: "created", id: activeDiscId }
+        : resolvedRouteRef,
+    [isReadOnly, activeDiscId, isDraftUnsaved, resolvedRouteRef]
+  );
 
   useEffect(() => {
     if (mountedAtRef.current === null) {
@@ -237,20 +571,17 @@ export function DiscWorkspace({
     return () => window.clearTimeout(timer);
   }, [introPhase, isReadyToMountWorkspace]);
 
-  // `?profile=1` (e.g. from the home header menu or QR header) opens the profile modal once
+  // `?profile=1` opens the profile modal once and removes the query flag
   useEffect(() => {
     if (!isReadyToMountWorkspace) return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("profile") !== "1") return;
     const frame = window.requestAnimationFrame(() => {
       setProfileOpen(true);
-      const cleanPath = sharedPayload
-        ? formatSharedDiscPath(sharedPayload)
-        : formatProfilePath(disc.username);
-      router.replace(cleanPath, { scroll: false });
+      router.replace(formatDiscHref(effectiveRouteRef), { scroll: false });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [isReadyToMountWorkspace, disc.username, sharedPayload, router]);
+  }, [isReadyToMountWorkspace, effectiveRouteRef, router]);
 
   if (notFound && !isWaitingClient) {
     return (
@@ -270,7 +601,11 @@ export function DiscWorkspace({
             bio={disc.bio}
             activeView="cd"
             readOnly={isReadOnly}
-            sharedPayload={sharedPayload}
+            routeRef={effectiveRouteRef}
+            sharedPayload={resolvedPayload}
+            isSaved={isSavedExternal}
+            onToggleSave={canSaveExternal ? handleToggleSave : undefined}
+            saveStatusMessage={saveStatusMessage}
             onOpenProfile={handleOpenProfile}
             isProfileOpen={profileOpen}
           />
@@ -335,16 +670,18 @@ export function DiscWorkspace({
             open={profileOpen}
             onClose={() => setProfileOpen(false)}
             readOnly={isReadOnly}
-            sharedPayload={sharedPayload}
+            routeRef={effectiveRouteRef}
+            sharedPayload={resolvedPayload}
+            isSaved={isSavedExternal}
+            onToggleSave={canSaveExternal ? handleToggleSave : undefined}
             onSelectTrack={(nodeId) => {
               setProfileOpen(false);
               handleSelectTrack(nodeId);
             }}
-            onForkDisc={
-              isReadOnly
-                ? () => {
-                    handleForkDisc();
-                  }
+            onForkDisc={isReadOnly ? handleForkDisc : undefined}
+            onDeleteDisc={
+              !isReadOnly && activeDiscId && !isDraftUnsaved
+                ? handleDeleteDisc
                 : undefined
             }
             onUsernameChanged={handleUsernameChanged}

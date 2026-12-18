@@ -1,5 +1,5 @@
-import { SAMPLE_DISC } from "@/constants/sampleDisc";
-import type { LacquerDisc } from "@/types/lacquer";
+import { SAMPLE_DISC } from "./sampleDisc.ts";
+import type { LacquerDisc } from "../types/lacquer";
 
 export const DEFAULT_MY_USERNAME = "my_disc";
 

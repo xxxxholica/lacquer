@@ -11,6 +11,8 @@ import {
 import Link from "next/link";
 import {
   AlertCircle,
+  Bookmark,
+  BookmarkCheck,
   Check,
   Disc3,
   Eye,
@@ -20,6 +22,7 @@ import {
   Link2,
   QrCode,
   Settings,
+  Trash2,
   X,
 } from "lucide-react";
 import { ModalDialog } from "@/components/modals/ModalDialog";
@@ -27,11 +30,14 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
 import { resizeAvatarFile } from "@/lib/avatarImage";
 import {
+  formatDiscHref,
   formatProfilePath,
   formatProfileQrPath,
+  formatQrHref,
   formatSharedDiscPath,
   formatSharedQrPath,
   normalizeUsernameHandle,
+  type DiscRouteRef,
 } from "@/lib/handle";
 import { encodePortableDiscPayload, toPortableDisc } from "@/lib/portableDisc";
 import { createShortShareUrl } from "@/lib/shareApi";
@@ -65,7 +71,13 @@ interface ProfileModalProps {
   readOnly?: boolean;
   onSelectTrack: (nodeId: string) => void;
   onForkDisc?: () => void;
+  onDeleteDisc?: () => void;
   onUsernameChanged?: (nextUsername: string) => void;
+  /** Explicit route target for Open / QR links */
+  routeRef?: DiscRouteRef;
+  /** Save / unsave control for shared or saved external discs */
+  isSaved?: boolean;
+  onToggleSave?: () => void;
   /** Show this disc (view-only) instead of the editor store disc, e.g. on the home gallery */
   discOverride?: LacquerDisc;
   /** Optional encoded payload when viewing a shared portable disc */
@@ -188,9 +200,13 @@ function ProfileModalContent({
   onClose,
   onSelectTrack,
   onForkDisc,
+  onDeleteDisc,
   onUsernameChanged,
   onBeforeNavigate,
   commitBeforeCloseRef,
+  routeRef,
+  isSaved = false,
+  onToggleSave,
   discOverride,
   sharedPayload,
   showOpenLink,
@@ -204,6 +220,7 @@ function ProfileModalContent({
   const selectedNodeId = discOverride ? null : storeSelectedNodeId;
   const updateDiscMeta = useDiscStore((s) => s.updateDiscMeta);
   const resetToBlank = useDiscStore((s) => s.resetToBlank);
+  const deleteCurrentDisc = useDiscStore((s) => s.deleteCurrentDisc);
 
   const storePlayingNodeId = usePlayerStore((s) => s.playingNodeId);
   const storeIsPlaying = usePlayerStore((s) => s.isPlaying);
@@ -290,6 +307,32 @@ function ProfileModalContent({
         }}
       />
     ) : null;
+
+  const deleteDiscButton =
+    !readOnly && onDeleteDisc ? (
+      <HoldActionButton
+        icon={<Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />}
+        label="削除"
+        ariaLabel="長押しでこのCDを削除"
+        title="長押しでこのCDをCREATEDから削除"
+        onConfirm={() => {
+          stopPlayback();
+          deleteCurrentDisc();
+          onDeleteDisc();
+        }}
+      />
+    ) : null;
+
+  const openHref = routeRef
+    ? formatDiscHref(routeRef)
+    : sharedPayload
+      ? formatSharedDiscPath(sharedPayload)
+      : formatProfilePath(disc.username);
+  const qrHref = routeRef
+    ? formatQrHref(routeRef)
+    : sharedPayload
+      ? formatSharedQrPath(sharedPayload)
+      : formatProfileQrPath(disc.username);
   const previewUsername =
     normalizeUsernameHandle(draftUsername) || disc.username;
   const isDefaultAvatar = !disc.avatarUrl;
@@ -449,7 +492,7 @@ function ProfileModalContent({
                   </p>
                 ) : (
                   <p className="mt-1 text-xs text-[#666666]">
-                    プロフィールはまだ設定されていません。
+                    この盤のコメントはまだ設定されていません。
                   </p>
                 )}
               </div>
@@ -498,7 +541,7 @@ function ProfileModalContent({
 
                   <div>
                     <label htmlFor={bioId} className="sr-only">
-                      自己紹介
+                      この盤のコメント
                     </label>
                     <div
                       className="lacquer-growable-textarea"
@@ -519,7 +562,7 @@ function ProfileModalContent({
                             avatarUrl: disc.avatarUrl,
                           });
                         }}
-                        placeholder="自己紹介（最大160文字）"
+                        placeholder="この盤のコメント・説明（最大160文字）"
                         className="block w-full px-2 py-1 border border-[#111111] text-[12px] leading-[1.33] placeholder:text-[#888888] resize-none"
                       />
                     </div>
@@ -531,11 +574,7 @@ function ProfileModalContent({
             <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
               {showOpenLink ? (
                 <Link
-                  href={
-                    sharedPayload
-                      ? formatSharedDiscPath(sharedPayload)
-                      : formatProfilePath(disc.username)
-                  }
+                  href={openHref}
                   onClick={onBeforeNavigate}
                   aria-label={`@${disc.username} の原盤を開く`}
                   className="h-7 px-3 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] inline-flex items-center justify-center shrink-0 text-[11px] font-bold tracking-wider transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
@@ -570,11 +609,7 @@ function ProfileModalContent({
               </button>
 
               <Link
-                href={
-                  sharedPayload
-                    ? formatSharedQrPath(sharedPayload)
-                    : formatProfileQrPath(disc.username)
-                }
+                href={qrHref}
                 onClick={onBeforeNavigate}
                 aria-label={`共有QRカードを開く (@${disc.username})`}
                 title="共有QRカード（3D CD / PNG書き出し）"
@@ -583,14 +618,38 @@ function ProfileModalContent({
                 <QrCode className="w-3.5 h-3.5" />
               </Link>
 
+              {readOnly && onToggleSave ? (
+                <button
+                  type="button"
+                  onClick={onToggleSave}
+                  title={
+                    isSaved
+                      ? "SAVEDに保存済み（クリックで外す）"
+                      : "このCDをSAVEDにローカル保存"
+                  }
+                  className={`h-7 px-2 sm:px-2.5 border border-[#111111] text-[10px] sm:text-[11px] font-medium tracking-wider whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+                    isSaved
+                      ? "bg-[#111111] text-white hover:bg-[#333333]"
+                      : "bg-white text-[#111111] hover:bg-[#111111] hover:text-white"
+                  }`}
+                >
+                  {isSaved ? (
+                    <BookmarkCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Bookmark className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{isSaved ? "保存済み" : "保存"}</span>
+                </button>
+              ) : null}
+
               {readOnly && onForkDisc ? (
                 <HoldActionButton
                   icon={
                     <GitFork className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                   }
                   label="フォークする"
-                  ariaLabel="長押しでこの盤をフォークする"
-                  title="長押しで自分の原盤としてフォーク"
+                  ariaLabel="長押しでこの盤を新しいCDとしてフォーク"
+                  title="長押しでCREATEDに新しいCDとしてコピー"
                   onConfirm={onForkDisc}
                 />
               ) : !readOnly ? (
@@ -624,6 +683,7 @@ function ProfileModalContent({
                     )}
                   </button>
                   {blankResetButton}
+                  {deleteDiscButton}
                 </>
               ) : null}
             </div>
@@ -901,7 +961,11 @@ export function ProfileModal({
   readOnly = false,
   onSelectTrack,
   onForkDisc,
+  onDeleteDisc,
   onUsernameChanged,
+  routeRef,
+  isSaved,
+  onToggleSave,
   discOverride,
   sharedPayload,
   showOpenLink,
@@ -924,11 +988,15 @@ export function ProfileModal({
         <ProfileModalContent
           readOnly={discOverride ? true : readOnly}
           discOverride={discOverride}
+          routeRef={routeRef}
+          isSaved={isSaved}
+          onToggleSave={onToggleSave}
           sharedPayload={sharedPayload}
           showOpenLink={showOpenLink}
           onClose={onClose}
           onSelectTrack={onSelectTrack}
           onForkDisc={onForkDisc}
+          onDeleteDisc={onDeleteDisc}
           onUsernameChanged={onUsernameChanged}
           onBeforeNavigate={handleDialogClose}
           commitBeforeCloseRef={commitBeforeCloseRef}

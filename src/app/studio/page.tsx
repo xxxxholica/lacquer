@@ -3,23 +3,19 @@
 import { useEffect, ViewTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
-import { DEFAULT_MY_USERNAME } from "@/constants/catalogDiscs";
-import { formatProfilePath } from "@/lib/handle";
-import {
-  hasSubstantiveDisc,
-  localStorageDiscRepository,
-} from "@/lib/repository/discRepository";
+import { formatCreatedDiscPath, formatNewDiscPath } from "@/lib/handle";
+import { localStorageDiscRepository } from "@/lib/repository/discRepository";
 
 export default function StudioRedirectPage() {
   const router = useRouter();
 
   useEffect(() => {
-    const existing = localStorageDiscRepository.loadMyDisc();
-    const targetUsername =
-      existing && hasSubstantiveDisc(existing)
-        ? existing.username
-        : DEFAULT_MY_USERNAME;
-    router.replace(formatProfilePath(targetUsername));
+    const created = localStorageDiscRepository.listCreatedDiscs();
+    const targetPath =
+      created.length > 0
+        ? formatCreatedDiscPath(created[0].id)
+        : formatNewDiscPath();
+    router.replace(targetPath);
   }, [router]);
 
   return (

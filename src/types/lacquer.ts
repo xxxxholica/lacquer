@@ -35,10 +35,35 @@ export interface LacquerDisc {
   updatedAt: string;
 }
 
+export type DiscShelfKind = "created" | "saved" | "sample";
+
+export interface UserProfile {
+  username: string;
+  avatarUrl?: string;
+}
+
+export interface StoredCreatedDisc {
+  id: string;
+  disc: LacquerDisc;
+}
+
+export interface StoredSavedDisc {
+  id: string;
+  savedAt: string;
+  encodedPayload?: string;
+  sampleUsername?: string;
+  disc: LacquerDisc;
+}
+
 export interface CatalogDiscEntry {
+  id: string;
+  kind: DiscShelfKind;
   disc: LacquerDisc;
   isOwner: boolean;
   isCurated: boolean;
+  encodedPayload?: string;
+  sampleUsername?: string;
+  savedAt?: string;
 }
 
 export interface CatalogCandidate {

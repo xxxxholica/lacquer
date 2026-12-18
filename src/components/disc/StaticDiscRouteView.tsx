@@ -1,21 +1,21 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { DiscNotFoundView } from "@/components/disc/DiscNotFoundView";
 import { DiscWorkspace } from "@/components/disc/DiscWorkspace";
 import { ShareCdPage } from "@/components/disc/ShareCdPage";
 import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
-import {
-  DEFAULT_MY_USERNAME,
-  getCuratedDiscByUsername,
-} from "@/constants/catalogDiscs";
+import { getCuratedDiscByUsername } from "@/constants/catalogDiscs";
 import { hydratePortableDisc } from "@/lib/catalogClient";
-import { decodePortableDiscPayload } from "@/lib/portableDisc";
+import { markSkipDiscIntro } from "@/lib/discIntroState";
+import { formatSavedDiscPath, formatSavedQrPath } from "@/lib/handle";
 import {
-  hasSubstantiveDisc,
-  localStorageDiscRepository,
-} from "@/lib/repository/discRepository";
+  getCachedHydratedDisc,
+  setCachedHydratedDisc,
+} from "@/lib/hydratedDiscCache";
+import { decodePortableDiscPayload } from "@/lib/portableDisc";
+import { localStorageDiscRepository } from "@/lib/repository/discRepository";
 import type { LacquerDisc } from "@/types/lacquer";
 
 export const HASH_NAVIGATED_EVENT = "lacquer:hash-navigated";
@@ -47,15 +47,23 @@ interface StaticDiscRouteViewProps {
 
 /**
  * Shared client controller for static `/disc` and `/qr` pages.
- * Resolves either:
- * 1. `#v1.<payload>` shared portable disc (hydrated via batch iTunes + YouTube lookups),
- * 2. `?status=expired` expired short URL landing view, or
- * 3. `?u=<username>` local / curated disc.
+ * Resolves:
+ * 1. `#v1.<payload>` shared portable disc (from cache / SAVED / batch iTunes+YouTube hydration),
+ * 2. `?status=expired` expired short URL landing view,
+ * 3. `?new=1` brand-new unsaved draft disc,
+ * 4. `?id=<createdId>` locally created disc,
+ * 5. `?s=<savedId>` locally saved external disc, or
+ * 6. `?u=<username>` sample or legacy local disc.
  */
 export function StaticDiscRouteView({ mode }: StaticDiscRouteViewProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const queryId = (searchParams.get("id") ?? "").trim();
+  const querySavedId = (searchParams.get("s") ?? "").trim();
   const queryUsername = (searchParams.get("u") ?? "").trim();
   const statusParam = (searchParams.get("status") ?? "").trim();
+  const isNewParam = searchParams.get("new") === "1";
+  const autosaveParam = searchParams.get("autosave") === "1";
 
   const hashSnapshot = useSyncExternalStore(
     subscribeToLocationHash,
@@ -68,8 +76,39 @@ export function StaticDiscRouteView({ mode }: StaticDiscRouteViewProps) {
     null
   );
 
+  const instantCachedDisc = hashPayload
+    ? (getCachedHydratedDisc(hashPayload) ??
+      localStorageDiscRepository.findSavedDiscByPayload(hashPayload)?.disc ??
+      null)
+    : null;
+
+  const resolvedReadyDisc = hashPayload
+    ? (instantCachedDisc ??
+      (resolvedHash &&
+      resolvedHash.payload === hashPayload &&
+      resolvedHash.kind === "ready"
+        ? resolvedHash.disc
+        : null))
+    : null;
+
   useEffect(() => {
-    if (!hashPayload) return;
+    if (!hashPayload || !autosaveParam || !resolvedReadyDisc) return;
+    setCachedHydratedDisc(hashPayload, resolvedReadyDisc);
+    const saved = localStorageDiscRepository.saveExternalDisc({
+      disc: resolvedReadyDisc,
+      encodedPayload: hashPayload,
+    });
+    markSkipDiscIntro(saved.id);
+    router.replace(
+      mode === "qr"
+        ? formatSavedQrPath(saved.id)
+        : formatSavedDiscPath(saved.id),
+      { scroll: false }
+    );
+  }, [hashPayload, autosaveParam, resolvedReadyDisc, mode, router]);
+
+  useEffect(() => {
+    if (!hashPayload || instantCachedDisc) return;
 
     let cancelled = false;
     const controller = new AbortController();
@@ -92,6 +131,7 @@ export function StaticDiscRouteView({ mode }: StaticDiscRouteViewProps) {
           controller.signal
         );
         if (cancelled) return;
+        setCachedHydratedDisc(hashPayload, hydrated);
         setResolvedHash({
           payload: hashPayload,
           kind: "ready",
@@ -112,7 +152,7 @@ export function StaticDiscRouteView({ mode }: StaticDiscRouteViewProps) {
       cancelled = true;
       controller.abort();
     };
-  }, [hashPayload]);
+  }, [hashPayload, instantCachedDisc]);
 
   if (hashSnapshot === null) {
     return <DiscLoadingScreen />;
@@ -120,72 +160,165 @@ export function StaticDiscRouteView({ mode }: StaticDiscRouteViewProps) {
 
   // 1. Shared portable disc from `#v1.<payload>`
   if (hashPayload) {
-    if (!resolvedHash || resolvedHash.payload !== hashPayload) {
+    const readyDisc = resolvedReadyDisc;
+
+    if (!readyDisc) {
+      if (
+        resolvedHash &&
+        resolvedHash.payload === hashPayload &&
+        resolvedHash.kind === "error"
+      ) {
+        const hasOwnDisc =
+          localStorageDiscRepository.listCreatedDiscs().length > 0;
+        return (
+          <DiscNotFoundView
+            variant="invalid"
+            detailMessage={resolvedHash.message}
+            hasOwnDisc={hasOwnDisc}
+          />
+        );
+      }
       return <DiscLoadingScreen label="RESOLVING TRACKS FROM DISC..." />;
     }
 
-    if (resolvedHash.kind === "error") {
-      const hasOwnDisc = hasSubstantiveDisc(
-        localStorageDiscRepository.loadMyDisc()
-      );
-      return (
-        <DiscNotFoundView
-          variant="invalid"
-          detailMessage={resolvedHash.message}
-          hasOwnDisc={hasOwnDisc}
-        />
-      );
+    if (autosaveParam) {
+      return <DiscLoadingScreen label="SAVING TO COLLECTION..." />;
     }
 
     if (mode === "qr") {
       return (
         <ShareCdPage
-          routeUsername={resolvedHash.disc.username}
+          routeRef={{ kind: "shared", payload: hashPayload }}
+          routeUsername={readyDisc.username}
           initialCatalogDisc={null}
-          sharedDisc={resolvedHash.disc}
-          sharedPayload={resolvedHash.payload}
+          sharedDisc={readyDisc}
+          sharedPayload={hashPayload}
         />
       );
     }
 
     return (
       <DiscWorkspace
-        routeUsername={resolvedHash.disc.username}
+        routeRef={{ kind: "shared", payload: hashPayload }}
+        routeUsername={readyDisc.username}
         initialCatalogDisc={null}
-        sharedDisc={resolvedHash.disc}
-        sharedPayload={resolvedHash.payload}
+        sharedDisc={readyDisc}
+        sharedPayload={hashPayload}
       />
     );
   }
 
   // 2. Expired short URL redirect landing (`/disc?status=expired`)
   if (statusParam === "expired") {
-    const hasOwnDisc = hasSubstantiveDisc(
-      localStorageDiscRepository.loadMyDisc()
-    );
+    const hasOwnDisc =
+      localStorageDiscRepository.listCreatedDiscs().length > 0;
     return <DiscNotFoundView variant="expired" hasOwnDisc={hasOwnDisc} />;
   }
 
-  // 3. Local or curated disc (`/disc?u=<username>` or `/qr?u=<username>`)
-  const resolvedUsername =
-    queryUsername ||
-    localStorageDiscRepository.loadMyDisc()?.username ||
-    DEFAULT_MY_USERNAME;
-  const curated = getCuratedDiscByUsername(resolvedUsername);
+  // 3. New unsaved draft (`/disc?new=1` or `/qr?new=1`)
+  if (isNewParam) {
+    if (mode === "qr") {
+      return (
+        <ShareCdPage
+          routeRef={{ kind: "new" }}
+          isNewDraft={true}
+          initialCatalogDisc={null}
+        />
+      );
+    }
+    return (
+      <DiscWorkspace
+        routeRef={{ kind: "new" }}
+        isNewDraft={true}
+        initialCatalogDisc={null}
+      />
+    );
+  }
+
+  // 4. Locally created disc (`/disc?id=<id>` or `/qr?id=<id>`)
+  if (queryId) {
+    if (mode === "qr") {
+      return (
+        <ShareCdPage
+          routeRef={{ kind: "created", id: queryId }}
+          createdDiscId={queryId}
+          initialCatalogDisc={null}
+        />
+      );
+    }
+    return (
+      <DiscWorkspace
+        routeRef={{ kind: "created", id: queryId }}
+        createdDiscId={queryId}
+        initialCatalogDisc={null}
+      />
+    );
+  }
+
+  // 5. Locally saved external disc (`/disc?s=<id>` or `/qr?s=<id>`)
+  if (querySavedId) {
+    if (mode === "qr") {
+      return (
+        <ShareCdPage
+          routeRef={{ kind: "saved", id: querySavedId }}
+          savedDiscId={querySavedId}
+          initialCatalogDisc={null}
+        />
+      );
+    }
+    return (
+      <DiscWorkspace
+        routeRef={{ kind: "saved", id: querySavedId }}
+        savedDiscId={querySavedId}
+        initialCatalogDisc={null}
+      />
+    );
+  }
+
+  // 6. Sample or legacy local disc (`/disc?u=<username>` or `/disc`)
+  const curated = queryUsername ? getCuratedDiscByUsername(queryUsername) : null;
+  if (curated) {
+    if (mode === "qr") {
+      return (
+        <ShareCdPage
+          routeRef={{ kind: "sample", username: curated.username }}
+          routeUsername={curated.username}
+          initialCatalogDisc={curated}
+        />
+      );
+    }
+    return (
+      <DiscWorkspace
+        routeRef={{ kind: "sample", username: curated.username }}
+        routeUsername={curated.username}
+        initialCatalogDisc={curated}
+      />
+    );
+  }
 
   if (mode === "qr") {
     return (
       <ShareCdPage
-        routeUsername={resolvedUsername}
-        initialCatalogDisc={curated}
+        routeRef={
+          queryUsername
+            ? { kind: "sample", username: queryUsername }
+            : { kind: "new" }
+        }
+        routeUsername={queryUsername}
+        initialCatalogDisc={null}
       />
     );
   }
 
   return (
     <DiscWorkspace
-      routeUsername={resolvedUsername}
-      initialCatalogDisc={curated}
+      routeRef={
+        queryUsername
+          ? { kind: "sample", username: queryUsername }
+          : { kind: "new" }
+      }
+      routeUsername={queryUsername}
+      initialCatalogDisc={null}
     />
   );
 }
