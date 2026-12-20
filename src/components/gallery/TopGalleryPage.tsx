@@ -312,7 +312,7 @@ export function TopGalleryPage() {
                 この曲が好きになったのは、あの曲があったから。
               </span>
               <span className="block">
-                12曲の系譜を1枚のCDで残し、共有するアーカイブ。
+                12曲の系譜を最大3枚組のCDで残し、共有するアーカイブ。
               </span>
             </p>
 

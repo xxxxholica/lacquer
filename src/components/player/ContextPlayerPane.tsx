@@ -6,6 +6,7 @@ import {
   Plus,
   Pencil,
 } from "lucide-react";
+import { getNodesForPlate } from "@/lib/discPlates";
 import {
   getEdgeIconLabel,
   resolveEdgeIcon,
@@ -33,6 +34,7 @@ export function ContextPlayerPane({
   renderDesktopYouTube = true,
 }: ContextPlayerPaneProps) {
   const disc = useDiscStore((s) => s.disc);
+  const activePlateIndex = useDiscStore((s) => s.activePlateIndex);
   const selectedNodeId = useDiscStore((s) => s.selectedNodeId);
   const selectNode = useDiscStore((s) => s.selectNode);
 
@@ -45,8 +47,9 @@ export function ContextPlayerPane({
   const startNodePlayback = usePlayerStore((s) => s.startNodePlayback);
   const requestSeek = usePlayerStore((s) => s.requestSeek);
 
+  const plateNodes = getNodesForPlate(disc.nodes, activePlateIndex);
   const selectedNode =
-    disc.nodes.find((n) => n.id === selectedNodeId) ?? disc.nodes[0] ?? null;
+    plateNodes.find((n) => n.id === selectedNodeId) ?? plateNodes[0] ?? null;
 
   if (!selectedNode) {
     return (
@@ -54,12 +57,16 @@ export function ContextPlayerPane({
         <div className="flex-1 flex flex-col justify-center p-6">
           <div className="border border-[#111111] p-5 bg-[#FAFAFA]">
             <p className="text-sm font-bold text-[#111111] mb-2">
-              まだ曲がありません
+              {activePlateIndex > 0
+                ? `DISC ${activePlateIndex + 1} にはまだ曲がありません`
+                : "まだ曲がありません"}
             </p>
             <p className="text-xs text-[#666666] leading-relaxed">
               {readOnly
                 ? "この原盤にはまだ曲が刻まれていません。"
-                : "キャンバスから原点の楽曲を追加するか、サンプルを読み込むと、ここに試聴プレイヤーと説明・関連楽曲が表示されます。"}
+                : activePlateIndex > 0
+                  ? `キャンバスから DISC ${activePlateIndex + 1} の原点の楽曲を追加すると、ここに試聴プレイヤーと説明・関連楽曲が表示されます。`
+                  : "キャンバスから原点の楽曲を追加するか、サンプルを読み込むと、ここに試聴プレイヤーと説明・関連楽曲が表示されます。"}
             </p>
           </div>
         </div>

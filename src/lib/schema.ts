@@ -1,11 +1,17 @@
 import { z } from "zod";
 import {
+  MAX_DISC_EDGES,
   MAX_DISC_GROOVES,
   MAX_EDGE_NOTE_LENGTH,
   MAX_NOTE_LENGTH,
   MAX_ROOT_GROOVES,
+  MAX_TOTAL_GROOVES,
 } from "../constants/presets.ts";
 import { hasAnyCycle, normalizeOrphanRoots } from "./dag.ts";
+import {
+  DISC_PLATE_INDICES,
+  resolveNodeDiscIndex,
+} from "./discPlates.ts";
 import {
   CASE_COLOR_IDS,
   COVER_STYLE_IDS,
@@ -17,6 +23,7 @@ import { isValidHandle } from "./handle.ts";
 import {
   isSafeAvatarUrl,
   isSafeHttpsUrl,
+  isValidItunesTrackId,
   MAX_AVATAR_DATA_URL_LENGTH,
 } from "./urlSafety.ts";
 import { YOUTUBE_ID_REGEX } from "./youtube.ts";
@@ -63,9 +70,20 @@ const TrackNodeSchema = z
         (v) => v === "" || isSafeHttpsUrl(v),
         "画像URLはhttps形式のみ対応しています"
       ),
+    artworkSourceId: z
+      .string()
+      .trim()
+      .max(64)
+      .optional()
+      .transform((v) => (v ? v : undefined))
+      .refine(
+        (v) => v === undefined || isValidItunesTrackId(v),
+        "ジャケット用iTunesトラックIDの形式が不正です"
+      ),
     previewUrl: optionalHttpsUrlSchema,
     youtubeUrl: optionalHttpsUrlSchema,
     externalUrl: optionalHttpsUrlSchema,
+    discIndex: z.union([z.literal(0), z.literal(1), z.literal(2)]).optional(),
     isRoot: z.boolean(),
     note: z.string().max(MAX_NOTE_LENGTH),
     createdAt: z.string().trim().min(1).max(64),
@@ -120,14 +138,16 @@ const LacquerDiscSchema = z
     featuredLabel: z.enum(FEATURED_LABEL_IDS).optional(),
     nodes: z
       .array(TrackNodeSchema)
-      .max(MAX_DISC_GROOVES, `曲数は最大${MAX_DISC_GROOVES}曲までです`),
+      .max(MAX_TOTAL_GROOVES, `曲数は最大${MAX_TOTAL_GROOVES}曲までです`),
     edges: z
       .array(LacquerEdgeSchema)
-      .max(66, "接続数が上限を超えています"),
+      .max(MAX_DISC_EDGES, "接続数が上限を超えています"),
     updatedAt: z.string().trim().min(1).max(64),
   })
   .superRefine((disc, ctx) => {
     const nodeIds = new Set<string>();
+    const nodePlateMap = new Map<string, number>();
+    const plateCounts = [0, 0, 0];
     for (const node of disc.nodes) {
       if (nodeIds.has(node.id)) {
         ctx.addIssue({
@@ -136,6 +156,18 @@ const LacquerDiscSchema = z
         });
       }
       nodeIds.add(node.id);
+      const plate = resolveNodeDiscIndex(node);
+      nodePlateMap.set(node.id, plate);
+      plateCounts[plate] += 1;
+    }
+
+    for (const plate of DISC_PLATE_INDICES) {
+      if (plateCounts[plate] > MAX_DISC_GROOVES) {
+        ctx.addIssue({
+          code: "custom",
+          message: `DISC ${plate + 1} の曲数は最大${MAX_DISC_GROOVES}曲までです`,
+        });
+      }
     }
 
     const edgeIds = new Set<string>();
@@ -152,6 +184,14 @@ const LacquerDiscSchema = z
         ctx.addIssue({
           code: "custom",
           message: `存在しないノードを参照しているエッジ (${edge.id}) があります`,
+        });
+      }
+      if (
+        nodePlateMap.get(edge.fromNodeId) !== nodePlateMap.get(edge.toNodeId)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: `異なるDISC間の接続 (${edge.id}) はできません`,
         });
       }
       if (edge.fromNodeId === edge.toNodeId) {
@@ -204,15 +244,36 @@ export function validateDiscObject(input: unknown): DiscValidationResult {
   }));
 
   const normalizedNodes: TrackNode[] = normalizeOrphanRoots(
-    parsed.data.nodes,
+    parsed.data.nodes.map((node) => {
+      const normalizedPlate =
+        node.discIndex === 1 || node.discIndex === 2
+          ? node.discIndex
+          : undefined;
+      const base: TrackNode = {
+        ...node,
+        artworkSourceId:
+          node.sourceType === "youtube" && node.artworkSourceId
+            ? node.artworkSourceId
+            : undefined,
+        ...(normalizedPlate ? { discIndex: normalizedPlate } : { discIndex: undefined }),
+      };
+      if (!base.artworkSourceId) delete base.artworkSourceId;
+      if (base.discIndex === undefined) delete base.discIndex;
+      return base;
+    }),
     normalizedEdges
   );
 
-  if (normalizedNodes.filter((n) => n.isRoot).length > MAX_ROOT_GROOVES) {
-    return {
-      success: false,
-      error: `nodes: 原点（ROOT）は最大${MAX_ROOT_GROOVES}曲までです`,
-    };
+  for (const plate of DISC_PLATE_INDICES) {
+    const plateRootCount = normalizedNodes.filter(
+      (n) => resolveNodeDiscIndex(n) === plate && n.isRoot
+    ).length;
+    if (plateRootCount > MAX_ROOT_GROOVES) {
+      return {
+        success: false,
+        error: `nodes: DISC ${plate + 1} の原点（ROOT）は最大${MAX_ROOT_GROOVES}曲までです`,
+      };
+    }
   }
 
   const validFeaturedNodeId =

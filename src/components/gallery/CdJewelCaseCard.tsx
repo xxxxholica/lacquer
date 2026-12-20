@@ -8,6 +8,7 @@ import {
 } from "@/components/gallery/CdCoverArtwork";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
+import { formatDiscSpineCountLabel } from "@/lib/discPlates";
 import {
   COVER_STYLE_SPECS,
   resolveCaseColor,
@@ -37,7 +38,10 @@ export function CdJewelCaseCard({
   onDelete,
 }: CdJewelCaseCardProps) {
   const { disc, isOwner, kind, id } = entry;
-  const trackCountFormatted = String(disc.nodes.length).padStart(2, "0");
+  const spineCountLabel = formatDiscSpineCountLabel(
+    disc.nodes,
+    MAX_DISC_GROOVES
+  );
   const artworks = extractDiscArtworks(disc.nodes, 4, disc.featuredNodeId);
   const caseColor = resolveCaseColor(disc.caseColor);
   const coverStyle = resolveCoverStyle(disc.coverStyle);
@@ -107,7 +111,7 @@ export function CdJewelCaseCard({
         >
           <span className="w-full h-3 lacquer-jewel-hinge" />
           <span className="px-0.5 py-1 lacquer-jewel-badge font-mono text-[8.5px] font-bold tracking-wider [writing-mode:vertical-rl] rotate-180 tabular-nums">
-            {trackCountFormatted}/{MAX_DISC_GROOVES}
+            {spineCountLabel}
           </span>
           <span className="w-full h-3 lacquer-jewel-hinge" />
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -8,17 +8,20 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import { Plus, RotateCcw, X } from "lucide-react";
+import { Maximize2, Minus, Plus, RotateCcw, X } from "lucide-react";
 import {
   MAX_DISC_GROOVES,
   MAX_ROOT_GROOVES,
 } from "@/constants/presets";
 import { CanvasActionsProvider } from "@/components/canvas/CanvasContext";
-import { LacquerAddRootNode } from "@/components/canvas/LacquerAddRootNode";
 import { LacquerStepEdge } from "@/components/canvas/LacquerStepEdge";
 import { LacquerTrackNode } from "@/components/canvas/LacquerTrackNode";
+import { DiscPlateSwitcher } from "@/components/disc/DiscPlateSwitcher";
 import { EdgeIconGlyph } from "@/components/ui/EdgeIconGlyph";
-import { useIsDesktop } from "@/hooks/useIsDesktop";
+import {
+  getEdgesForPlate,
+  getNodesForPlate,
+} from "@/lib/discPlates";
 import {
   computeElkLayout,
   type LacquerCanvasNode,
@@ -30,7 +33,6 @@ import { usePlayerStore } from "@/store/usePlayerStore";
 
 const nodeTypes = {
   trackNode: LacquerTrackNode,
-  addRootSlot: LacquerAddRootNode,
 };
 
 const edgeTypes = {
@@ -54,11 +56,12 @@ function LacquerCanvasInner({
   onEditEdge,
   onOpenAddRoot,
 }: LacquerCanvasProps) {
-  const { setViewport } = useReactFlow();
-  const isDesktop = useIsDesktop();
+  const { setViewport, zoomIn, zoomOut } = useReactFlow();
 
-  const discNodes = useDiscStore((s) => s.disc.nodes);
-  const discEdges = useDiscStore((s) => s.disc.edges);
+  const allNodes = useDiscStore((s) => s.disc.nodes);
+  const allEdges = useDiscStore((s) => s.disc.edges);
+  const activePlateIndex = useDiscStore((s) => s.activePlateIndex);
+  const setActivePlate = useDiscStore((s) => s.setActivePlate);
   const resetToSample = useDiscStore((s) => s.resetToSample);
 
   const transitionOverlay = usePlayerStore((s) => s.transitionOverlay);
@@ -66,6 +69,15 @@ function LacquerCanvasInner({
     (s) => s.dismissTransitionOverlay
   );
   const stopPlayback = usePlayerStore((s) => s.stopPlayback);
+
+  const plateNodes = useMemo(
+    () => getNodesForPlate(allNodes, activePlateIndex),
+    [allNodes, activePlateIndex]
+  );
+  const plateEdges = useMemo(
+    () => getEdgesForPlate(allNodes, allEdges, activePlateIndex),
+    [allNodes, allEdges, activePlateIndex]
+  );
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [containerSize, setContainerSize] = useState<{
@@ -80,10 +92,11 @@ function LacquerCanvasInner({
   );
   const [layoutError, setLayoutError] = useState<string | null>(null);
 
-  const rootCount = discNodes.filter((n) => n.isRoot).length;
+  const rootCount = plateNodes.filter((n) => n.isRoot).length;
   const canAddRoot =
-    rootCount < MAX_ROOT_GROOVES && discNodes.length < MAX_DISC_GROOVES;
-  const reserveAddRootSlot = !readOnly && canAddRoot && discNodes.length > 0;
+    rootCount < MAX_ROOT_GROOVES && plateNodes.length < MAX_DISC_GROOVES;
+  const showAddRootCornerButton =
+    !readOnly && canAddRoot && plateNodes.length > 0;
 
   // Measure canvas container for automatic resize fitting
   useEffect(() => {
@@ -105,23 +118,19 @@ function LacquerCanvasInner({
   }, []);
 
   const desktopAspect =
-    isDesktop && containerSize.width > 0 && containerSize.height > 0
+    containerSize.width > 0 && containerSize.height > 0
       ? Math.round((containerSize.width / containerSize.height) * 20) / 20
       : 1.4;
 
-  const mobileMaxColumns = containerSize.width >= 520 ? 3 : 2;
-
-  // Recompute ELK layout when disc topology or desktop/mobile orientation changes
+  // Recompute ELK layout for the active disc plate (max 12 tracks -> crisp 1-screen fit)
   useEffect(() => {
     let cancelled = false;
 
     async function runLayout() {
       try {
-        const result = await computeElkLayout(discNodes, discEdges, {
-          direction: isDesktop ? "RIGHT" : "DOWN",
+        const result = await computeElkLayout(plateNodes, plateEdges, {
+          direction: "RIGHT",
           aspectRatio: desktopAspect,
-          reserveAddRootSlot,
-          maxColumns: isDesktop ? undefined : mobileMaxColumns,
         });
         if (cancelled) return;
         setFlowNodes(result.nodes);
@@ -141,92 +150,65 @@ function LacquerCanvasInner({
     return () => {
       cancelled = true;
     };
-  }, [
-    discNodes,
-    discEdges,
-    isDesktop,
-    reserveAddRootSlot,
-    desktopAspect,
-    mobileMaxColumns,
-  ]);
+  }, [plateNodes, plateEdges, desktopAspect]);
 
-  const mobileScale = useMemo(() => {
-    if (isDesktop || graphSize.width <= 0 || containerSize.width <= 0) {
-      return 1;
-    }
-    return Math.min(
-      1,
-      Math.max(0.5, (containerSize.width - 8) / graphSize.width)
-    );
-  }, [isDesktop, graphSize.width, containerSize.width]);
+  const applyFitViewport = useCallback(
+    (duration = 0) => {
+      if (
+        graphSize.width <= 0 ||
+        graphSize.height <= 0 ||
+        containerSize.width <= 0 ||
+        containerSize.height <= 0
+      ) {
+        return;
+      }
 
-  // Deterministic viewport sync: 1-screen centered fit on Desktop; width-fit vertical-only scroll on Mobile
+      const padX = 28;
+      const padTop = 44;
+      const padBottom = 40;
+      const availW = Math.max(160, containerSize.width - padX * 2);
+      const availH = Math.max(160, containerSize.height - padTop - padBottom);
+      const desktopZoom = Math.min(
+        1.0,
+        Math.max(
+          0.25,
+          Math.min(availW / graphSize.width, availH / graphSize.height)
+        )
+      );
+      const offsetX = (containerSize.width - graphSize.width * desktopZoom) / 2;
+      const offsetY =
+        padTop + (availH - graphSize.height * desktopZoom) / 2;
+      setViewport(
+        { x: offsetX, y: offsetY, zoom: desktopZoom },
+        { duration }
+      );
+    },
+    [
+      graphSize.width,
+      graphSize.height,
+      containerSize.width,
+      containerSize.height,
+      setViewport,
+    ]
+  );
+
+  // Sync viewport to fit when active plate topology or container size changes
   useEffect(() => {
-    if (
-      flowNodes.length === 0 ||
-      graphSize.width <= 0 ||
-      graphSize.height <= 0 ||
-      containerSize.width <= 0 ||
-      containerSize.height <= 0
-    ) {
-      return;
-    }
+    if (flowNodes.length === 0) return;
 
-    const expectedDirection = isDesktop ? "RIGHT" : "DOWN";
     const firstTrack = flowNodes.find(
       (n): n is LacquerFlowNode => n.type === "trackNode"
     );
-    if (firstTrack && firstTrack.data.direction !== expectedDirection) {
+    if (firstTrack && firstTrack.data.direction !== "RIGHT") {
       return;
     }
 
     const frame = requestAnimationFrame(() => {
-      if (isDesktop) {
-        const padX = 28;
-        const padTop = 24;
-        const padBottom = 24;
-        const availW = Math.max(160, containerSize.width - padX * 2);
-        const availH = Math.max(160, containerSize.height - padTop - padBottom);
-        const desktopZoom = Math.min(
-          1.0,
-          Math.max(
-            0.18,
-            Math.min(availW / graphSize.width, availH / graphSize.height)
-          )
-        );
-        const offsetX = (containerSize.width - graphSize.width * desktopZoom) / 2;
-        const offsetY =
-          padTop + (availH - graphSize.height * desktopZoom) / 2;
-        setViewport(
-          { x: offsetX, y: offsetY, zoom: desktopZoom },
-          { duration: 0 }
-        );
-      } else {
-        const scaledWidth = graphSize.width * mobileScale;
-        const scaledHeight = graphSize.height * mobileScale;
-        const offsetX = Math.max(4, (containerSize.width - scaledWidth) / 2);
-        const offsetY =
-          scaledHeight + 28 < containerSize.height
-            ? (containerSize.height - scaledHeight) / 2
-            : 10;
-        setViewport(
-          { x: offsetX, y: offsetY, zoom: mobileScale },
-          { duration: 0 }
-        );
-      }
+      applyFitViewport(0);
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [
-    flowNodes,
-    graphSize.width,
-    graphSize.height,
-    containerSize.width,
-    containerSize.height,
-    isDesktop,
-    mobileScale,
-    setViewport,
-  ]);
+  }, [flowNodes, applyFitViewport]);
 
   // Auto-dismiss transition reason banner after 4.5s
   useEffect(() => {
@@ -256,40 +238,14 @@ function LacquerCanvasInner({
     ]
   );
 
-  const mobileStageHeight =
-    !isDesktop && graphSize.height > 0
-      ? Math.max(
-          containerSize.height,
-          320,
-          Math.ceil(graphSize.height * mobileScale + 32)
-        )
-      : undefined;
-
   return (
     <CanvasActionsProvider value={actionsValue}>
       <div
         ref={containerRef}
-        className={
-          isDesktop
-            ? "relative w-full h-full bg-[#FAFAFA] overflow-hidden"
-            : "lacquer-mobile-scroll relative w-full h-full bg-[#FAFAFA] overflow-y-auto overflow-x-hidden"
-        }
+        className="relative w-full h-full bg-[#FAFAFA] overflow-hidden"
       >
         {/* Graph Stage */}
-        <div
-          className={
-            isDesktop ? "w-full h-full relative" : "w-full min-h-full relative"
-          }
-          style={
-            !isDesktop
-              ? {
-                  height: mobileStageHeight
-                    ? `${mobileStageHeight}px`
-                    : "100%",
-                }
-              : undefined
-          }
-        >
+        <div className="w-full h-full relative">
           <ReactFlow
             nodes={flowNodes}
             edges={flowEdges}
@@ -298,14 +254,14 @@ function LacquerCanvasInner({
             nodesDraggable={false}
             nodesConnectable={false}
             elementsSelectable={true}
-            zoomOnScroll={false}
-            zoomOnPinch={false}
+            zoomOnScroll={true}
+            zoomOnPinch={true}
             zoomOnDoubleClick={false}
-            panOnDrag={false}
+            panOnDrag={true}
             panOnScroll={false}
-            preventScrolling={isDesktop}
-            minZoom={0.18}
-            maxZoom={1.05}
+            preventScrolling={true}
+            minZoom={0.25}
+            maxZoom={1.5}
             attributionPosition="bottom-left"
           >
             <Background
@@ -317,10 +273,70 @@ function LacquerCanvasInner({
           </ReactFlow>
         </div>
 
+        {/* Top-Left Bar: DISC 1..3 Plate Switcher + Discreet Add-Origin Trigger */}
+        <div className="pointer-events-none absolute top-3 left-3 right-3 z-20 flex items-start justify-between gap-2">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 min-w-0">
+            <DiscPlateSwitcher readOnly={readOnly} />
+            {showAddRootCornerButton ? (
+              <button
+                type="button"
+                onClick={onOpenAddRoot}
+                aria-label={`DISC ${activePlateIndex + 1} に起点の楽曲を追加（現在 ${rootCount} / ${MAX_ROOT_GROOVES}）`}
+                title={`このDISCに別の起点（ROOT）を追加（${rootCount}/${MAX_ROOT_GROOVES}）`}
+                className="h-7 px-2 border border-[#111111]/60 hover:border-[#111111] bg-white/95 hover:bg-[#111111] text-[#111111] hover:text-white text-[11px] font-bold tracking-wider inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                <span>原点を追加</span>
+                <span className="font-mono text-[10px] opacity-65 tabular-nums">
+                  {rootCount}/{MAX_ROOT_GROOVES}
+                </span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Desktop Zoom & Fit Controls (Bottom-Right) */}
+        {plateNodes.length > 0 ? (
+          <div
+            role="group"
+            aria-label="キャンバス表示操作"
+            className="absolute bottom-3 right-3 z-20 inline-flex items-stretch border border-[#111111] bg-white/95 divide-x divide-[#111111]"
+          >
+            <button
+              type="button"
+              onClick={() => zoomOut({ duration: 150 })}
+              aria-label="縮小"
+              title="縮小"
+              className="w-7 h-7 inline-flex items-center justify-center text-[#111111] hover:bg-[#111111] hover:text-white transition-colors cursor-pointer"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => zoomIn({ duration: 150 })}
+              aria-label="拡大"
+              title="拡大"
+              className="w-7 h-7 inline-flex items-center justify-center text-[#111111] hover:bg-[#111111] hover:text-white transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => applyFitViewport(200)}
+              aria-label="全体表示に戻す"
+              title="全体表示に戻す"
+              className="h-7 px-2 inline-flex items-center justify-center gap-1 font-mono text-[10px] font-bold tracking-wider text-[#111111] hover:bg-[#111111] hover:text-white transition-colors cursor-pointer"
+            >
+              <Maximize2 className="w-3 h-3 shrink-0" />
+              <span>FIT</span>
+            </button>
+          </div>
+        ) : null}
+
         {/* Transition Reason Overlay when needle advances */}
         {transitionOverlay ? (
-          <div className="pointer-events-none fixed lg:absolute top-14 lg:top-3 right-3 left-3 lg:left-auto lg:max-w-md z-30 flex justify-end">
-            <div className="pointer-events-auto bg-[#111111] text-white border border-[#111111] px-3 py-2 w-full lg:w-auto">
+          <div className="pointer-events-none absolute top-12 right-3 max-w-md z-30 flex justify-end">
+            <div className="pointer-events-auto bg-[#111111] text-white border border-[#111111] px-3 py-2">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[12px] font-medium leading-snug">
@@ -364,12 +380,16 @@ function LacquerCanvasInner({
           </div>
         ) : null}
 
-        {/* Empty State Onboarding */}
-        {discNodes.length === 0 ? (
-          <div className="absolute inset-0 z-20 flex items-center justify-center p-4 pointer-events-none">
+        {/* Empty State Onboarding (for empty DISC 1 or newly opened DISC 2 / 3) */}
+        {plateNodes.length === 0 ? (
+          <div className="absolute inset-0 z-10 flex items-center justify-center p-4 pointer-events-none">
             <div className="pointer-events-auto max-w-md w-full bg-white border-2 border-[#111111] shadow-[6px_6px_0px_#111111] p-6">
               <h2 className="text-lg font-bold text-[#111111] mb-2">
-                {readOnly ? "まだ楽曲が刻まれていません" : "原点の楽曲を刻む"}
+                {readOnly
+                  ? "まだ楽曲が刻まれていません"
+                  : activePlateIndex > 0
+                    ? `DISC ${activePlateIndex + 1} の原点を刻む`
+                    : "原点の楽曲を刻む"}
               </h2>
               <p
                 className={`text-[13px] text-[#444444] leading-relaxed ${
@@ -378,29 +398,41 @@ function LacquerCanvasInner({
               >
                 {readOnly
                   ? "この原盤にはまだルーツ曲が登録されていません。"
-                  : "1〜3曲のルーツ曲を起点に、最大12曲まで文脈を繋いで原盤をつくります。"}
+                  : activePlateIndex > 0
+                    ? `別の原曲から最大${MAX_DISC_GROOVES}曲の系譜をもう1枚編めます（最大3枚組でまとめて共有可能）。`
+                    : `原点の楽曲から最大${MAX_DISC_GROOVES}曲の系譜を1枚にまとめます。趣味が広い場合は最大3枚組（計36曲）まで増やせます。`}
               </p>
               {!readOnly ? (
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={onOpenAddRoot}
-                    className="px-4 py-2.5 bg-[#111111] text-white text-xs font-bold tracking-wider flex items-center gap-2 hover:bg-[#333333]"
+                    className="px-4 py-2.5 bg-[#111111] text-white text-xs font-bold tracking-wider flex items-center gap-2 hover:bg-[#333333] cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>原点を追加</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      stopPlayback();
-                      resetToSample();
-                    }}
-                    className="px-4 py-2.5 border border-[#111111] bg-white text-[#111111] text-xs font-bold tracking-wider inline-flex items-center gap-2 hover:bg-[#FAFAFA] transition-colors"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    <span>サンプルを読み込む</span>
-                  </button>
+                  {activePlateIndex === 0 && allNodes.length === 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopPlayback();
+                        resetToSample();
+                      }}
+                      className="px-4 py-2.5 border border-[#111111] bg-white text-[#111111] text-xs font-bold tracking-wider inline-flex items-center gap-2 hover:bg-[#FAFAFA] transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      <span>サンプルを読み込む</span>
+                    </button>
+                  ) : activePlateIndex > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setActivePlate(0)}
+                      className="px-4 py-2.5 border border-[#111111] bg-white text-[#111111] text-xs font-bold tracking-wider inline-flex items-center gap-2 hover:bg-[#FAFAFA] transition-colors cursor-pointer"
+                    >
+                      <span>DISC 1 に戻る</span>
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </div>

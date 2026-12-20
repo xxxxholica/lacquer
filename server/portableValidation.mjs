@@ -2,14 +2,16 @@
 
 export const PORTABLE_DISC_VERSION = 1;
 export const PORTABLE_HASH_PREFIX = "v1.";
-export const MAX_PORTABLE_TRACKS = 12;
+export const MAX_PORTABLE_TRACKS_PER_DISC = 12;
+export const MAX_PORTABLE_DISCS = 3;
+export const MAX_PORTABLE_TRACKS = MAX_PORTABLE_TRACKS_PER_DISC * MAX_PORTABLE_DISCS;
 export const MAX_PORTABLE_ROOTS = 3;
-export const MAX_PORTABLE_EDGES = 66;
+export const MAX_PORTABLE_EDGES = 96;
 export const MAX_PORTABLE_BIO_LENGTH = 160;
 export const MAX_PORTABLE_NOTE_LENGTH = 140;
 export const MAX_PORTABLE_EDGE_NOTE_LENGTH = 60;
-export const MAX_PORTABLE_JSON_BYTES = 16_384;
-export const MAX_PORTABLE_HASH_LENGTH = 16_384;
+export const MAX_PORTABLE_JSON_BYTES = 32_768;
+export const MAX_PORTABLE_HASH_LENGTH = 32_768;
 
 const HANDLE_REGEX = /^[A-Za-z0-9_-]{1,32}$/;
 const ITUNES_TRACK_ID_REGEX = /^\d{1,20}$/;
@@ -80,7 +82,7 @@ const EDGE_ICON_SET = new Set([
 ]);
 
 const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "cc", "cv", "ft", "fl", "n", "e"]);
-const ALLOWED_TRACK_KEYS = new Set(["s", "id", "r", "m"]);
+const ALLOWED_TRACK_KEYS = new Set(["s", "id", "r", "m", "a", "d"]);
 const ALLOWED_EDGE_KEYS = new Set(["f", "t", "c", "ic", "m"]);
 
 function isPlainObject(value) {
@@ -260,10 +262,54 @@ export function validatePortableDisc(input) {
       }
     }
 
+    let artworkSourceId;
+    if (item.a !== undefined) {
+      if (item.s !== "y") {
+        return {
+          success: false,
+          error: `n[${i}]: ジャケット用iTunes IDはYouTube曲のみ指定できます`,
+        };
+      }
+      if (typeof item.a !== "string" || !ITUNES_TRACK_ID_REGEX.test(item.a.trim())) {
+        return {
+          success: false,
+          error: `n[${i}]: ジャケット用iTunesトラックIDが不正です`,
+        };
+      }
+      artworkSourceId = item.a.trim();
+    }
+
+    let discPlate;
+    if (item.d !== undefined) {
+      if (item.d !== 0 && item.d !== 1 && item.d !== 2) {
+        return {
+          success: false,
+          error: `n[${i}]: DISC番号の指定が不正です`,
+        };
+      }
+      if (item.d === 1 || item.d === 2) {
+        discPlate = item.d;
+      }
+    }
+
     const track = { s: item.s, id: sourceId };
     if (item.r === 1) track.r = 1;
     if (note) track.m = note;
+    if (artworkSourceId) track.a = artworkSourceId;
+    if (discPlate) track.d = discPlate;
     rawTracks.push(track);
+  }
+
+  const tracksPerPlate = [0, 0, 0];
+  for (const track of rawTracks) {
+    const p = track.d ?? 0;
+    tracksPerPlate[p] += 1;
+    if (tracksPerPlate[p] > MAX_PORTABLE_TRACKS_PER_DISC) {
+      return {
+        success: false,
+        error: `DISC ${p + 1} の曲数は最大${MAX_PORTABLE_TRACKS_PER_DISC}曲までです`,
+      };
+    }
   }
 
   if (!Array.isArray(input.e) || input.e.length > MAX_PORTABLE_EDGES) {
@@ -293,6 +339,9 @@ export function validatePortableDisc(input) {
     }
     if (item.f === item.t) {
       return { success: false, error: `e[${i}]: 同一曲への自己ループは禁止されています` };
+    }
+    if ((rawTracks[item.f].d ?? 0) !== (rawTracks[item.t].d ?? 0)) {
+      return { success: false, error: `e[${i}]: 異なるDISC間の接続はできません` };
     }
     if (item.c !== "s" && item.c !== "d") {
       return { success: false, error: `e[${i}]: 接続カテゴリが不正です` };
@@ -336,21 +385,26 @@ export function validatePortableDisc(input) {
     return { success: false, error: "系譜グラフに循環参照が含まれています" };
   }
 
-  let rootCount = 0;
+  const rootsPerPlate = [0, 0, 0];
   const normalizedTracks = rawTracks.map((track, idx) => {
     const isRoot = incomingCounts[idx] === 0;
-    if (isRoot) rootCount += 1;
+    const plate = track.d ?? 0;
+    if (isRoot) rootsPerPlate[plate] += 1;
     const next = { s: track.s, id: track.id };
     if (isRoot) next.r = 1;
     if (track.m) next.m = track.m;
+    if (track.a) next.a = track.a;
+    if (track.d) next.d = track.d;
     return next;
   });
 
-  if (rootCount > MAX_PORTABLE_ROOTS) {
-    return {
-      success: false,
-      error: `原点（ROOT）は最大${MAX_PORTABLE_ROOTS}曲までです`,
-    };
+  for (let p = 0; p < MAX_PORTABLE_DISCS; p += 1) {
+    if (rootsPerPlate[p] > MAX_PORTABLE_ROOTS) {
+      return {
+        success: false,
+        error: `DISC ${p + 1} の原点（ROOT）は最大${MAX_PORTABLE_ROOTS}曲までです`,
+      };
+    }
   }
 
   const canonical = {

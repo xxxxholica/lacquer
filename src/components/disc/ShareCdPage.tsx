@@ -30,6 +30,7 @@ import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
 import { markSkipDiscIntro, setActiveQrUsername } from "@/lib/discIntroState";
+import { formatDiscSpineCountLabel } from "@/lib/discPlates";
 import {
   COVER_STYLE_SPECS,
   resolveCaseColor,
@@ -220,7 +221,10 @@ function ShareCdShowcase({
   const caseColor = resolveCaseColor(disc.caseColor);
   const coverStyle = resolveCoverStyle(disc.coverStyle);
   const isVerticalObi = COVER_STYLE_SPECS[coverStyle].usesVerticalObi;
-  const countFormatted = String(disc.nodes.length).padStart(2, "0");
+  const spineCountLabel = formatDiscSpineCountLabel(
+    disc.nodes,
+    MAX_DISC_GROOVES
+  );
   const featuredLine = formatFeaturedTrackLine(disc);
   const subtitleLine = featuredLine || "まだ曲が刻まれていません";
 
@@ -702,7 +706,7 @@ function ShareCdShowcase({
               >
                 <span className="w-full h-4 lacquer-jewel-hinge" />
                 <span className="px-0.5 py-1 lacquer-jewel-badge font-mono text-[9px] sm:text-[10px] font-bold tracking-wider [writing-mode:vertical-rl] rotate-180 tabular-nums">
-                  {countFormatted}/{MAX_DISC_GROOVES}
+                  {spineCountLabel}
                 </span>
                 <span className="w-full h-4 lacquer-jewel-hinge" />
               </div>
@@ -817,7 +821,7 @@ function ShareCdShowcase({
                     LACQUER // MASTER DISC
                   </span>
                   <span className="font-mono text-[9px] sm:text-[11px] font-bold text-[#111111] tabular-nums">
-                    {countFormatted}/{MAX_DISC_GROOVES}
+                    {spineCountLabel}
                   </span>
                 </div>
 
@@ -902,7 +906,7 @@ function ShareCdShowcase({
                 @{disc.username}
               </span>
               <span className="font-mono text-[8px] sm:text-[9px] font-semibold text-[var(--cd-edge-muted,#666666)] [writing-mode:vertical-rl] rotate-180 tabular-nums">
-                {countFormatted}/{MAX_DISC_GROOVES}
+                {spineCountLabel}
               </span>
             </div>
 

@@ -148,7 +148,11 @@ describe("portable disc format & codec", () => {
           s: "i",
           id: String(1000 + idx),
         })),
-        e: [],
+        e: Array.from({ length: 12 }, (_, idx) => ({
+          f: idx,
+          t: idx + 1,
+          c: "s",
+        })), // 13 tracks on DISC 1 > MAX_PORTABLE_TRACKS_PER_DISC (12)
       },
       {
         v: 1,
@@ -159,7 +163,34 @@ describe("portable disc format & codec", () => {
           { s: "i", id: "1003" },
           { s: "i", id: "1004" },
         ],
-        e: [], // 4 roots > MAX_PORTABLE_ROOTS (3)
+        e: [], // 4 roots on DISC 1 > MAX_PORTABLE_ROOTS (3)
+      },
+      {
+        v: 1,
+        u: "test",
+        n: [
+          { s: "i", id: "1001", r: 1 },
+          { s: "i", id: "1002", r: 1, d: 1 },
+        ],
+        e: [{ f: 0, t: 1, c: "s" }], // cross-disc edge is forbidden
+      },
+      {
+        v: 1,
+        u: "test",
+        n: [{ s: "i", id: "1001", r: 1, d: 3 }], // invalid disc index > 2
+        e: [],
+      },
+      {
+        v: 1,
+        u: "test",
+        n: [{ s: "i", id: "1001", a: "1462266178", r: 1 }], // artwork override only allowed on YouTube
+        e: [],
+      },
+      {
+        v: 1,
+        u: "test",
+        n: [{ s: "y", id: "dQw4w9WgXcQ", a: "not-numeric", r: 1 }], // invalid iTunes track ID
+        e: [],
       },
       {
         v: 1,
@@ -195,6 +226,79 @@ describe("portable disc format & codec", () => {
     assert.equal(serverOk.success, true);
     if (clientOk.success && serverOk.success) {
       assert.equal(JSON.stringify(clientOk.data), serverOk.canonicalJson);
+    }
+  });
+
+  it("12曲×3枚組(計36曲)とYouTube曲のiTunes正規ジャケットID往復がクライアント・サーバーで一致する", async () => {
+    const discWithArtworkOverride = createSampleFullDisc();
+    discWithArtworkOverride.nodes[1] = {
+      ...discWithArtworkOverride.nodes[1],
+      artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/official/600x600bb.jpg",
+      artworkSourceId: "1537214800",
+    };
+
+    const portableOverride = portableMod.toPortableDisc(discWithArtworkOverride);
+    assert.equal(portableOverride.n[1].a, "1537214800");
+    assert.equal(
+      JSON.stringify(portableOverride).includes("mzstatic"),
+      false
+    );
+
+    const encodedOverride =
+      await portableMod.encodePortableDiscPayload(portableOverride);
+    const decodedOverride =
+      await portableMod.decodePortableDiscPayload(encodedOverride);
+    assert.equal(decodedOverride.success, true);
+    if (decodedOverride.success) {
+      assert.deepEqual(decodedOverride.data, portableOverride);
+    }
+
+    const serverOverride = serverValidate(portableOverride);
+    assert.equal(serverOverride.success, true);
+    if (serverOverride.success) {
+      assert.equal(serverOverride.canonicalJson, JSON.stringify(portableOverride));
+    }
+
+    // 3 discs x 12 tracks (36 total, 1 root + 11 chain edges per disc = 33 edges) succeed on both client & server
+    const nodes36: Array<{
+      s: "i";
+      id: string;
+      r?: 1;
+      d?: 1 | 2;
+    }> = [];
+    const edges33: Array<{ f: number; t: number; c: "s" }> = [];
+    for (let plate = 0; plate < 3; plate += 1) {
+      const base = plate * 12;
+      for (let i = 0; i < 12; i += 1) {
+        nodes36.push({
+          s: "i",
+          id: String(10000 + base + i),
+          ...(i === 0 ? { r: 1 as const } : {}),
+          ...(plate > 0 ? { d: plate as 1 | 2 } : {}),
+        });
+        if (i > 0) {
+          edges33.push({ f: base + i - 1, t: base + i, c: "s" });
+        }
+      }
+    }
+
+    const maxSetPayload = { v: 1, u: "box_set", n: nodes36, e: edges33 };
+    const clientMax = portableMod.validatePortableDisc(maxSetPayload);
+    const serverMax = serverValidate(maxSetPayload);
+    assert.equal(clientMax.success, true);
+    assert.equal(serverMax.success, true);
+    if (clientMax.success && serverMax.success) {
+      assert.equal(JSON.stringify(clientMax.data), serverMax.canonicalJson);
+    }
+
+    // Encode/decode full 3-disc set round-trip
+    const encodedSet = await portableMod.encodePortableDiscPayload(
+      clientMax.success ? clientMax.data : (maxSetPayload as never)
+    );
+    const decodedSet = await portableMod.decodePortableDiscPayload(encodedSet);
+    assert.equal(decodedSet.success, true);
+    if (decodedSet.success && clientMax.success) {
+      assert.deepEqual(decodedSet.data, clientMax.data);
     }
   });
 

@@ -144,13 +144,13 @@ describe("zero-dependency Lacquer short URL server", () => {
     });
     assert.equal(smuggleRes.status, 400);
 
-    // Oversized body (> 20KB)
+    // Oversized body (> 40KB)
     const bigRes = await fetch(`${baseUrl}/api/share`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...VALID_PORTABLE,
-        b: "a".repeat(25_000),
+        b: "a".repeat(45_000),
       }),
     });
     assert.equal(bigRes.status, 413);
@@ -219,6 +219,46 @@ describe("zero-dependency Lacquer short URL server", () => {
     assert.equal(
       missingRedirect.headers.get("location"),
       "/disc?status=expired"
+    );
+  });
+
+  it("同一ペイロードの再POSTは既存IDを再利用して有効期限を延長し、重複レコードを増やさない", async () => {
+    let fakeNow = Date.UTC(2026, 11, 20, 0, 0, 0);
+    const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
+    const { baseUrl } = await startTestServer({
+      ttlMs: ninetyDaysMs,
+      maxRecords: 100,
+      now: () => fakeNow,
+    });
+
+    const firstRes = await fetch(`${baseUrl}/api/share`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(VALID_PORTABLE),
+    });
+    assert.equal(firstRes.status, 201);
+    const first = (await firstRes.json()) as { id: string; expiresAt: string };
+
+    // 10 days later, posting the same disc reuses the same short ID and extends TTL
+    fakeNow += 10 * 24 * 60 * 60 * 1000;
+    const secondRes = await fetch(`${baseUrl}/api/share`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(VALID_PORTABLE),
+    });
+    assert.equal(secondRes.status, 200);
+    const second = (await secondRes.json()) as { id: string; expiresAt: string };
+    assert.equal(second.id, first.id);
+    assert.ok(Date.parse(second.expiresAt) > Date.parse(first.expiresAt));
+
+    // Past the original 90-day expiry, the extended link is still valid
+    fakeNow = Date.parse(first.expiresAt) + 1000;
+    const extendedRedirect = await fetch(`${baseUrl}/s/${first.id}`, {
+      redirect: "manual",
+    });
+    assert.equal(extendedRedirect.status, 302);
+    assert.ok(
+      (extendedRedirect.headers.get("location") ?? "").startsWith("/disc#v1.")
     );
   });
 });

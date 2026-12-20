@@ -23,8 +23,7 @@ interface LacquerEdgeData extends Record<string, unknown> {
 }
 
 export type LacquerFlowNode = Node<LacquerNodeData, "trackNode">;
-type AddRootFlowNode = Node<Record<string, unknown>, "addRootSlot">;
-export type LacquerCanvasNode = LacquerFlowNode | AddRootFlowNode;
+export type LacquerCanvasNode = LacquerFlowNode;
 export type LacquerFlowEdge = Edge<LacquerEdgeData, "lacquerStep">;
 
 const elk = new ELK();
@@ -129,8 +128,6 @@ function assignBoundedRows(
     ready.sort((a, b) => {
       const genDiff = (gen.get(a) ?? 0) - (gen.get(b) ?? 0);
       if (genDiff !== 0) return genDiff;
-      if (a === "__add_root__") return 1;
-      if (b === "__add_root__") return -1;
       return (children.get(b)?.length ?? 0) - (children.get(a)?.length ?? 0);
     });
     for (const id of ready.slice(0, maxCols)) {
@@ -146,7 +143,6 @@ function assignBoundedRows(
 interface ElkLayoutOptions {
   direction?: LayoutDirection;
   aspectRatio?: number;
-  reserveAddRootSlot?: boolean;
   maxColumns?: number;
 }
 
@@ -198,12 +194,7 @@ export async function computeElkLayout(
   const maxCols = useBoundedColumns
     ? Math.max(1, options?.maxColumns ?? 2)
     : Infinity;
-  const includeAddRoot = Boolean(
-    options?.reserveAddRootSlot && trackNodes.length > 0
-  );
-  const allNodeIds = includeAddRoot
-    ? [...trackNodes.map((n) => n.id), "__add_root__"]
-    : trackNodes.map((n) => n.id);
+  const allNodeIds = trackNodes.map((n) => n.id);
   const rowMap = useBoundedColumns
     ? assignBoundedRows(allNodeIds, validEdges, maxCols)
     : null;
@@ -247,22 +238,6 @@ export async function computeElkLayout(
       },
     };
   });
-
-  if (includeAddRoot) {
-    elkChildren.push({
-      id: "__add_root__",
-      width: NODE_WIDTH,
-      height: NODE_HEIGHT,
-      ...(rowMap ? { y: (rowMap.get("__add_root__") ?? 0) * 300 } : {}),
-      ports: [],
-      layoutOptions: {
-        "elk.portConstraints": "FIXED_SIDE",
-        ...(!useBoundedColumns
-          ? { "elk.layered.layering.layerConstraint": "FIRST" }
-          : {}),
-      },
-    });
-  }
 
   const elkEdges: ElkExtendedEdge[] = validEdges.map((edge) => ({
     id: edge.id,
@@ -399,24 +374,9 @@ export async function computeElkLayout(
 
   const totalWidth = laidOut.width ?? 0;
   const totalHeight = laidOut.height ?? 0;
-  const outputNodes: LacquerCanvasNode[] = [...flowNodes];
-
-  if (includeAddRoot && flowNodes.length > 0) {
-    const ghostPos = positionMap.get("__add_root__") ?? { x: 0, y: 0 };
-
-    outputNodes.push({
-      id: "__add_root__",
-      type: "addRootSlot",
-      position: ghostPos,
-      draggable: false,
-      selectable: true,
-      style: { pointerEvents: "none" },
-      data: {},
-    });
-  }
 
   return {
-    nodes: outputNodes,
+    nodes: flowNodes,
     edges: flowEdges,
     width: totalWidth,
     height: totalHeight,

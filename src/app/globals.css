@@ -94,26 +94,6 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   shape-rendering: geometricPrecision;
 }
 
-.react-flow__pane,
-.react-flow__pane.draggable,
-.react-flow__pane::before,
-.react-flow__pane.draggable::before {
-  cursor: default !important;
-}
-
-.lacquer-mobile-scroll,
-.lacquer-mobile-scroll .react-flow__pane,
-.lacquer-mobile-scroll .react-flow__renderer,
-.lacquer-mobile-scroll .react-flow__edges,
-.lacquer-mobile-scroll .react-flow__node,
-.lacquer-mobile-scroll .react-flow__edgelabel-renderer {
-  touch-action: pan-y !important;
-}
-
-.react-flow__node-addRootSlot {
-  pointer-events: none !important;
-}
-
 /* Editorial grid & CD Jewel Case gallery surfaces */
 .lacquer-grid-bg {
   background-color: #fafafa;

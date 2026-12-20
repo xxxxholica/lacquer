@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { DEFAULT_MY_USERNAME } from "@/constants/catalogDiscs";
 import {
+  MAX_DISC_EDGES,
   MAX_DISC_GROOVES,
   MAX_EDGE_NOTE_LENGTH,
   MAX_NOTE_LENGTH,
@@ -8,6 +9,10 @@ import {
 } from "@/constants/presets";
 import { SAMPLE_DISC } from "@/constants/sampleDisc";
 import { normalizeOrphanRoots, wouldCreateCycle } from "@/lib/dag";
+import {
+  getNodesForPlate,
+  resolveNodeDiscIndex,
+} from "@/lib/discPlates";
 import { isCaseColorId, isCoverStyleId, type CaseColorId, type CoverStyleId } from "@/lib/discTheme";
 import {
   getDefaultIconForCategory,
@@ -18,12 +23,14 @@ import { isFeaturedLabelId, type FeaturedLabelId } from "@/lib/featuredTrack";
 import { isValidHandle, normalizeUsernameHandle } from "@/lib/handle";
 import { localStorageDiscRepository } from "@/lib/repository/discRepository";
 import {
+  isValidItunesTrackId,
   pickRandomAvatarPreset,
   sanitizeAvatarUrl,
   sanitizeHttpsUrl,
 } from "@/lib/urlSafety";
 import type {
   CatalogCandidate,
+  DiscPlateIndex,
   LacquerDisc,
   LacquerEdge,
   ParentConnectionDraft,
@@ -47,6 +54,9 @@ interface NodeEditPatch {
   artist: string;
   year: string;
   note: string;
+  artworkUrl?: string;
+  /** Set a valid iTunes track ID to attach official artwork on a YouTube node, or null to clear */
+  artworkSourceId?: string | null;
 }
 
 interface ActionResult {
@@ -65,6 +75,7 @@ interface DiscStoreState {
   disc: LacquerDisc;
   activeDiscId: string | null;
   isDraftUnsaved: boolean;
+  activePlateIndex: DiscPlateIndex;
   selectedNodeId: string | null;
   isReadOnly: boolean;
 
@@ -73,6 +84,7 @@ interface DiscStoreState {
     options: { readOnly: boolean; discId?: string | null; isDraft?: boolean }
   ) => void;
   forkDiscAsMine: (sourceDisc: LacquerDisc) => { id: string; disc: LacquerDisc };
+  setActivePlate: (plateIndex: DiscPlateIndex) => void;
   selectNode: (nodeId: string | null) => void;
   updateDiscMeta: (patch: {
     username: string;
@@ -83,7 +95,10 @@ interface DiscStoreState {
   }) => UpdateDiscMetaResult;
   setFeaturedTrack: (nodeId: string) => void;
   setFeaturedLabel: (label: FeaturedLabelId) => void;
-  addRootNode: (payload: CutTrackPayload) => ActionResult;
+  addRootNode: (
+    payload: CutTrackPayload,
+    plateIndex?: DiscPlateIndex
+  ) => ActionResult;
   addDerivedNode: (
     payload: CutTrackPayload,
     connection: ParentConnectionDraft
@@ -130,8 +145,16 @@ function createTrackNode(
   id: string,
   candidate: CatalogCandidate,
   note: string,
-  isRoot: boolean
+  isRoot: boolean,
+  plateIndex: DiscPlateIndex
 ): TrackNode {
+  const artworkSourceId =
+    candidate.sourceType === "youtube" &&
+    candidate.artworkSourceId &&
+    isValidItunesTrackId(candidate.artworkSourceId.trim())
+      ? candidate.artworkSourceId.trim()
+      : undefined;
+
   return {
     id,
     sourceType: candidate.sourceType,
@@ -140,9 +163,11 @@ function createTrackNode(
     artist: candidate.artist.trim().slice(0, 200),
     year: (candidate.year.trim() || "----").slice(0, 12),
     artworkUrl: sanitizeHttpsUrl(candidate.artworkUrl) ?? "",
+    ...(artworkSourceId ? { artworkSourceId } : {}),
     previewUrl: sanitizeHttpsUrl(candidate.previewUrl),
     youtubeUrl: sanitizeHttpsUrl(candidate.youtubeUrl),
     externalUrl: sanitizeHttpsUrl(candidate.externalUrl),
+    ...(plateIndex > 0 ? { discIndex: plateIndex } : {}),
     isRoot,
     note: note.trim().slice(0, MAX_NOTE_LENGTH),
     createdAt: new Date().toISOString(),
@@ -153,15 +178,20 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
   disc: EMPTY_DISC,
   activeDiscId: null,
   isDraftUnsaved: false,
+  activePlateIndex: 0,
   selectedNodeId: null,
   isReadOnly: false,
 
   loadDiscForView: (disc, { readOnly, discId = null, isDraft = false }) => {
+    const firstNode =
+      getNodesForPlate(disc.nodes, 0)[0] ?? disc.nodes[0] ?? null;
+    const initialPlate = firstNode ? resolveNodeDiscIndex(firstNode) : 0;
     set({
       disc,
       activeDiscId: readOnly ? null : discId,
       isDraftUnsaved: Boolean(!readOnly && isDraft),
-      selectedNodeId: disc.nodes[0]?.id ?? null,
+      activePlateIndex: initialPlate,
+      selectedNodeId: firstNode?.id ?? null,
       isReadOnly: readOnly,
     });
   },
@@ -187,17 +217,46 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       updatedAt: new Date().toISOString(),
     };
     const saved = persistDisc(newId, forked);
+    const firstNode =
+      getNodesForPlate(saved.disc.nodes, 0)[0] ?? saved.disc.nodes[0] ?? null;
     set({
       disc: saved.disc,
       activeDiscId: saved.id,
       isDraftUnsaved: false,
-      selectedNodeId: saved.disc.nodes[0]?.id ?? null,
+      activePlateIndex: firstNode ? resolveNodeDiscIndex(firstNode) : 0,
+      selectedNodeId: firstNode?.id ?? null,
       isReadOnly: false,
     });
     return saved;
   },
 
-  selectNode: (nodeId) => set({ selectedNodeId: nodeId }),
+  setActivePlate: (plateIndex) => {
+    const { disc, selectedNodeId } = get();
+    const plateNodes = getNodesForPlate(disc.nodes, plateIndex);
+    const keepSelected = plateNodes.some((n) => n.id === selectedNodeId);
+    set({
+      activePlateIndex: plateIndex,
+      selectedNodeId: keepSelected
+        ? selectedNodeId
+        : (plateNodes[0]?.id ?? null),
+    });
+  },
+
+  selectNode: (nodeId) => {
+    if (!nodeId) {
+      set({ selectedNodeId: null });
+      return;
+    }
+    const target = get().disc.nodes.find((n) => n.id === nodeId);
+    if (!target) {
+      set({ selectedNodeId: nodeId });
+      return;
+    }
+    set({
+      selectedNodeId: nodeId,
+      activePlateIndex: resolveNodeDiscIndex(target),
+    });
+  },
 
   updateDiscMeta: (patch) => {
     const { disc, activeDiscId, isReadOnly } = get();
@@ -282,25 +341,34 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
     });
   },
 
-  addRootNode: ({ candidate, note }) => {
-    const { disc, activeDiscId, isReadOnly } = get();
+  addRootNode: ({ candidate, note }, explicitPlateIndex) => {
+    const { disc, activeDiscId, activePlateIndex, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
-    if (disc.nodes.length >= MAX_DISC_GROOVES) {
+    const targetPlate = explicitPlateIndex ?? activePlateIndex;
+    const plateNodes = getNodesForPlate(disc.nodes, targetPlate);
+
+    if (plateNodes.length >= MAX_DISC_GROOVES) {
       return {
         ok: false,
-        error: `原盤の上限（${MAX_DISC_GROOVES}曲）に達しています。`,
+        error: `DISC ${targetPlate + 1} の上限（${MAX_DISC_GROOVES}曲）に達しています。`,
       };
     }
-    const rootCount = disc.nodes.filter((n) => n.isRoot).length;
+    const rootCount = plateNodes.filter((n) => n.isRoot).length;
     if (rootCount >= MAX_ROOT_GROOVES) {
       return {
         ok: false,
-        error: `起点（ROOT）は最大${MAX_ROOT_GROOVES}曲までです。既存の曲から派生させてください。`,
+        error: `DISC ${targetPlate + 1} の起点（ROOT）は最大${MAX_ROOT_GROOVES}曲までです。既存の曲から派生させてください。`,
       };
     }
 
-    const newNode = createTrackNode(generateId("node"), candidate, note, true);
+    const newNode = createTrackNode(
+      generateId("node"),
+      candidate,
+      note,
+      true,
+      targetPlate
+    );
 
     const saved = persistDisc(activeDiscId, {
       ...disc,
@@ -310,6 +378,7 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       disc: saved.disc,
       activeDiscId: saved.id,
       isDraftUnsaved: false,
+      activePlateIndex: targetPlate,
       selectedNodeId: newNode.id,
     });
     return { ok: true, nodeId: newNode.id };
@@ -319,16 +388,26 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
     const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
-    if (disc.nodes.length >= MAX_DISC_GROOVES) {
-      return {
-        ok: false,
-        error: `原盤の上限（${MAX_DISC_GROOVES}曲）に達しています。`,
-      };
-    }
-    if (!disc.nodes.some((n) => n.id === connection.fromNodeId)) {
+    const parentNode = disc.nodes.find((n) => n.id === connection.fromNodeId);
+    if (!parentNode) {
       return {
         ok: false,
         error: "有効な親ノードを選択してください。",
+      };
+    }
+
+    const targetPlate = resolveNodeDiscIndex(parentNode);
+    const plateNodes = getNodesForPlate(disc.nodes, targetPlate);
+    if (plateNodes.length >= MAX_DISC_GROOVES) {
+      return {
+        ok: false,
+        error: `DISC ${targetPlate + 1} の上限（${MAX_DISC_GROOVES}曲）に達しています。`,
+      };
+    }
+    if (disc.edges.length >= MAX_DISC_EDGES) {
+      return {
+        ok: false,
+        error: `接続数の上限（${MAX_DISC_EDGES}本）に達しています。`,
       };
     }
 
@@ -355,7 +434,13 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       note: connection.note.trim().slice(0, MAX_EDGE_NOTE_LENGTH),
     };
 
-    const newNode = createTrackNode(nodeId, candidate, note, false);
+    const newNode = createTrackNode(
+      nodeId,
+      candidate,
+      note,
+      false,
+      targetPlate
+    );
 
     const saved = persistDisc(activeDiscId, {
       ...disc,
@@ -366,6 +451,7 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       disc: saved.disc,
       activeDiscId: saved.id,
       isDraftUnsaved: false,
+      activePlateIndex: targetPlate,
       selectedNodeId: newNode.id,
     });
     return { ok: true, nodeId: newNode.id };
@@ -380,17 +466,35 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       return { ok: false, error: "対象の曲が見つかりません。" };
     }
 
-    const nextNodes = disc.nodes.map((n) =>
-      n.id === nodeId
-        ? {
-            ...n,
-            title: (patch.title.trim() || n.title).slice(0, 200),
-            artist: (patch.artist.trim() || n.artist).slice(0, 200),
-            year: (patch.year.trim() || n.year).slice(0, 12),
-            note: patch.note.trim().slice(0, MAX_NOTE_LENGTH),
-          }
-        : n
-    );
+    const nextNodes = disc.nodes.map((n) => {
+      if (n.id !== nodeId) return n;
+
+      let nextArtworkUrl = n.artworkUrl;
+      let nextArtworkSourceId = n.artworkSourceId;
+
+      if (n.sourceType === "youtube" && patch.artworkSourceId !== undefined) {
+        if (patch.artworkSourceId === null) {
+          nextArtworkSourceId = undefined;
+          nextArtworkUrl =
+            sanitizeHttpsUrl(patch.artworkUrl) ??
+            `https://i.ytimg.com/vi/${n.sourceId}/hqdefault.jpg`;
+        } else if (isValidItunesTrackId(patch.artworkSourceId.trim())) {
+          nextArtworkSourceId = patch.artworkSourceId.trim();
+          const safeArt = sanitizeHttpsUrl(patch.artworkUrl);
+          if (safeArt) nextArtworkUrl = safeArt;
+        }
+      }
+
+      return {
+        ...n,
+        title: (patch.title.trim() || n.title).slice(0, 200),
+        artist: (patch.artist.trim() || n.artist).slice(0, 200),
+        year: (patch.year.trim() || n.year).slice(0, 12),
+        artworkUrl: nextArtworkUrl,
+        artworkSourceId: nextArtworkSourceId,
+        note: patch.note.trim().slice(0, MAX_NOTE_LENGTH),
+      };
+    });
 
     const saved = persistDisc(activeDiscId, {
       ...disc,
@@ -408,19 +512,28 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
     const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
-    const fromExists = disc.nodes.some((n) => n.id === fromNodeId);
+    const fromNode = disc.nodes.find((n) => n.id === fromNodeId);
     const toNode = disc.nodes.find((n) => n.id === toNodeId);
-    if (!fromExists || !toNode) {
+    if (!fromNode || !toNode) {
       return { ok: false, error: "対象の曲が見つかりません。" };
     }
     if (fromNodeId === toNodeId) {
       return { ok: false, error: "同じ曲同士は接続できません。" };
+    }
+    if (resolveNodeDiscIndex(fromNode) !== resolveNodeDiscIndex(toNode)) {
+      return { ok: false, error: "異なるDISCの曲同士は接続できません。" };
     }
     const alreadyExists = disc.edges.some(
       (e) => e.fromNodeId === fromNodeId && e.toNodeId === toNodeId
     );
     if (alreadyExists) {
       return { ok: false, error: "すでに接続されています。" };
+    }
+    if (disc.edges.length >= MAX_DISC_EDGES) {
+      return {
+        ok: false,
+        error: `接続数の上限（${MAX_DISC_EDGES}本）に達しています。`,
+      };
     }
     if (wouldCreateCycle(disc.edges, fromNodeId, toNodeId)) {
       return {
@@ -511,11 +624,15 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
 
     const remainingEdges = disc.edges.filter((e) => e.id !== edgeId);
     const normalizedNodes = normalizeOrphanRoots(disc.nodes, remainingEdges);
-    const rootCount = normalizedNodes.filter((n) => n.isRoot).length;
-    if (rootCount > MAX_ROOT_GROOVES) {
+    const targetNode = normalizedNodes.find((n) => n.id === existing.toNodeId);
+    const targetPlate = targetNode ? resolveNodeDiscIndex(targetNode) : 0;
+    const plateRootCount = getNodesForPlate(normalizedNodes, targetPlate).filter(
+      (n) => n.isRoot
+    ).length;
+    if (plateRootCount > MAX_ROOT_GROOVES) {
       return {
         ok: false,
-        error: `原点の上限（${MAX_ROOT_GROOVES}曲）を超えるため、この繋がりは削除できません。`,
+        error: `DISC ${targetPlate + 1} の原点上限（${MAX_ROOT_GROOVES}曲）を超えるため、この繋がりは削除できません。`,
       };
     }
 
@@ -533,7 +650,8 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
   },
 
   deleteNode: (nodeId) => {
-    const { disc, activeDiscId, selectedNodeId, isReadOnly } = get();
+    const { disc, activeDiscId, activePlateIndex, selectedNodeId, isReadOnly } =
+      get();
     if (isReadOnly) return;
 
     const remainingNodes = disc.nodes.filter((n) => n.id !== nodeId);
@@ -542,9 +660,10 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
     );
     const normalizedNodes = normalizeOrphanRoots(remainingNodes, remainingEdges);
 
+    const samePlateNodes = getNodesForPlate(normalizedNodes, activePlateIndex);
     const nextSelected =
       selectedNodeId === nodeId
-        ? (normalizedNodes[0]?.id ?? null)
+        ? (samePlateNodes[0]?.id ?? null)
         : selectedNodeId;
 
     const nextFeatured =
@@ -579,6 +698,7 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       disc: saved.disc,
       activeDiscId: saved.id,
       isDraftUnsaved: false,
+      activePlateIndex: 0,
       selectedNodeId: saved.disc.nodes[0]?.id ?? null,
     });
   },

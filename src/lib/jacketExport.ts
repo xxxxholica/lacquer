@@ -1,6 +1,7 @@
 import { extractDiscArtworks } from "../components/gallery/CdCoverArtwork";
 import { MAX_DISC_GROOVES } from "../constants/presets";
 import type { LacquerDisc } from "../types/lacquer";
+import { formatDiscSpineCountLabel } from "./discPlates";
 import {
   CASE_COLOR_SPECS,
   COVER_STYLE_SPECS,
@@ -1123,8 +1124,10 @@ export async function generateJacketPng(
   const colorSpec = CASE_COLOR_SPECS[caseColor];
   const isVerticalObi = COVER_STYLE_SPECS[coverStyle].usesVerticalObi;
 
-  const countFormatted = String(disc.nodes.length).padStart(2, "0");
-  const trackCountLabel = `${countFormatted}/${MAX_DISC_GROOVES}`;
+  const trackCountLabel = formatDiscSpineCountLabel(
+    disc.nodes,
+    MAX_DISC_GROOVES
+  );
 
   // 1. Editorial graph-paper backdrop
   drawEditorialGridBackground(ctx, size);

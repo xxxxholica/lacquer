@@ -9,10 +9,16 @@ import {
   Square,
   AlertCircle,
   Trash2,
+  Image as ImageIcon,
+  RotateCcw,
 } from "lucide-react";
 import { MAX_DISC_GROOVES, MAX_NOTE_LENGTH } from "@/constants/presets";
 import { fetchYoutubeTrack, searchItunesTracks } from "@/lib/catalogClient";
 import { wouldCreateCycle } from "@/lib/dag";
+import {
+  getNodesForPlate,
+  resolveNodeDiscIndex,
+} from "@/lib/discPlates";
 import { DEFAULT_EDGE_ICON, type EdgeIconId } from "@/lib/edgeIcon";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { EdgeFieldsSection } from "@/components/modals/EdgeFieldsSection";
@@ -23,11 +29,12 @@ import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import type {
   CatalogCandidate,
+  DiscPlateIndex,
   TrackNode,
 } from "@/types/lacquer";
 
 export type CutModalIntent =
-  | { kind: "add-root" }
+  | { kind: "add-root"; plateIndex?: DiscPlateIndex }
   | { kind: "add-derived"; parentNodeId: string }
   | { kind: "edit-node"; nodeId: string };
 
@@ -44,6 +51,7 @@ interface CutGrooveFormProps {
 
 function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
   const disc = useDiscStore((s) => s.disc);
+  const activePlateIndex = useDiscStore((s) => s.activePlateIndex);
   const addRootNode = useDiscStore((s) => s.addRootNode);
   const addDerivedNode = useDiscStore((s) => s.addDerivedNode);
   const updateNodeMeta = useDiscStore((s) => s.updateNodeMeta);
@@ -60,16 +68,27 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
 
   const isEditMode = intent.kind === "edit-node" && editingNode !== null;
   const isDerivedMode = intent.kind === "add-derived";
-  const atTrackLimit = disc.nodes.length >= MAX_DISC_GROOVES;
 
   const parentNode: TrackNode | null =
     intent.kind === "add-derived"
       ? (disc.nodes.find((n) => n.id === intent.parentNodeId) ?? null)
       : null;
 
+  const targetPlateIndex: DiscPlateIndex =
+    intent.kind === "add-root"
+      ? (intent.plateIndex ?? activePlateIndex)
+      : intent.kind === "add-derived" && parentNode
+        ? resolveNodeDiscIndex(parentNode)
+        : editingNode
+          ? resolveNodeDiscIndex(editingNode)
+          : activePlateIndex;
+
+  const targetPlateNodes = getNodesForPlate(disc.nodes, targetPlateIndex);
+  const atTrackLimit = targetPlateNodes.length >= MAX_DISC_GROOVES;
+
   const connectableExisting: TrackNode[] =
-    intent.kind === "add-derived"
-      ? disc.nodes.filter(
+    intent.kind === "add-derived" && parentNode
+      ? targetPlateNodes.filter(
           (n) =>
             n.id !== intent.parentNodeId &&
             !disc.edges.some(
@@ -82,9 +101,7 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
   // Search / Source Picker State
   const [sourceTab, setSourceTab] = useState<"itunes" | "youtube" | "existing">(
     () =>
-      intent.kind === "add-derived" && disc.nodes.length >= MAX_DISC_GROOVES
-        ? "existing"
-        : "itunes"
+      intent.kind === "add-derived" && atTrackLimit ? "existing" : "itunes"
   );
   const [searchTerm, setSearchTerm] = useState("");
   const [searchLoading, setSearchLoading] = useState(false);
@@ -105,12 +122,28 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
             artist: editingNode.artist,
             year: editingNode.year,
             artworkUrl: editingNode.artworkUrl,
+            artworkSourceId: editingNode.artworkSourceId,
             previewUrl: editingNode.previewUrl,
             youtubeUrl: editingNode.youtubeUrl,
             externalUrl: editingNode.externalUrl,
           }
         : null
     );
+
+  // Optional iTunes official artwork override for YouTube tracks
+  const [artworkUrlEdit, setArtworkUrlEdit] = useState(
+    editingNode?.artworkUrl ?? ""
+  );
+  const [artworkSourceIdEdit, setArtworkSourceIdEdit] = useState<
+    string | undefined
+  >(editingNode?.artworkSourceId);
+  const [showArtworkPicker, setShowArtworkPicker] = useState(false);
+  const [artworkQuery, setArtworkQuery] = useState("");
+  const [artworkLoading, setArtworkLoading] = useState(false);
+  const [artworkError, setArtworkError] = useState<string | null>(null);
+  const [artworkCandidates, setArtworkCandidates] = useState<
+    CatalogCandidate[]
+  >([]);
 
   // Target existing node when connecting an arrow from parentNode -> existing track
   const [targetExistingId, setTargetExistingId] = useState<string | null>(null);
@@ -143,6 +176,7 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
 
   const searchInputId = useId();
   const ytInputId = useId();
+  const artworkSearchInputId = useId();
   const titleInputId = useId();
   const artistInputId = useId();
   const yearInputId = useId();
@@ -163,12 +197,64 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
     setTitleEdit(cand.title);
     setArtistEdit(cand.artist);
     setYearEdit(cand.year);
+    setArtworkUrlEdit(cand.artworkUrl);
+    setArtworkSourceIdEdit(cand.artworkSourceId);
+    setShowArtworkPicker(false);
+    setArtworkQuery(cand.title);
+    setArtworkCandidates([]);
+    setArtworkError(null);
     setShowCreditFields(cand.sourceType === "youtube");
     setSubmitError(null);
     if (auditionAudioRef.current) {
       auditionAudioRef.current.pause();
       setAuditionId(null);
     }
+  };
+
+  const handleArtworkSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const term = artworkQuery.trim();
+    if (!term) return;
+    setArtworkLoading(true);
+    setArtworkError(null);
+    try {
+      const results = await searchItunesTracks(term);
+      setArtworkCandidates(results);
+      if (results.length === 0) {
+        setArtworkError("該当するジャケットが見つかりませんでした。");
+      }
+    } catch (err) {
+      setArtworkError(
+        err instanceof Error ? err.message : "検索に失敗しました。"
+      );
+      setArtworkCandidates([]);
+    } finally {
+      setArtworkLoading(false);
+    }
+  };
+
+  const handleApplyItunesArtwork = (cand: CatalogCandidate) => {
+    setArtworkUrlEdit(cand.artworkUrl);
+    setArtworkSourceIdEdit(cand.sourceId);
+    if (
+      (!yearEdit.trim() || yearEdit.trim() === "----") &&
+      cand.year &&
+      cand.year !== "----"
+    ) {
+      setYearEdit(cand.year);
+    }
+    setShowArtworkPicker(false);
+    setArtworkError(null);
+  };
+
+  const handleResetYoutubeArtwork = () => {
+    if (!selectedCandidate || selectedCandidate.sourceType !== "youtube") return;
+    setArtworkSourceIdEdit(undefined);
+    setArtworkUrlEdit(
+      `https://i.ytimg.com/vi/${selectedCandidate.sourceId}/hqdefault.jpg`
+    );
+    setShowArtworkPicker(false);
+    setArtworkError(null);
   };
 
   const handleAuditionToggle = (cand: CatalogCandidate) => {
@@ -240,6 +326,12 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
         artist: artistEdit,
         year: yearEdit,
         note,
+        ...(editingNode.sourceType === "youtube"
+          ? {
+              artworkUrl: artworkUrlEdit,
+              artworkSourceId: artworkSourceIdEdit ?? null,
+            }
+          : {}),
       });
       if (!result.ok) {
         setSubmitError(result.error ?? "更新に失敗しました");
@@ -278,6 +370,12 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
       title: titleEdit.trim() || selectedCandidate.title,
       artist: artistEdit.trim() || selectedCandidate.artist,
       year: yearEdit.trim() || selectedCandidate.year,
+      ...(selectedCandidate.sourceType === "youtube"
+        ? {
+            artworkUrl: artworkUrlEdit || selectedCandidate.artworkUrl,
+            artworkSourceId: artworkSourceIdEdit,
+          }
+        : {}),
     };
 
     const result =
@@ -290,7 +388,7 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
               note: edgeNote,
             }
           )
-        : addRootNode({ candidate: finalCandidate, note });
+        : addRootNode({ candidate: finalCandidate, note }, targetPlateIndex);
 
     if (!result.ok) {
       setSubmitError(result.error ?? "追加に失敗しました");
@@ -608,7 +706,7 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
           <section className="border border-[#111111] p-2.5 sm:p-3 bg-white">
             <div className="flex items-center gap-2.5 sm:gap-3">
               <TrackArtwork
-                src={selectedCandidate.artworkUrl}
+                src={artworkUrlEdit || selectedCandidate.artworkUrl}
                 sizeClass="w-10 h-10 sm:w-12 sm:h-12"
                 iconClass="w-5 h-5 sm:w-6 sm:h-6"
               />
@@ -698,6 +796,133 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
                     className="w-full px-2 py-1.5 border border-[#111111] text-xs font-mono"
                   />
                 </div>
+              </div>
+            ) : null}
+
+            {/* Optional official iTunes square artwork override for YouTube tracks */}
+            {selectedCandidate.sourceType === "youtube" ? (
+              <div className="mt-2.5 pt-2.5 border-t border-[#E5E5E5]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] text-[#666666] inline-flex items-center gap-1.5">
+                    <ImageIcon className="w-3.5 h-3.5 text-[#111111] shrink-0" />
+                    <span>
+                      {artworkSourceIdEdit
+                        ? "正規ジャケット適用中 (iTunes)"
+                        : "ジャケット (YouTubeサムネイル)"}
+                    </span>
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {artworkSourceIdEdit ? (
+                      <button
+                        type="button"
+                        onClick={handleResetYoutubeArtwork}
+                        className="px-2 py-1 border border-[#CCCCCC] hover:border-[#111111] bg-white text-[#111111] text-[11px] inline-flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <RotateCcw className="w-3 h-3 shrink-0" />
+                        <span>元に戻す</span>
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowArtworkPicker((prev) => {
+                          const next = !prev;
+                          if (next && !artworkQuery.trim()) {
+                            setArtworkQuery(
+                              titleEdit.trim() || selectedCandidate.title
+                            );
+                          }
+                          return next;
+                        });
+                        setArtworkError(null);
+                      }}
+                      className={`px-2 py-1 border text-[11px] inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                        showArtworkPicker
+                          ? "border-[#111111] bg-[#111111] text-white"
+                          : "border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white"
+                      }`}
+                    >
+                      <Search className="w-3 h-3 shrink-0" />
+                      <span>
+                        {showArtworkPicker
+                          ? "閉じる"
+                          : artworkSourceIdEdit
+                            ? "別ジャケを探す"
+                            : "iTunesから正規ジャケを設定"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {showArtworkPicker ? (
+                  <div className="mt-2 p-2 border border-[#CCCCCC] bg-[#FAFAFA]">
+                    <form
+                      onSubmit={handleArtworkSearch}
+                      className="flex gap-1.5 min-w-0"
+                    >
+                      <label htmlFor={artworkSearchInputId} className="sr-only">
+                        正規ジャケットをiTunesから検索
+                      </label>
+                      <input
+                        id={artworkSearchInputId}
+                        name="artworkQuery"
+                        type="text"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        enterKeyHint="search"
+                        value={artworkQuery}
+                        onChange={(e) => setArtworkQuery(e.target.value)}
+                        placeholder="曲名・アーティスト名で正規ジャケを検索"
+                        className="min-w-0 flex-1 px-2 py-1.5 border border-[#111111] bg-white text-xs placeholder:text-[11px]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={artworkLoading}
+                        className="px-2.5 py-1.5 bg-[#111111] text-white font-mono text-[11px] uppercase tracking-wider hover:bg-[#333333] disabled:opacity-50 whitespace-nowrap shrink-0"
+                      >
+                        {artworkLoading ? "..." : "SEARCH"}
+                      </button>
+                    </form>
+
+                    {artworkError ? (
+                      <p className="mt-1.5 text-[11px] text-[#111111] border border-[#111111] bg-white px-2 py-1">
+                        {artworkError}
+                      </p>
+                    ) : null}
+
+                    {artworkCandidates.length > 0 ? (
+                      <ul className="mt-2 max-h-44 overflow-y-auto border border-[#111111] bg-white divide-y divide-[#E5E5E5]">
+                        {artworkCandidates.map((cand) => (
+                          <li
+                            key={cand.sourceId}
+                            className="p-1.5 flex items-center gap-2 hover:bg-[#FAFAFA]"
+                          >
+                            <TrackArtwork
+                              src={cand.artworkUrl}
+                              sizeClass="w-9 h-9"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-[11px] font-bold text-[#111111] truncate">
+                                {cand.title}
+                              </p>
+                              <p className="text-[10px] text-[#666666] truncate">
+                                {cand.artist} · {cand.year}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleApplyItunesArtwork(cand)}
+                              className="px-2 py-1 border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-bold whitespace-nowrap shrink-0"
+                            >
+                              適用
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </section>
@@ -817,14 +1042,16 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
 export function CutGrooveModal({ open, intent, onClose }: CutGrooveModalProps) {
   const title =
     intent?.kind === "add-root"
-      ? "原点の楽曲を刻む"
+      ? intent.plateIndex && intent.plateIndex > 0
+        ? `DISC ${intent.plateIndex + 1} の原点を刻む`
+        : "原点の楽曲を刻む"
       : intent?.kind === "edit-node"
         ? "楽曲を編集"
         : "次の曲を刻む";
 
   const intentKey = intent
     ? intent.kind === "add-root"
-      ? "add-root"
+      ? `add-root-${intent.plateIndex ?? 0}`
       : intent.kind === "add-derived"
         ? `derived-${intent.parentNodeId}`
         : `edit-${intent.nodeId}`

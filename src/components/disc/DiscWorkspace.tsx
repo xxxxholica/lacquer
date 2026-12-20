@@ -12,7 +12,6 @@ import { useRouter } from "next/navigation";
 import { LacquerCanvas } from "@/components/canvas/LacquerCanvas";
 import { DiscNotFoundView } from "@/components/disc/DiscNotFoundView";
 import { HeaderBar } from "@/components/layout/HeaderBar";
-import { MobilePlayerSheet } from "@/components/layout/MobilePlayerSheet";
 import {
   CutGrooveModal,
   type CutModalIntent,
@@ -21,6 +20,7 @@ import { EditEdgeModal } from "@/components/modals/EditEdgeModal";
 import { ProfileModal } from "@/components/modals/ProfileModal";
 import { AudioDeckEngine } from "@/components/player/AudioDeckEngine";
 import { ContextPlayerPane } from "@/components/player/ContextPlayerPane";
+import { MobileFlowWorkspace } from "@/components/player/MobileFlowWorkspace";
 import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { consumeSkipDiscIntro, markSkipDiscIntro } from "@/lib/discIntroState";
@@ -80,6 +80,7 @@ export function DiscWorkspace({
 
   const disc = useDiscStore((s) => s.disc);
   const activeDiscId = useDiscStore((s) => s.activeDiscId);
+  const activePlateIndex = useDiscStore((s) => s.activePlateIndex);
   const isDraftUnsaved = useDiscStore((s) => s.isDraftUnsaved);
   const isReadOnly = useDiscStore((s) => s.isReadOnly);
   const loadDiscForView = useDiscStore((s) => s.loadDiscForView);
@@ -88,7 +89,6 @@ export function DiscWorkspace({
   const stopPlayback = usePlayerStore((s) => s.stopPlayback);
 
   const [draftId] = useState<string>(makeClientDraftId);
-  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [cutIntent, setCutIntent] = useState<CutModalIntent | null>(null);
   const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -418,18 +418,14 @@ export function DiscWorkspace({
   const handleSelectTrack = useCallback(
     (nodeId: string) => {
       selectNode(nodeId);
-      if (!isDesktop) {
-        setMobileSheetOpen(true);
-      }
     },
-    [selectNode, isDesktop]
+    [selectNode]
   );
 
   const handleCutNextFromNode = useCallback(
     (parentNodeId: string) => {
       if (isReadOnly) return;
       selectNode(parentNodeId);
-      setMobileSheetOpen(false);
       setCutIntent({ kind: "add-derived", parentNodeId });
     },
     [isReadOnly, selectNode]
@@ -439,7 +435,6 @@ export function DiscWorkspace({
     (nodeId: string) => {
       if (isReadOnly) return;
       selectNode(nodeId);
-      setMobileSheetOpen(false);
       setCutIntent({ kind: "edit-node", nodeId });
     },
     [isReadOnly, selectNode]
@@ -448,7 +443,6 @@ export function DiscWorkspace({
   const handleEditEdge = useCallback(
     (edgeId: string) => {
       if (isReadOnly) return;
-      setMobileSheetOpen(false);
       setEditingEdgeId(edgeId);
     },
     [isReadOnly]
@@ -456,12 +450,10 @@ export function DiscWorkspace({
 
   const handleOpenAddRoot = useCallback(() => {
     if (isReadOnly) return;
-    setMobileSheetOpen(false);
-    setCutIntent({ kind: "add-root" });
-  }, [isReadOnly]);
+    setCutIntent({ kind: "add-root", plateIndex: activePlateIndex });
+  }, [isReadOnly, activePlateIndex]);
 
   const handleOpenProfile = useCallback(() => {
-    setMobileSheetOpen(false);
     setProfileOpen(true);
   }, []);
 
@@ -607,42 +599,50 @@ export function DiscWorkspace({
           />
 
           <main className="flex-1 min-h-0 flex flex-col lg:flex-row relative z-0">
-            {/* Left Pane (70% Desktop / 100% Mobile): Orthogonal DAG Canvas */}
-            <section
-              aria-label="系譜マップキャンバス"
-              className="flex-1 lg:w-[70%] lg:flex-none h-full min-h-0 pb-14 lg:pb-0"
-            >
-              <LacquerCanvas
-                readOnly={isReadOnly}
-                onSelectTrack={handleSelectTrack}
-                onCutNextFromNode={handleCutNextFromNode}
-                onEditNode={handleEditNode}
-                onEditEdge={handleEditEdge}
-                onOpenAddRoot={handleOpenAddRoot}
-              />
-            </section>
-
-            {/* Right Pane (30% Desktop): Fixed Context Player */}
             {isDesktop ? (
+              <>
+                {/* Left Pane (70% Desktop): Crisp 12-track Orthogonal DAG Canvas per DISC */}
+                <section
+                  aria-label="系譜マップキャンバス"
+                  className="lg:w-[70%] lg:flex-none h-full min-h-0"
+                >
+                  <LacquerCanvas
+                    readOnly={isReadOnly}
+                    onSelectTrack={handleSelectTrack}
+                    onCutNextFromNode={handleCutNextFromNode}
+                    onEditNode={handleEditNode}
+                    onEditEdge={handleEditEdge}
+                    onOpenAddRoot={handleOpenAddRoot}
+                  />
+                </section>
+
+                {/* Right Pane (30% Desktop): Fixed Context Player */}
+                <section
+                  aria-label="文脈プレイヤー・インスペクター"
+                  className="lg:w-[30%] h-full min-h-0 border-l border-[#111111]"
+                >
+                  <ContextPlayerPane
+                    readOnly={isReadOnly}
+                    onCutNextFromNode={handleCutNextFromNode}
+                    onEditNode={handleEditNode}
+                    renderDesktopYouTube={true}
+                  />
+                </section>
+              </>
+            ) : (
+              /* Mobile Single-Pane Flow Workspace: Player + NOTE + Local Branching Mini-Map */
               <section
-                aria-label="文脈プレイヤー・インスペクター"
-                className="hidden lg:block lg:w-[30%] h-full min-h-0 border-l border-[#111111]"
+                aria-label="文脈プレイヤーと前後の繋がり"
+                className="flex-1 h-full min-h-0"
               >
-                <ContextPlayerPane
+                <MobileFlowWorkspace
                   readOnly={isReadOnly}
                   onCutNextFromNode={handleCutNextFromNode}
                   onEditNode={handleEditNode}
-                  renderDesktopYouTube={true}
+                  onEditEdge={handleEditEdge}
+                  onOpenAddRoot={handleOpenAddRoot}
                 />
               </section>
-            ) : (
-              <MobilePlayerSheet
-                readOnly={isReadOnly}
-                open={mobileSheetOpen}
-                onOpenChange={setMobileSheetOpen}
-                onCutNextFromNode={handleCutNextFromNode}
-                onEditNode={handleEditNode}
-              />
             )}
           </main>
 

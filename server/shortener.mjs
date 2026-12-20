@@ -3,7 +3,7 @@
 // Uses only Node.js built-ins: node:http, node:crypto, node:sqlite, node:zlib.
 // Stores ONLY schema-validated Lacquer portable payloads and redirects strictly to same-origin paths.
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, resolve } from "node:path";
@@ -20,7 +20,7 @@ const BASE62_ALPHABET =
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const SHORT_ID_LENGTH = 8;
 const SHORT_ID_REGEX = /^[A-Za-z0-9]{8}$/;
-const MAX_BODY_BYTES = 20_480;
+const MAX_BODY_BYTES = 40_960;
 const DEFAULT_TTL_DAYS = 90;
 const DEFAULT_MAX_RECORDS = 100_000;
 const DEFAULT_POST_RATE_LIMIT = 30;
@@ -176,17 +176,33 @@ export function createShortenerServer(options = {}) {
     CREATE TABLE IF NOT EXISTS shares (
       id TEXT PRIMARY KEY,
       payload TEXT NOT NULL,
+      payload_hash TEXT,
       created_at INTEGER NOT NULL,
       expires_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_shares_expires_at ON shares(expires_at);
   `);
 
+  // Backward-compatible migration for existing SQLite files created before payload_hash existed
+  const columns = db.prepare("PRAGMA table_info(shares)").all();
+  if (!columns.some((col) => col.name === "payload_hash")) {
+    db.exec("ALTER TABLE shares ADD COLUMN payload_hash TEXT");
+  }
+  db.exec(
+    "CREATE INDEX IF NOT EXISTS idx_shares_payload_hash ON shares(payload_hash)"
+  );
+
   const stmtInsert = db.prepare(
-    "INSERT INTO shares (id, payload, created_at, expires_at) VALUES (?, ?, ?, ?)"
+    "INSERT INTO shares (id, payload, payload_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)"
   );
   const stmtSelect = db.prepare(
     "SELECT payload, expires_at FROM shares WHERE id = ? AND expires_at > ?"
+  );
+  const stmtSelectByPayload = db.prepare(
+    "SELECT id FROM shares WHERE payload_hash = ? AND payload = ? AND expires_at > ? ORDER BY expires_at DESC LIMIT 1"
+  );
+  const stmtExtendExpiry = db.prepare(
+    "UPDATE shares SET expires_at = ? WHERE id = ?"
   );
   const stmtDeleteExpired = db.prepare(
     "DELETE FROM shares WHERE expires_at <= ?"
@@ -442,6 +458,34 @@ export function createShortenerServer(options = {}) {
           return;
         }
 
+        const expiresAtMs = now + ttlMs;
+        const payloadHash = createHash("sha256")
+          .update(encodedPayload, "utf-8")
+          .digest("hex");
+
+        // Deduplicate identical active payloads by reusing the existing short ID & refreshing TTL
+        const existingRow = stmtSelectByPayload.get(
+          payloadHash,
+          encodedPayload,
+          now
+        );
+        if (existingRow && typeof existingRow.id === "string") {
+          stmtExtendExpiry.run(expiresAtMs, existingRow.id);
+          sendJson(
+            req,
+            res,
+            200,
+            {
+              id: existingRow.id,
+              path: `/s/${existingRow.id}`,
+              expiresAt: new Date(expiresAtMs).toISOString(),
+            },
+            {},
+            allowedOrigin
+          );
+          return;
+        }
+
         // Prune expired rows and enforce maximum record capacity
         const activeRow = stmtCountActive.get(now);
         const activeCount = Number(activeRow?.count ?? 0);
@@ -461,12 +505,17 @@ export function createShortenerServer(options = {}) {
           }
         }
 
-        const expiresAtMs = now + ttlMs;
         let createdId = null;
         for (let attempt = 0; attempt < 8; attempt += 1) {
           const candidateId = generateShortId();
           try {
-            stmtInsert.run(candidateId, encodedPayload, now, expiresAtMs);
+            stmtInsert.run(
+              candidateId,
+              encodedPayload,
+              payloadHash,
+              now,
+              expiresAtMs
+            );
             createdId = candidateId;
             break;
           } catch (err) {

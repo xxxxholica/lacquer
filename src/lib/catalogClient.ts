@@ -1,3 +1,4 @@
+import { MAX_TOTAL_GROOVES } from "../constants/presets.ts";
 import type { CatalogCandidate, LacquerDisc, LacquerEdge, TrackNode } from "../types/lacquer";
 import type { PortableDiscV1 } from "./portableDisc.ts";
 import { isValidItunesTrackId, sanitizeHttpsUrl } from "./urlSafety.ts";
@@ -138,7 +139,7 @@ export async function searchItunesTracks(
 }
 
 /**
- * Batch-resolve up to 12 iTunes track IDs in a single Lookup API request.
+ * Batch-resolve iTunes track IDs (tracks + YouTube artwork overlays) in a single Lookup API request.
  * Returns metadata even when a track has no 30-second preview URL.
  */
 export async function lookupItunesTracks(
@@ -147,12 +148,13 @@ export async function lookupItunesTracks(
 ): Promise<Map<string, CatalogCandidate>> {
   const uniqueIds: string[] = [];
   const seen = new Set<string>();
+  const maxBatchIds = MAX_TOTAL_GROOVES * 2;
   for (const raw of trackIds) {
     const id = raw.trim();
     if (!isValidItunesTrackId(id) || seen.has(id)) continue;
     seen.add(id);
     uniqueIds.push(id);
-    if (uniqueIds.length >= 12) break;
+    if (uniqueIds.length >= maxBatchIds) break;
   }
 
   const resolved = new Map<string, CatalogCandidate>();
@@ -299,9 +301,14 @@ export async function hydratePortableDisc(
   portable: PortableDiscV1,
   signal?: AbortSignal
 ): Promise<LacquerDisc> {
-  const itunesIds = portable.n
-    .filter((t) => t.s === "i")
-    .map((t) => t.id);
+  const itunesIds = Array.from(
+    new Set([
+      ...portable.n.filter((t) => t.s === "i").map((t) => t.id),
+      ...portable.n
+        .filter((t) => t.s === "y" && Boolean(t.a))
+        .map((t) => t.a!),
+    ])
+  );
   const youtubeIds = Array.from(
     new Set(portable.n.filter((t) => t.s === "y").map((t) => t.id))
   );
@@ -351,6 +358,7 @@ export async function hydratePortableDisc(
         artworkUrl: meta?.artworkUrl ?? "",
         previewUrl: meta?.previewUrl,
         externalUrl: meta?.externalUrl,
+        ...(item.d ? { discIndex: item.d } : {}),
         isRoot,
         note,
         createdAt: nowIso,
@@ -358,6 +366,7 @@ export async function hydratePortableDisc(
     }
 
     const meta = youtubeMap.get(item.id);
+    const artworkMeta = item.a ? itunesMap.get(item.a) : undefined;
     const canonicalUrl = `https://www.youtube.com/watch?v=${item.id}`;
     return {
       id: nodeId,
@@ -365,11 +374,15 @@ export async function hydratePortableDisc(
       sourceId: item.id,
       title: meta?.title ?? `YouTube (${item.id})`,
       artist: meta?.artist ?? "YouTube (非公開または取得不可)",
-      year: meta?.year ?? "----",
+      year: artworkMeta?.year && artworkMeta.year !== "----" ? artworkMeta.year : (meta?.year ?? "----"),
       artworkUrl:
-        meta?.artworkUrl ?? `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`,
+        artworkMeta?.artworkUrl ||
+        meta?.artworkUrl ||
+        `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`,
+      ...(item.a ? { artworkSourceId: item.a } : {}),
       youtubeUrl: canonicalUrl,
       externalUrl: canonicalUrl,
+      ...(item.d ? { discIndex: item.d } : {}),
       isRoot,
       note,
       createdAt: nowIso,

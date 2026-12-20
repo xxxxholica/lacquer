@@ -29,6 +29,12 @@ import { ModalDialog } from "@/components/modals/ModalDialog";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
 import {
+  formatDiscSpineCountLabel,
+  getNodesForPlate,
+  getUsedDiscPlateIndices,
+  resolveNodeDiscIndex,
+} from "@/lib/discPlates";
+import {
   CASE_COLOR_IDS,
   CASE_COLOR_SPECS,
   COVER_STYLE_IDS,
@@ -282,7 +288,6 @@ function ProfileModalContent({
     updateDiscMeta,
   ]);
 
-  const countFormatted = String(disc.nodes.length).padStart(2, "0");
   const featuredTrack = getFeaturedTrack(disc);
   const activeFeaturedLabel = resolveFeaturedLabel(disc.featuredLabel);
   const featuredLabelText = getFeaturedLabelText(disc);
@@ -729,11 +734,11 @@ function ProfileModalContent({
               </div>
               <span className="font-mono text-[10px] text-[#666666] tabular-nums truncate">
                 {effectiveTab === "track"
-                  ? `${countFormatted} / ${MAX_DISC_GROOVES}`
+                  ? formatDiscSpineCountLabel(disc.nodes, MAX_DISC_GROOVES)
                   : effectiveTab === "pick"
                     ? featuredTrack
                       ? `♪ ${featuredTrack.title}`
-                      : `${countFormatted} / ${MAX_DISC_GROOVES}`
+                      : formatDiscSpineCountLabel(disc.nodes, MAX_DISC_GROOVES)
                     : effectiveTab === "case"
                       ? `${CASE_COLOR_SPECS[activeCaseColor].label}ケース × ${COVER_STYLE_SPECS[activeCoverStyle].label}`
                       : COVER_STYLE_SPECS[activeCoverStyle].description}
@@ -741,7 +746,7 @@ function ProfileModalContent({
             </>
           ) : (
             <h3 className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#666666] whitespace-nowrap shrink-0">
-              TRACKS — {countFormatted} / {MAX_DISC_GROOVES}
+              TRACKS — {formatDiscSpineCountLabel(disc.nodes, MAX_DISC_GROOVES)}
             </h3>
           )}
         </div>
@@ -988,7 +993,18 @@ function ProfileModalContent({
                                 </p>
                               </div>
 
-                              <div className="shrink-0 pr-2.5 flex items-center justify-center">
+                              <div className="shrink-0 pr-2.5 flex items-center justify-center gap-1.5">
+                                {getUsedDiscPlateIndices(disc.nodes).length > 1 ? (
+                                  <span
+                                    className={`font-mono text-[9px] font-bold px-1 py-0.5 border ${
+                                      selected
+                                        ? "border-white/40 text-white/85"
+                                        : "border-[#CCCCCC] text-[#666666]"
+                                    }`}
+                                  >
+                                    D{resolveNodeDiscIndex(node) + 1}
+                                  </span>
+                                ) : null}
                                 {selected ? (
                                   <Check
                                     aria-hidden="true"
@@ -1021,82 +1037,115 @@ function ProfileModalContent({
             inert={effectiveTab !== "track"}
             className="lacquer-panel-pane"
           >
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">
-              {SLOT_INDICES.map((slotIndex) => {
-                const node = disc.nodes[slotIndex];
-                const slotNumber = String(slotIndex + 1).padStart(2, "0");
+            {(() => {
+              const usedPlates = getUsedDiscPlateIndices(disc.nodes);
+              const showPlateHeaders = usedPlates.length > 1;
+              return (
+                <div className="flex flex-col gap-3.5">
+                  {usedPlates.map((plateIndex) => {
+                    const plateNodes = getNodesForPlate(disc.nodes, plateIndex);
+                    const plateCountFormatted = String(
+                      plateNodes.length
+                    ).padStart(2, "0");
+                    return (
+                      <div key={plateIndex}>
+                        {showPlateHeaders ? (
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <span className="font-mono text-[10px] font-bold tracking-widest uppercase text-[#111111]">
+                              DISC {plateIndex + 1}
+                            </span>
+                            <span className="font-mono text-[10px] text-[#666666] tabular-nums">
+                              {plateCountFormatted} / {MAX_DISC_GROOVES}
+                            </span>
+                          </div>
+                        ) : null}
+                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">
+                          {SLOT_INDICES.map((slotIndex) => {
+                            const node = plateNodes[slotIndex];
+                            const slotNumber = String(slotIndex + 1).padStart(
+                              2,
+                              "0"
+                            );
 
-                if (!node) {
-                  return (
-                    <div
-                      key={`empty-${slotNumber}`}
-                      aria-hidden="true"
-                      className="aspect-square w-full border border-dashed border-[#CCCCCC] bg-[#FAFAFA] flex items-center justify-center select-none"
-                    >
-                      <span className="font-mono text-[10px] text-[#BBBBBB] tabular-nums">
-                        {slotNumber}
-                      </span>
-                    </div>
-                  );
-                }
+                            if (!node) {
+                              return (
+                                <div
+                                  key={`empty-${plateIndex}-${slotNumber}`}
+                                  aria-hidden="true"
+                                  className="aspect-square w-full border border-dashed border-[#CCCCCC] bg-[#FAFAFA] flex items-center justify-center select-none"
+                                >
+                                  <span className="font-mono text-[10px] text-[#BBBBBB] tabular-nums">
+                                    {slotNumber}
+                                  </span>
+                                </div>
+                              );
+                            }
 
-                const safeArtworkUrl = sanitizeHttpsUrl(node.artworkUrl);
-                const isActive =
-                  selectedNodeId === node.id ||
-                  (isPlaying && playingNodeId === node.id);
+                            const safeArtworkUrl = sanitizeHttpsUrl(
+                              node.artworkUrl
+                            );
+                            const isActive =
+                              selectedNodeId === node.id ||
+                              (isPlaying && playingNodeId === node.id);
 
-                return (
-                  <button
-                    key={node.id}
-                    type="button"
-                    onClick={() => onSelectTrack(node.id)}
-                    aria-label={`${slotNumber}: ${node.title} — ${node.artist}`}
-                    title={`${node.title} — ${node.artist} (${node.year})`}
-                    className={`group relative aspect-square w-full bg-[#111111] text-left overflow-hidden cursor-pointer active:scale-[0.98] transition-[border-color,transform] duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white ${
-                      isActive
-                        ? "border-2 border-[#111111]"
-                        : "border border-[#CCCCCC] hover:border-[#111111]"
-                    }`}
-                  >
-                    {safeArtworkUrl ? (
-                      <img
-                        src={safeArtworkUrl}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        className={`w-full h-full object-cover ${getYoutubeSquareCropClass(safeArtworkUrl)}`.trim()}
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-white/60">
-                        <Disc3 className="w-6 h-6" />
+                            return (
+                              <button
+                                key={node.id}
+                                type="button"
+                                onClick={() => onSelectTrack(node.id)}
+                                aria-label={`DISC ${plateIndex + 1} ${slotNumber}: ${node.title} — ${node.artist}`}
+                                title={`${node.title} — ${node.artist} (${node.year})`}
+                                className={`group relative aspect-square w-full bg-[#111111] text-left overflow-hidden cursor-pointer active:scale-[0.98] transition-[border-color,transform] duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white ${
+                                  isActive
+                                    ? "border-2 border-[#111111]"
+                                    : "border border-[#CCCCCC] hover:border-[#111111]"
+                                }`}
+                              >
+                                {safeArtworkUrl ? (
+                                  <img
+                                    src={safeArtworkUrl}
+                                    alt=""
+                                    loading="lazy"
+                                    decoding="async"
+                                    referrerPolicy="no-referrer"
+                                    className={`w-full h-full object-cover ${getYoutubeSquareCropClass(safeArtworkUrl)}`.trim()}
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center text-white/60">
+                                    <Disc3 className="w-6 h-6" />
+                                  </div>
+                                )}
+
+                                {/* Slot Number Badge */}
+                                <span
+                                  className={`absolute top-1 left-1 px-1 py-0.5 font-mono text-[9px] leading-none tabular-nums border border-[#111111] ${
+                                    isActive
+                                      ? "bg-[#111111] text-white"
+                                      : "bg-white/90 text-[#111111]"
+                                  }`}
+                                >
+                                  {slotNumber}
+                                </span>
+
+                                {/* Bottom Gradient Caption */}
+                                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent px-1.5 pt-4 pb-1.5">
+                                  <p className="text-[10px] font-bold text-white leading-tight truncate">
+                                    {node.title}
+                                  </p>
+                                  <p className="text-[9px] text-white/80 leading-tight truncate mt-0.5">
+                                    {node.artist}
+                                  </p>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    )}
-
-                    {/* Slot Number Badge */}
-                    <span
-                      className={`absolute top-1 left-1 px-1 py-0.5 font-mono text-[9px] leading-none tabular-nums border border-[#111111] ${
-                        isActive
-                          ? "bg-[#111111] text-white"
-                          : "bg-white/90 text-[#111111]"
-                      }`}
-                    >
-                      {slotNumber}
-                    </span>
-
-                    {/* Bottom Gradient Caption */}
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent px-1.5 pt-4 pb-1.5">
-                      <p className="text-[10px] font-bold text-white leading-tight truncate">
-                        {node.title}
-                      </p>
-                      <p className="text-[9px] text-white/80 leading-tight truncate mt-0.5">
-                        {node.artist}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>

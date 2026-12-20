@@ -5,6 +5,7 @@ import type { FeaturedLabelId } from "../lib/featuredTrack";
 type SourceType = "itunes" | "youtube";
 
 export type RouteCategory = "structural" | "serendipity";
+export type DiscPlateIndex = 0 | 1 | 2;
 
 export interface TrackNode {
   id: string;
@@ -14,9 +15,13 @@ export interface TrackNode {
   artist: string;
   year: string;
   artworkUrl: string;
+  /** Optional iTunes track ID providing official square artwork for a YouTube track */
+  artworkSourceId?: string;
   previewUrl?: string;
   youtubeUrl?: string;
   externalUrl?: string;
+  /** Optional 0-based disc plate index (0 = DISC 1, 1 = DISC 2, 2 = DISC 3; omitted means 0) */
+  discIndex?: DiscPlateIndex;
   isRoot: boolean;
   note: string;
   createdAt: string;
@@ -84,6 +89,7 @@ export interface CatalogCandidate {
   artist: string;
   year: string;
   artworkUrl: string;
+  artworkSourceId?: string;
   previewUrl?: string;
   youtubeUrl?: string;
   externalUrl?: string;
