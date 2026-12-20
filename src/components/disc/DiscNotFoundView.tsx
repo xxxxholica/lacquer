@@ -39,17 +39,17 @@ export function DiscNotFoundView({
   const description =
     detailMessage ??
     (variant === "expired"
-      ? "短縮URLの保管期限（90日）を過ぎているか、存在しないリンクです。書き出したPNGジャケット画像をお持ちであれば、下からそのまま復元できます。"
+      ? "短縮URLの保管期限を過ぎています。書き出したジャケット画像があれば下から復元できます。"
       : variant === "invalid"
-        ? "URLパラメータが破損しているか、未対応の形式です。PNGジャケット画像をお持ちの場合は下から復元できます。"
-        : "URLに誤りがあるか、この端末・ギャラリーに該当する原盤が登録されていません。共有されたPNGジャケット画像をお持ちの場合は下から復元できます。");
+        ? "URLデータが破損しているか未対応の形式です。ジャケット画像があれば下から復元できます。"
+        : "該当する原盤が見つかりませんでした。ジャケット画像があれば下から復元できます。");
 
   return (
     <div className="min-h-dvh w-full flex flex-col bg-[#FAFAFA] text-[#111111]">
-      <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2.5">
+      <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2 shrink-0">
         <Link
           href="/"
-          className="font-mono text-xs font-bold tracking-wider text-[#111111] hover:underline"
+          className="inline-flex items-center font-mono text-xs font-bold leading-none tracking-wider text-[#111111] hover:underline whitespace-nowrap shrink-0"
         >
           LACQUER
         </Link>

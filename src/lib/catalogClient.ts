@@ -1,5 +1,6 @@
 import { MAX_TOTAL_GROOVES } from "../constants/presets.ts";
 import type { CatalogCandidate, LacquerDisc, LacquerEdge, TrackNode } from "../types/lacquer";
+import { createTimeoutSignal } from "./abortTimeout.ts";
 import type { PortableDiscV1 } from "./portableDisc.ts";
 import { isValidItunesTrackId, sanitizeHttpsUrl } from "./urlSafety.ts";
 import { extractYouTubeVideoId, YOUTUBE_ID_REGEX } from "./youtube.ts";
@@ -30,32 +31,6 @@ const REQUEST_TIMEOUT_MS = 8000;
 // Session-only metadata caches (never persisted to localStorage)
 const itunesTrackCache = new Map<string, CatalogCandidate>();
 const youtubeTrackCache = new Map<string, CatalogCandidate>();
-
-function createTimeoutSignal(
-  externalSignal?: AbortSignal
-): { signal: AbortSignal; cleanup: () => void } {
-  const controller = new AbortController();
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, REQUEST_TIMEOUT_MS);
-
-  const onExternalAbort = () => controller.abort();
-  if (externalSignal) {
-    if (externalSignal.aborted) {
-      controller.abort();
-    } else {
-      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
-    }
-  }
-
-  return {
-    signal: controller.signal,
-    cleanup: () => {
-      clearTimeout(timer);
-      externalSignal?.removeEventListener("abort", onExternalAbort);
-    },
-  };
-}
 
 function mapITunesItem(item: ITunesLookupItem): CatalogCandidate | null {
   if (
@@ -106,7 +81,10 @@ export async function searchItunesTracks(
     term
   )}&entity=song&country=jp&limit=10`;
 
-  const { signal, cleanup } = createTimeoutSignal(externalSignal);
+  const { signal, cleanup } = createTimeoutSignal(
+    REQUEST_TIMEOUT_MS,
+    externalSignal
+  );
   try {
     const res = await fetch(endpoint, {
       headers: { Accept: "application/json" },
@@ -177,7 +155,10 @@ export async function lookupItunesTracks(
     missing.join(",")
   )}&entity=song&country=jp`;
 
-  const { signal, cleanup } = createTimeoutSignal(options?.signal);
+  const { signal, cleanup } = createTimeoutSignal(
+    REQUEST_TIMEOUT_MS,
+    options?.signal
+  );
   try {
     const res = await fetch(endpoint, {
       headers: { Accept: "application/json" },
@@ -232,9 +213,7 @@ export async function fetchYoutubeTrack(
 
   const videoId = extractYouTubeVideoId(input);
   if (!videoId || !YOUTUBE_ID_REGEX.test(videoId)) {
-    throw new Error(
-      "有効なYouTube URL（watch?v= / youtu.be/ / shorts/）を入力してください。"
-    );
+    throw new Error("有効なYouTubeの動画URLを入力してください。");
   }
 
   if (!options?.force) {
@@ -247,7 +226,10 @@ export async function fetchYoutubeTrack(
     canonicalUrl
   )}&format=json`;
 
-  const { signal, cleanup } = createTimeoutSignal(options?.signal);
+  const { signal, cleanup } = createTimeoutSignal(
+    REQUEST_TIMEOUT_MS,
+    options?.signal
+  );
   try {
     const res = await fetch(endpoint, {
       headers: { Accept: "application/json" },

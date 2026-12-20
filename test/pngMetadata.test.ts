@@ -150,4 +150,35 @@ describe("QR image fallback decode & same-origin validation", () => {
       null
     );
   });
+
+  it("isSupportedRasterImageBytes が PNG/JPEG/WebP のみ許可し SVG/HTML を拒否する", () => {
+    assert.equal(
+      imageImportMod.isSupportedRasterImageBytes(new Uint8Array(MINIMAL_PNG)),
+      true
+    );
+    assert.equal(
+      imageImportMod.isSupportedRasterImageBytes(
+        new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])
+      ),
+      true
+    );
+    assert.equal(
+      imageImportMod.isSupportedRasterImageBytes(
+        new TextEncoder().encode("RIFF1234WEBP")
+      ),
+      true
+    );
+    assert.equal(
+      imageImportMod.isSupportedRasterImageBytes(
+        new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+      ),
+      false
+    );
+    assert.equal(
+      imageImportMod.isSupportedRasterImageBytes(
+        new TextEncoder().encode("<html><script>alert(1)</script></html>")
+      ),
+      false
+    );
+  });
 });

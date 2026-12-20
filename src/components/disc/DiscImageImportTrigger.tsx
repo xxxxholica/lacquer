@@ -18,7 +18,7 @@ interface DiscImageImportTriggerProps {
  */
 export function DiscImageImportTrigger({
   variant,
-  label = "読み込む",
+  label = "画像を開く",
 }: DiscImageImportTriggerProps) {
   const router = useRouter();
   const inputId = useId();
@@ -91,15 +91,8 @@ export function DiscImageImportTrigger({
               <ImageUp className="w-4 h-4" aria-hidden="true" />
             )}
             <span>
-              {busy ? "解析中..." : "ジャケット画像を選択またはドロップ"}
+              {busy ? "解析中" : "ジャケット画像を選択またはドロップ"}
             </span>
-          </span>
-          <span
-            className={`block text-[11px] mt-1.5 ${
-              dragging ? "text-white/80" : "text-[#666666]"
-            }`}
-          >
-            PNG埋め込み原本（無期限・サーバー不要）または画像内QRから復元
           </span>
         </label>
 

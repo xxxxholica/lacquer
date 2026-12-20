@@ -1,6 +1,10 @@
 import { decodeQR } from "qr/decode.js";
 import { isValidShortId } from "./handle.ts";
-import { extractPngITxtChunk, LACQUER_PNG_KEYWORD } from "./pngMetadata.ts";
+import {
+  extractPngITxtChunk,
+  isPngBytes,
+  LACQUER_PNG_KEYWORD,
+} from "./pngMetadata.ts";
 import {
   decodePortableDiscPayload,
   encodePortableDiscPayload,
@@ -11,6 +15,43 @@ import { resolveShortShareId } from "./shareApi.ts";
 
 const MAX_IMPORT_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
 const MAX_CANVAS_SIDE = 2400;
+const ALLOWED_IMPORT_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+]);
+
+/**
+ * Verify raster image magic bytes (PNG, JPEG, or WebP) before decoding to canvas,
+ * rejecting SVG/HTML/arbitrary payloads up front.
+ */
+export function isSupportedRasterImageBytes(bytes: Uint8Array): boolean {
+  if (isPngBytes(bytes)) return true;
+  // JPEG SOI marker: FF D8 FF
+  if (
+    bytes.byteLength >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff
+  ) {
+    return true;
+  }
+  // WebP: "RIFF" <4 bytes> "WEBP"
+  if (
+    bytes.byteLength >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return true;
+  }
+  return false;
+}
 
 export type ParsedQrTarget = {
   kind: "short-id";
@@ -136,14 +177,17 @@ async function decodeQrFromCanvasElement(
   const w = fullCanvas.width;
   const h = fullCanvas.height;
 
-  // Try targeted regions first (our exported jacket puts a compact QR in the bottom-right obi),
-  // then bottom strip, then full image.
+  // Try targeted regions first (exported jacket places QR in the bottom-left avatar slot;
+  // legacy exports used bottom-right), then bottom strip, then full image.
   const candidates: HTMLCanvasElement[] = [];
 
   if (w >= 200 && h >= 200) {
-    const cornerW = Math.round(w * 0.36);
-    const cornerH = Math.round(h * 0.36);
+    const cornerW = Math.round(w * 0.42);
+    const cornerH = Math.round(h * 0.42);
     const scale = cornerW < 420 ? 2 : 1;
+    candidates.push(
+      cropRegionToCanvas(fullCanvas, 0, h - cornerH, cornerW, cornerH, scale)
+    );
     candidates.push(
       cropRegionToCanvas(
         fullCanvas,
@@ -154,7 +198,7 @@ async function decodeQrFromCanvasElement(
         scale
       )
     );
-    const stripH = Math.round(h * 0.36);
+    const stripH = Math.round(h * 0.38);
     candidates.push(cropRegionToCanvas(fullCanvas, 0, h - stripH, w, stripH, 1));
   }
   candidates.push(fullCanvas);
@@ -240,7 +284,23 @@ export async function importDiscFromImageFile(
     };
   }
 
+  const normalizedMime = file.type.trim().toLowerCase();
+  if (normalizedMime && !ALLOWED_IMPORT_MIME_TYPES.has(normalizedMime)) {
+    return {
+      ok: false,
+      reason: "invalid-file",
+      error: "画像ファイルはPNG・JPEG・WebP形式を選択してください。",
+    };
+  }
+
   const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!isSupportedRasterImageBytes(bytes)) {
+    return {
+      ok: false,
+      reason: "invalid-file",
+      error: "画像ファイルはPNG・JPEG・WebP形式を選択してください。",
+    };
+  }
 
   // Stage 1: Embedded PNG iTXt chunk (zero server dependency)
   const embeddedJson = extractPngITxtChunk(bytes, LACQUER_PNG_KEYWORD);
@@ -305,7 +365,7 @@ export async function importDiscFromImageFile(
       ok: false,
       reason: "expired",
       error:
-        "QRコードの短縮URLは有効期限（90日）が切れています。メタデータが残っている元のPNG画像があれば復元できます。",
+        "QRコードの短縮URLは90日間の有効期限が切れています。メタデータが残っている元のPNG画像があれば復元できます。",
     };
   }
   if (resolved.status === "error") {

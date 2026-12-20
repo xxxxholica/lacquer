@@ -125,7 +125,7 @@ const LacquerDiscSchema = z
       .max(32, "ユーザー名は32文字以内で入力してください")
       .refine(
         isValidHandle,
-        "ユーザー名は半角英数字・_・-のみ（予約語不可）で指定してください"
+        "ユーザー名は半角英数字と _ - のみ、予約語以外で指定してください"
       ),
     bio: z.string().max(160).optional(),
     avatarUrl: optionalAvatarUrlSchema,
@@ -213,7 +213,7 @@ const LacquerDiscSchema = z
     if (hasAnyCycle(disc.nodes, disc.edges)) {
       ctx.addIssue({
         code: "custom",
-        message: "系譜グラフに循環参照（サイクル）が含まれています",
+        message: "系譜グラフに循環が含まれています",
       });
     }
   });
@@ -271,7 +271,7 @@ export function validateDiscObject(input: unknown): DiscValidationResult {
     if (plateRootCount > MAX_ROOT_GROOVES) {
       return {
         success: false,
-        error: `nodes: DISC ${plate + 1} の原点（ROOT）は最大${MAX_ROOT_GROOVES}曲までです`,
+        error: `nodes: DISC ${plate + 1} の原点は最大${MAX_ROOT_GROOVES}曲までです`,
       };
     }
   }

@@ -25,7 +25,6 @@ import type { CatalogDiscEntry } from "@/types/lacquer";
 interface CdJewelCaseCardProps {
   entry: CatalogDiscEntry;
   priority?: boolean;
-  onOpenProfile?: (entry: CatalogDiscEntry) => void;
   deleteMode?: boolean;
   onDelete?: (entry: CatalogDiscEntry) => void;
 }
@@ -33,7 +32,6 @@ interface CdJewelCaseCardProps {
 export function CdJewelCaseCard({
   entry,
   priority = false,
-  onOpenProfile,
   deleteMode = false,
   onDelete,
 }: CdJewelCaseCardProps) {
@@ -73,14 +71,7 @@ export function CdJewelCaseCard({
           </span>
           {subtitleLine ? (
             <span className="font-serif text-[9px] text-[#444444] [writing-mode:vertical-rl] max-h-full truncate">
-              {featuredLine ? (
-                <>
-                  <span className="[text-orientation:upright]">♪</span>{" "}
-                  {featuredLine}
-                </>
-              ) : (
-                subtitleLine
-              )}
+              {subtitleLine}
             </span>
           ) : null}
         </div>
@@ -159,23 +150,11 @@ export function CdJewelCaseCard({
 
           {/* Booklet Obi Strip: Japanese Vertical Left Obi OR Standard Bottom Obi */}
           {isVerticalObi ? (
-            deleteMode ? (
-              <div className="absolute inset-y-0 left-0 z-40 w-[30%] bg-[#FAF7F0]/95 border-r border-[#111111]/85 flex flex-col items-center overflow-hidden">
-                {verticalObiBody}
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onOpenProfile?.(entry)}
-                aria-haspopup="dialog"
-                aria-label={`@${disc.username} のCD情報を開く`}
-                className="absolute inset-y-0 left-0 z-40 w-[30%] bg-[#FAF7F0]/95 hover:bg-[#FAF7F0] border-r border-[#111111]/85 flex flex-col items-center overflow-hidden cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111]"
-              >
-                {verticalObiBody}
-              </button>
-            )
-          ) : deleteMode ? (
-            <div className="relative z-40 mt-auto w-full text-left bg-white/94 border-t border-[#111111]/85 px-2.5 py-2 flex items-center gap-2.5">
+            <div className="pointer-events-none absolute inset-y-0 left-0 z-40 w-[30%] bg-[#FAF7F0]/95 border-r border-[#111111]/85 flex flex-col items-center overflow-hidden">
+              {verticalObiBody}
+            </div>
+          ) : (
+            <div className="pointer-events-none relative z-40 mt-auto w-full text-left bg-white/94 border-t border-[#111111]/85 px-2.5 py-2 flex items-center gap-2.5">
               <UserAvatar
                 username={disc.username}
                 avatarUrl={disc.avatarUrl}
@@ -189,37 +168,11 @@ export function CdJewelCaseCard({
                 </span>
                 {subtitleLine ? (
                   <span className="block text-[11px] text-[#444444] leading-snug truncate mt-0.5">
-                    {featuredLine ? `♪ ${featuredLine}` : subtitleLine}
+                    {subtitleLine}
                   </span>
                 ) : null}
               </span>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onOpenProfile?.(entry)}
-              aria-haspopup="dialog"
-              aria-label={`@${disc.username} のCD情報を開く`}
-              className="relative z-40 mt-auto w-full text-left bg-white/94 hover:bg-white border-t border-[#111111]/85 px-2.5 py-2 flex items-center gap-2.5 cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111]"
-            >
-              <UserAvatar
-                username={disc.username}
-                avatarUrl={disc.avatarUrl}
-                sizeClass="w-9 h-9"
-                decorative={true}
-                priority={priority}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block font-mono text-xs font-bold text-[#111111] truncate">
-                  @{disc.username}
-                </span>
-                {subtitleLine ? (
-                  <span className="block text-[11px] text-[#444444] leading-snug truncate mt-0.5">
-                    {featuredLine ? `♪ ${featuredLine}` : subtitleLine}
-                  </span>
-                ) : null}
-              </span>
-            </button>
           )}
 
           {/* Hinge-Crease Vertical Refraction Seam */}

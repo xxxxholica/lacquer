@@ -57,17 +57,6 @@ export function getFeaturedTrack(
 }
 
 /**
- * Check whether a given node ID is currently the disc's featured track.
- */
-export function isFeaturedTrack(
-  disc: Pick<LacquerDisc, "nodes" | "featuredNodeId">,
-  nodeId: string
-): boolean {
-  const featured = getFeaturedTrack(disc);
-  return featured !== null && featured.id === nodeId;
-}
-
-/**
  * Format the featured track as a single compact display line ("Title — Artist").
  */
 export function formatFeaturedTrackLine(

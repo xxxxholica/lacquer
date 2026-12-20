@@ -39,17 +39,17 @@ export function getYoutubeSquareCropClass(url: string | undefined): string {
   return isYoutubeLetterboxedThumbnail(url) ? "scale-[1.35]" : "";
 }
 
-/**
- * Extract an 11-character YouTube video ID from standard watch, short, shorts,
- * embed, or YouTube Music URLs (or a raw 11-char video ID).
- */
-export function extractYouTubeVideoId(input: string): string | null {
-  const trimmed = input.trim();
-  if (!trimmed) return null;
+const YOUTUBE_URL_HOSTS = new Set([
+  "youtu.be",
+  "youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "youtube-nocookie.com",
+]);
 
-  if (YOUTUBE_ID_REGEX.test(trimmed)) {
-    return trimmed;
-  }
+function parseYouTubeUrl(input: string): URL | null {
+  const trimmed = input.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
 
   let parsed: URL;
   try {
@@ -67,37 +67,64 @@ export function extractYouTubeVideoId(input: string): string | null {
   }
 
   const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
+  return YOUTUBE_URL_HOSTS.has(host) ? parsed : null;
+}
+
+/**
+ * Detect whether an input string is a YouTube URL (without matching plain
+ * search keywords like "youtube" or 11-character song titles).
+ */
+export function isYouTubeUrlInput(input: string): boolean {
+  return parseYouTubeUrl(input) !== null;
+}
+
+/**
+ * Extract an 11-character YouTube video ID strictly from a YouTube URL.
+ */
+export function extractYouTubeUrlVideoId(input: string): string | null {
+  const parsed = parseYouTubeUrl(input);
+  if (!parsed) return null;
+
+  const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
 
   if (host === "youtu.be") {
     const id = parsed.pathname.split("/").filter(Boolean)[0] ?? "";
     return YOUTUBE_ID_REGEX.test(id) ? id : null;
   }
 
-  if (
-    host === "youtube.com" ||
-    host === "m.youtube.com" ||
-    host === "music.youtube.com" ||
-    host === "youtube-nocookie.com"
-  ) {
-    const vParam = parsed.searchParams.get("v");
-    if (vParam && YOUTUBE_ID_REGEX.test(vParam)) {
-      return vParam;
-    }
+  const vParam = parsed.searchParams.get("v");
+  if (vParam && YOUTUBE_ID_REGEX.test(vParam)) {
+    return vParam;
+  }
 
-    const segments = parsed.pathname.split("/").filter(Boolean);
-    if (
-      segments.length >= 2 &&
-      (segments[0] === "shorts" ||
-        segments[0] === "embed" ||
-        segments[0] === "live" ||
-        segments[0] === "v")
-    ) {
-      const candidate = segments[1];
-      return YOUTUBE_ID_REGEX.test(candidate) ? candidate : null;
-    }
+  const segments = parsed.pathname.split("/").filter(Boolean);
+  if (
+    segments.length >= 2 &&
+    (segments[0] === "shorts" ||
+      segments[0] === "embed" ||
+      segments[0] === "live" ||
+      segments[0] === "v")
+  ) {
+    const candidate = segments[1];
+    return YOUTUBE_ID_REGEX.test(candidate) ? candidate : null;
   }
 
   return null;
+}
+
+/**
+ * Extract an 11-character YouTube video ID from standard watch, short, shorts,
+ * embed, or YouTube Music URLs (or a raw 11-char video ID).
+ */
+export function extractYouTubeVideoId(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  if (YOUTUBE_ID_REGEX.test(trimmed)) {
+    return trimmed;
+  }
+
+  return extractYouTubeUrlVideoId(trimmed);
 }
 
 export interface YTPlayerInstance {

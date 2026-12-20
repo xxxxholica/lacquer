@@ -1,12 +1,4 @@
 import { create } from "zustand";
-import type { EdgeIconId } from "@/lib/edgeIcon";
-
-interface TransitionOverlayState {
-  fromTitle: string;
-  toTitle: string;
-  icon?: EdgeIconId;
-  note: string;
-}
 
 interface PlayerStoreState {
   playingNodeId: string | null;
@@ -15,12 +7,8 @@ interface PlayerStoreState {
   duration: number;
   seekTarget: { time: number; seq: number } | null;
   mediaError: string | null;
-  transitionOverlay: TransitionOverlayState | null;
 
-  startNodePlayback: (
-    nodeId: string,
-    transition?: TransitionOverlayState
-  ) => void;
+  startNodePlayback: (nodeId: string) => void;
   togglePlay: (targetNodeId: string) => void;
   pausePlayback: () => void;
   stopPlayback: () => void;
@@ -28,7 +16,6 @@ interface PlayerStoreState {
   reportProgress: (currentTime: number, duration: number) => void;
   requestSeek: (time: number) => void;
   setMediaError: (message: string | null) => void;
-  dismissTransitionOverlay: () => void;
 }
 
 let seekSeq = 0;
@@ -40,9 +27,8 @@ export const usePlayerStore = create<PlayerStoreState>((set, get) => ({
   duration: 0,
   seekTarget: null,
   mediaError: null,
-  transitionOverlay: null,
 
-  startNodePlayback: (nodeId, transition) => {
+  startNodePlayback: (nodeId) => {
     set({
       playingNodeId: nodeId,
       isPlaying: true,
@@ -50,7 +36,6 @@ export const usePlayerStore = create<PlayerStoreState>((set, get) => ({
       duration: 0,
       seekTarget: null,
       mediaError: null,
-      transitionOverlay: transition ?? null,
     });
   },
 
@@ -99,6 +84,4 @@ export const usePlayerStore = create<PlayerStoreState>((set, get) => ({
   },
 
   setMediaError: (message) => set({ mediaError: message }),
-
-  dismissTransitionOverlay: () => set({ transitionOverlay: null }),
 }));

@@ -11,13 +11,14 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Check,
   Download,
   Eject,
   FastForward,
+  Link2,
   Loader2,
   Pause,
   Play,
-  RefreshCw,
   Rewind,
 } from "lucide-react";
 import {
@@ -115,7 +116,6 @@ function ShareCdShowcase({
   const [exportingPng, setExportingPng] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [shortResult, setShortResult] = useState<ShortShareResult | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
 
   const router = useRouter();
   const sceneRef = useRef<HTMLDivElement | null>(null);
@@ -144,8 +144,7 @@ function ShareCdShowcase({
   const lastAnnouncementRef = useRef("");
 
   const portableDisc = useMemo(() => toPortableDisc(disc), [disc]);
-  const portableKey = useMemo(() => JSON.stringify(portableDisc), [portableDisc]);
-  const requestKey = `${portableKey}::${retryCount}`;
+  const requestKey = useMemo(() => JSON.stringify(portableDisc), [portableDisc]);
   const shortState =
     shortResult && shortResult.key === requestKey
       ? shortResult
@@ -209,7 +208,6 @@ function ShareCdShowcase({
 
   const shortUrl =
     shortState.status === "ready" ? shortState.record.url : null;
-  const displayUrl = shortUrl ? shortUrl.replace(/^https?:\/\//, "") : "";
   const qrModel = useMemo(
     () => (shortUrl ? buildQrSvgModel(shortUrl, "Q") : null),
     [shortUrl]
@@ -553,13 +551,9 @@ function ShareCdShowcase({
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 5000);
 
-      if (exported.qrIncluded) {
-        showTemporaryNotice("PNG保存完了（JSON原本＋短縮URL QR入り）");
-      } else {
-        showTemporaryNotice(
-          "PNG原本を保存しました（短縮URLサーバー未接続のためQRなし）"
-        );
-      }
+      showTemporaryNotice(
+        "PNGを保存しました ・ トップから画像を開いて復元できます"
+      );
     } catch (err) {
       showTemporaryNotice(
         err instanceof Error ? err.message : "PNG画像の書き出しに失敗しました"
@@ -574,7 +568,6 @@ function ShareCdShowcase({
       <HeaderBar
         username={disc.username}
         avatarUrl={disc.avatarUrl}
-        featuredTrackLabel={featuredLine}
         activeView="qr"
         readOnly={true}
         routeRef={routeRef}
@@ -637,8 +630,60 @@ function ShareCdShowcase({
           lastDragAtRef.current = performance.now();
           applyTransform(angleRef.current.rx, angleRef.current.ry, false);
         }}
-        className="[--cd-w:max(120px,min(540px,84vw,calc(100dvh-290px)))] sm:[--cd-w:max(120px,min(540px,80vw,calc(100dvh-320px)))] [@media(max-height:480px)]:[--cd-w:max(120px,min(540px,60vw,calc(100dvh-210px)))] relative z-0 isolate flex-1 min-h-0 lacquer-grid-bg px-4 pt-4 pb-16 sm:px-8 sm:pt-6 sm:pb-20 flex flex-col items-center justify-center overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing"
+        className="[--cd-w:max(120px,min(520px,84vw,calc(100dvh-310px)))] sm:[--cd-w:max(120px,min(520px,78vw,calc(100dvh-330px)))] [@media(max-height:480px)]:[--cd-w:max(120px,min(520px,58vw,calc(100dvh-210px)))] relative z-0 isolate flex-1 min-h-0 lacquer-grid-bg px-4 pt-12 pb-24 sm:px-8 sm:pt-14 sm:pb-24 [@media(max-height:480px)]:pt-11 [@media(max-height:480px)]:pb-16 flex flex-col items-center justify-center overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing"
       >
+        {/* Top-Right Share Actions: [URLコピー | PNG保存] */}
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
+          className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 z-20 inline-grid grid-cols-2 gap-1.5 cursor-auto"
+        >
+          <button
+            type="button"
+            onClick={() => void handleCopyUrl()}
+            aria-label={
+              copyState === "copied"
+                ? "共有URLをコピーしました"
+                : "共有URLをコピー"
+            }
+            title={shortUrl ? `${shortUrl} ・ 90日間有効` : "共有URLをコピー"}
+            className={`w-full h-8 px-2.5 border shadow-[2px_2px_0px_#111111] inline-flex items-center justify-center gap-1.5 font-mono text-[10.5px] sm:text-[11px] font-bold tracking-wide whitespace-nowrap cursor-pointer transition-colors active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+              copyState === "error"
+                ? "border-[#DC2626] bg-white text-[#DC2626]"
+                : copyState === "copied"
+                  ? "border-[#111111] bg-[#111111] text-white"
+                  : "border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white"
+            }`}
+          >
+            {copyState === "copied" ? (
+              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Link2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>
+              {copyState === "copied"
+                ? "コピー完了"
+                : copyState === "error"
+                  ? "失敗"
+                  : "URLコピー"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={exportingPng}
+            onClick={() => void handleExportPng()}
+            title="ジャケットPNGを保存"
+            className="w-full h-8 px-2.5 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] disabled:opacity-60 shadow-[2px_2px_0px_#111111] inline-flex items-center justify-center gap-1.5 font-mono text-[10.5px] sm:text-[11px] font-bold tracking-wide whitespace-nowrap cursor-pointer transition-colors active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+          >
+            {exportingPng ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+            ) : (
+              <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>{exportingPng ? "書き出し中" : "PNG保存"}</span>
+          </button>
+        </div>
         <div ref={sceneRef} className="lacquer-cd3d-scene w-[var(--cd-w)]">
           <div
             ref={boxRef}
@@ -752,16 +797,7 @@ function ShareCdShowcase({
                           @{disc.username}
                         </span>
                         <span className="font-serif text-[10px] sm:text-xs text-[#444444] [writing-mode:vertical-rl] max-h-full truncate">
-                          {featuredLine ? (
-                            <>
-                              <span className="[text-orientation:upright]">
-                                ♪
-                              </span>{" "}
-                              {featuredLine}
-                            </>
-                          ) : (
-                            subtitleLine
-                          )}
+                          {subtitleLine}
                         </span>
                       </div>
                       <UserAvatar
@@ -785,7 +821,7 @@ function ShareCdShowcase({
                         @{disc.username}
                       </p>
                       <p className="text-[11px] sm:text-xs text-[#444444] leading-snug truncate mt-0.5">
-                        {featuredLine ? `♪ ${featuredLine}` : subtitleLine}
+                        {subtitleLine}
                       </p>
                     </div>
                   </div>
@@ -862,7 +898,7 @@ function ShareCdShowcase({
                             SHORT URL OFFLINE
                           </span>
                           <span className="text-[9px] leading-snug text-[#666666]">
-                            PNG保存でJSON原本を書き出せます
+                            PNG保存から共有できます
                           </span>
                         </>
                       )}
@@ -932,92 +968,55 @@ function ShareCdShowcase({
           className="lacquer-cd3d-shadow mt-6 sm:mt-8 [@media(max-height:480px)]:mt-3 w-[calc(var(--cd-w)*0.74)] h-4"
         />
 
-        {/* On-Canvas Short URL Label / Fallback Copy */}
+        {/* On-Canvas Guide Only beneath Floating CD */}
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
-          className="relative z-20 mt-4 sm:mt-5 [@media(max-height:480px)]:mt-1 max-w-full flex flex-col items-center gap-1 cursor-auto"
+          className="relative z-20 mt-4 sm:mt-5 [@media(max-height:480px)]:mt-1 max-w-full flex flex-col items-center cursor-auto"
         >
-          {shortState.status === "ready" ? (
-            <button
-              type="button"
-              onClick={handleCopyUrl}
-              aria-label={`短縮共有URLをコピー (${displayUrl})`}
-              title={`${shortUrl} (有効期限: 90日)`}
-              className="group max-w-full min-h-8 px-1.5 flex items-center gap-2 font-mono text-[11px] sm:text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
-            >
-              <span className="truncate text-[#444444] group-hover:text-[#111111] transition-colors">
-                {displayUrl}
-              </span>
-              <span
-                className={`shrink-0 font-bold tracking-wider underline-offset-2 group-hover:underline ${
-                  copyState === "error" ? "text-[#DC2626]" : "text-[#111111]"
-                }`}
-              >
-                [
-                {copyState === "copied"
-                  ? "COPIED"
-                  : copyState === "error"
-                    ? "FAILED"
-                    : "COPY"}
-                ]
-              </span>
-            </button>
-          ) : shortState.status === "loading" ? (
-            <p className="min-h-8 px-1.5 flex items-center font-mono text-[11px] text-[#666666]">
-              短縮URLを発行中...
-            </p>
-          ) : (
-            <div className="min-h-8 flex flex-wrap items-center justify-center gap-2 font-mono text-[11px]">
-              <button
-                type="button"
-                onClick={() => setRetryCount((c) => c + 1)}
-                className="inline-flex items-center gap-1 text-[#444444] hover:text-[#111111] underline underline-offset-2"
-              >
-                <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                <span>短縮URLを再試行</span>
-              </button>
-              <span aria-hidden="true" className="text-[#CCCCCC]">
-                |
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyUrl}
-                className="font-bold text-[#111111] hover:underline underline-offset-2"
-              >
-                [
-                {copyState === "copied"
-                  ? "COPIED"
-                  : copyState === "error"
-                    ? "FAILED"
-                    : "直接URLをコピー"}
-                ]
-              </button>
-            </div>
-          )}
-
           {exportNotice ? (
             <p className="px-2.5 py-1 bg-[#111111] text-white font-mono text-[10px] tracking-wider">
               {exportNotice}
             </p>
-          ) : null}
+          ) : (
+            <p className="text-[11px] text-[#767676] [@media(max-height:480px)]:hidden">
+              ドラッグで回転 ・ タップで表裏を切替
+            </p>
+          )}
 
           <span role="status" aria-live="polite" className="sr-only">
             {statusMessage}
           </span>
         </div>
 
-        {/* On-Canvas Controls: [Play/Pause | RW | FF | Eject] + [PNG保存] */}
+        {/* Bottom-Center CD Player Transport Deck: [RW | Play/Pause | FF | Eject] */}
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
-          className="absolute bottom-5 sm:bottom-7 [@media(max-height:480px)]:bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 max-w-[calc(100%-2rem)]"
+          className="absolute bottom-5 sm:bottom-7 [@media(max-height:480px)]:bottom-3 left-1/2 -translate-x-1/2 z-20 cursor-auto"
         >
           <div
             role="toolbar"
             aria-label="3D CDコントロール"
-            className="inline-flex items-center border border-[#111111] bg-white shadow-[3px_3px_0px_#111111]"
+            className="h-11 inline-flex items-center bg-white shadow-[3px_3px_0px_#111111]"
           >
+            <button
+              type="button"
+              onPointerDown={(e) => handleShuttlePointerDown(-1, e)}
+              onPointerUp={handleShuttlePointerUp}
+              onPointerCancel={handleShuttlePointerCancel}
+              onKeyDown={(e) => handleShuttleKeyDown(-1, e)}
+              aria-label="早戻し回転"
+              title="クリックで反転 / 長押しで早戻し"
+              className={`w-11 h-11 aspect-square border border-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors active:scale-[0.96] focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111] ${
+                shuttleDir === -1
+                  ? "bg-[#111111] text-white"
+                  : "bg-white text-[#111111] hover:bg-[#F0F0F0]"
+              }`}
+            >
+              <Rewind className="w-4 h-4" aria-hidden="true" />
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -1030,10 +1029,10 @@ function ShareCdShowcase({
                 isAutoRotating ? "自動回転を一時停止" : "自動回転を再生"
               }
               title={isAutoRotating ? "一時停止" : "再生"}
-              className={`w-10 h-9 inline-flex items-center justify-center transition-colors active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111] ${
+              className={`w-11 h-11 aspect-square -ml-px border border-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors active:scale-[0.96] focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111] ${
                 isAutoRotating
-                  ? "bg-[#DC2626] text-white hover:bg-[#B91C1C]"
-                  : "bg-[#15803D] text-white hover:bg-[#166534]"
+                  ? "bg-[#111111] text-white hover:bg-[#333333]"
+                  : "bg-white text-[#111111] hover:bg-[#F0F0F0]"
               }`}
             >
               {isAutoRotating ? (
@@ -1045,33 +1044,16 @@ function ShareCdShowcase({
 
             <button
               type="button"
-              onPointerDown={(e) => handleShuttlePointerDown(-1, e)}
-              onPointerUp={handleShuttlePointerUp}
-              onPointerCancel={handleShuttlePointerCancel}
-              onKeyDown={(e) => handleShuttleKeyDown(-1, e)}
-              aria-label="早戻し回転"
-              title="クリックで反転 / 長押しで早戻し"
-              className={`w-10 h-9 border-l border-[#111111] inline-flex items-center justify-center transition-colors active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111] ${
-                shuttleDir === -1
-                  ? "bg-[#111111] text-white"
-                  : "bg-white text-[#111111] hover:bg-[#F5F5F5]"
-              }`}
-            >
-              <Rewind className="w-4 h-4" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
               onPointerDown={(e) => handleShuttlePointerDown(1, e)}
               onPointerUp={handleShuttlePointerUp}
               onPointerCancel={handleShuttlePointerCancel}
               onKeyDown={(e) => handleShuttleKeyDown(1, e)}
               aria-label="早送り回転"
               title="クリックで反転 / 長押しで早送り"
-              className={`w-10 h-9 border-l border-[#111111] inline-flex items-center justify-center transition-colors active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111] ${
+              className={`w-11 h-11 aspect-square -ml-px border border-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors active:scale-[0.96] focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111] ${
                 shuttleDir === 1
                   ? "bg-[#111111] text-white"
-                  : "bg-white text-[#111111] hover:bg-[#F5F5F5]"
+                  : "bg-white text-[#111111] hover:bg-[#F0F0F0]"
               }`}
             >
               <FastForward className="w-4 h-4" aria-hidden="true" />
@@ -1080,28 +1062,13 @@ function ShareCdShowcase({
             <Link
               href={backHref}
               onClick={handleEject}
-              aria-label={`元のページへ戻る (@${disc.username})`}
-              title="EJECT / 元のページへ戻る"
-              className="w-10 h-9 border-l border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white inline-flex items-center justify-center transition-colors active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111]"
+              aria-label={`@${disc.username} の盤面へ戻る`}
+              title="盤面へ戻る"
+              className="w-11 h-11 aspect-square -ml-px border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white inline-flex items-center justify-center transition-colors active:scale-[0.96] focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111]"
             >
               <Eject className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>
-
-          <button
-            type="button"
-            disabled={exportingPng}
-            onClick={() => void handleExportPng()}
-            title="QRコードとJSON原本を埋め込んだジャケットPNGを保存"
-            className="h-9 px-3 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] disabled:opacity-60 shadow-[3px_3px_0px_#111111] inline-flex items-center justify-center gap-1.5 font-mono text-[11px] font-bold tracking-wider whitespace-nowrap shrink-0 transition-colors active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
-          >
-            {exportingPng ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-            <span>{exportingPng ? "書き出し中" : "PNG保存"}</span>
-          </button>
         </div>
       </main>
     </div>

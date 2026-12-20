@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Bookmark, BookmarkCheck } from "lucide-react";
+import { ArrowLeft, Bookmark, BookmarkCheck, ChevronDown } from "lucide-react";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
   formatDiscHref,
@@ -21,7 +21,6 @@ type HeaderView = "cd" | "qr";
 interface HeaderBarProps {
   username: string;
   avatarUrl?: string;
-  featuredTrackLabel?: string;
   /** Viewing someone else's disc */
   readOnly: boolean;
   activeView: HeaderView;
@@ -41,7 +40,6 @@ interface HeaderBarProps {
 export function HeaderBar({
   username,
   avatarUrl,
-  featuredTrackLabel,
   readOnly,
   activeView,
   routeRef,
@@ -68,12 +66,10 @@ export function HeaderBar({
       ? formatSharedDiscProfilePath(sharedPayload)
       : formatProfileModalPath(username);
 
-  const featuredText = featuredTrackLabel?.trim() ?? "";
-
-  const triggerClass = `group px-1.5 py-0.5 border inline-flex items-center gap-1.5 min-w-0 max-w-full text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+  const triggerClass = `group h-7 px-1.5 border border-[#111111] inline-flex items-center gap-1.5 min-w-0 max-w-full overflow-hidden text-left cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
     isProfileOpen
-      ? "border-[#111111] bg-[#111111] text-white"
-      : "border-transparent hover:border-[#111111] bg-white text-[#111111]"
+      ? "bg-[#111111] text-white"
+      : "bg-white text-[#111111] hover:bg-[#F5F5F5]"
   }`;
 
   const triggerContent = (
@@ -81,24 +77,20 @@ export function HeaderBar({
       <UserAvatar
         username={username}
         avatarUrl={avatarUrl}
-        sizeClass="w-5 h-5"
+        sizeClass="w-4 h-4 sm:w-5 sm:h-5"
         decorative={true}
       />
-      <span className="font-mono text-xs font-bold tracking-wider whitespace-nowrap shrink-0">
+      <span className="font-mono text-xs font-bold tracking-wider truncate min-w-0">
         @{username}
       </span>
-      {featuredText ? (
-        <span
-          className={`hidden md:block min-w-0 truncate text-[11px] ${
-            isProfileOpen ? "text-white/75" : "text-[#666666]"
-          }`}
-        >
-          <span aria-hidden="true" className="mr-1.5">
-            ♪
-          </span>
-          {featuredText}
-        </span>
-      ) : null}
+      <ChevronDown
+        aria-hidden="true"
+        className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 transition-transform ${
+          isProfileOpen
+            ? "rotate-180 text-white/80"
+            : "text-[#666666] group-hover:text-[#111111]"
+        }`}
+      />
     </>
   );
 
@@ -107,19 +99,18 @@ export function HeaderBar({
     : `@${username} のCD情報・装丁を開く`;
 
   return (
-    <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2.5 relative shrink-0 z-40">
-      {/* Left: Brand + Profile trigger (@user — bio) */}
-      <div className="flex items-center gap-2 min-w-0 flex-1">
+    <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2 relative shrink-0 z-40">
+      {/* Left: Square Back Trigger + Profile Trigger (@user) */}
+      <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
         <Link
           href="/"
-          className="font-mono text-xs font-bold tracking-wider text-[#111111] hover:underline whitespace-nowrap shrink-0"
+          aria-label="トップへ戻る"
+          title="トップへ戻る"
+          className="w-7 h-7 aspect-square shrink-0 border border-[#111111] bg-white hover:bg-[#111111] text-[#111111] hover:text-white inline-flex items-center justify-center transition-colors active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
         >
-          LACQUER
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
         </Link>
-        <span aria-hidden="true" className="font-mono text-xs text-[#888888] shrink-0">
-          /
-        </span>
-        <h1 className="min-w-0 flex items-center">
+        <h1 className="min-w-0 flex items-center overflow-hidden">
           {onOpenProfile ? (
             <button
               type="button"
@@ -127,7 +118,6 @@ export function HeaderBar({
               aria-haspopup="dialog"
               aria-expanded={isProfileOpen}
               aria-label={profileLabel}
-              title={featuredText ? `♪ ${featuredText}` : undefined}
               className={triggerClass}
             >
               {triggerContent}
@@ -136,7 +126,6 @@ export function HeaderBar({
             <Link
               href={profileLinkHref}
               aria-label={profileLabel}
-              title={featuredText ? `♪ ${featuredText}` : undefined}
               className={triggerClass}
             >
               {triggerContent}
@@ -146,18 +135,23 @@ export function HeaderBar({
       </div>
 
       {/* Right: Optional Save to SAVED + CD / QR view switch */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {onToggleSave ? (
           <>
             <button
               type="button"
               onClick={onToggleSave}
+              aria-label={
+                isSaved
+                  ? "保存済み・SAVEDから外す"
+                  : "このCDをSAVEDに保存"
+              }
               title={
                 isSaved
-                  ? "SAVEDに保存済み（クリックで外す）"
+                  ? "SAVEDから外す"
                   : "このCDをSAVEDにローカル保存"
               }
-              className={`h-7 min-w-7 px-2 border border-[#111111] inline-flex items-center justify-center gap-1.5 text-[11px] font-bold tracking-wider whitespace-nowrap transition-colors active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+              className={`w-7 h-7 aspect-square shrink-0 border border-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
                 isSaved
                   ? "bg-[#111111] text-white hover:bg-[#333333]"
                   : "bg-white text-[#111111] hover:bg-[#111111] hover:text-white"
@@ -168,7 +162,6 @@ export function HeaderBar({
               ) : (
                 <Bookmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               )}
-              <span>{isSaved ? "保存済み" : "保存"}</span>
             </button>
             <span role="status" aria-live="polite" className="sr-only">
               {saveStatusMessage}
@@ -178,11 +171,11 @@ export function HeaderBar({
 
         <nav
           aria-label="表示切り替え"
-          className="inline-flex items-stretch border border-[#111111] shrink-0 font-mono text-[11px] font-bold tracking-wider"
+          className="inline-flex items-center shrink-0 font-mono text-[11px] font-bold tracking-wide"
         >
           {(
             [
-              { view: "cd", href: cdPath, label: "CD", aria: "系譜マップ（CD）を表示" },
+              { view: "cd", href: cdPath, label: "CD", aria: "CDの系譜マップを表示" },
               { view: "qr", href: qrPath, label: "QR", aria: "共有QRカードを表示" },
             ] as const
           ).map(({ view, href, label, aria }, i) => {
@@ -193,8 +186,8 @@ export function HeaderBar({
                 href={href}
                 aria-label={aria}
                 aria-current={active ? "page" : undefined}
-                className={`px-2.5 h-7 inline-flex items-center justify-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111] ${
-                  i > 0 ? "border-l border-[#111111]" : ""
+                className={`w-7 h-7 aspect-square shrink-0 border border-[#111111] inline-flex items-center justify-center leading-none transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111] ${
+                  i > 0 ? "-ml-px" : ""
                 } ${
                   active
                     ? "bg-[#111111] text-white"

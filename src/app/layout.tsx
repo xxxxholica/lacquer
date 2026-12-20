@@ -15,9 +15,9 @@ const notoSansJp = Noto_Sans_JP({
 });
 
 export const metadata: Metadata = {
-  title: 'LACQUER — 12" Master Disc & Context Player',
+  title: "LACQUER｜辿ってきた音の系譜をCDに刻む",
   description:
-    "この曲が好きになったのは、あの曲があったから。12曲の系譜を最大3枚組のCDで残し、共有するアーカイブ。",
+    "この曲が好きになったのは、あの曲があったから。辿ってきた音の系譜をCDに刻み、共有する。",
 };
 
 export const viewport: Viewport = {

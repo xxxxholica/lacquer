@@ -106,6 +106,16 @@ export function isValidLocalDiscId(value: string): boolean {
 }
 
 /**
+ * Generate a short random identifier with the given prefix (e.g. `disc_a1b2c3d4`).
+ */
+export function generatePrefixedId(prefix: string): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
  * Build the static `/disc?new=1` path for a fresh unsaved draft disc.
  */
 export function formatNewDiscPath(): string {

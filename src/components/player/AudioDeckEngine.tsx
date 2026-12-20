@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { lookupItunesPreviewUrl } from "@/lib/catalogClient";
-import { advanceToNextBranch } from "@/lib/playbackActions";
 import { isValidItunesTrackId, sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
@@ -94,12 +93,14 @@ export function AudioDeckEngine() {
       }
 
       if (isPlaying) {
-        const playPromise = audio.play();
-        if (playPromise !== undefined) {
-          playPromise.catch(() => {
-            setPlayingState(false);
-            setMediaError(AUTOPLAY_BLOCKED_MESSAGE);
-          });
+        if (audio.paused) {
+          const playPromise = audio.play();
+          if (playPromise !== undefined) {
+            playPromise.catch(() => {
+              setPlayingState(false);
+              setMediaError(AUTOPLAY_BLOCKED_MESSAGE);
+            });
+          }
         }
       } else {
         audio.pause();
@@ -220,10 +221,7 @@ export function AudioDeckEngine() {
         reportProgress(el.currentTime, el.duration || 30);
       }}
       onEnded={() => {
-        const currentId = usePlayerStore.getState().playingNodeId;
-        if (currentId) {
-          advanceToNextBranch(currentId);
-        }
+        setPlayingState(false);
       }}
       onError={() => {
         if (!loadedPreviewUrlRef.current) return;

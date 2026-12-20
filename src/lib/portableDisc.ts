@@ -403,7 +403,7 @@ export function validatePortableDisc(input: unknown): PortableValidationResult {
     if (rootsPerPlate[p] > MAX_PORTABLE_ROOTS) {
       return {
         success: false,
-        error: `DISC ${p + 1} の原点（ROOT）は最大${MAX_PORTABLE_ROOTS}曲までです`,
+        error: `DISC ${p + 1} の原点は最大${MAX_PORTABLE_ROOTS}曲までです`,
       };
     }
   }

@@ -111,22 +111,6 @@ describe("avatar URL & preset validation", () => {
       undefined
     );
   });
-
-  it("isAllowedAvatarMimeType がラスター画像のみ許可し SVG/HTML を拒否する", () => {
-    assert.equal(urlSafetyMod.isAllowedAvatarMimeType("image/png"), true);
-    assert.equal(urlSafetyMod.isAllowedAvatarMimeType("image/jpeg"), true);
-    assert.equal(urlSafetyMod.isAllowedAvatarMimeType("image/webp"), true);
-    assert.equal(urlSafetyMod.isAllowedAvatarMimeType("image/gif"), true);
-    assert.equal(urlSafetyMod.isAllowedAvatarMimeType(" image/PNG "), true);
-
-    assert.equal(urlSafetyMod.isAllowedAvatarMimeType("image/svg+xml"), false);
-    assert.equal(urlSafetyMod.isAllowedAvatarMimeType("text/html"), false);
-    assert.equal(
-      urlSafetyMod.isAllowedAvatarMimeType("application/octet-stream"),
-      false
-    );
-    assert.equal(urlSafetyMod.isAllowedAvatarMimeType(""), false);
-  });
 });
 
 describe("youtube URL & DAG security validation", () => {
@@ -155,6 +139,47 @@ describe("youtube URL & DAG security validation", () => {
       null
     );
     assert.equal(youtubeMod.extractYouTubeVideoId(""), null);
+  });
+
+  it("extractYouTubeUrlVideoId と isYouTubeUrlInput がURLのみ判定し11文字の一般単語を誤爆しない", () => {
+    assert.equal(
+      youtubeMod.extractYouTubeUrlVideoId(
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+      ),
+      "dQw4w9WgXcQ"
+    );
+    assert.equal(
+      youtubeMod.extractYouTubeUrlVideoId("youtu.be/dQw4w9WgXcQ"),
+      "dQw4w9WgXcQ"
+    );
+    assert.equal(
+      youtubeMod.extractYouTubeUrlVideoId(
+        "https://music.youtube.com/watch?v=dQw4w9WgXcQ"
+      ),
+      "dQw4w9WgXcQ"
+    );
+    assert.equal(
+      youtubeMod.isYouTubeUrlInput("https://www.youtube.com/watch?v=broken"),
+      true
+    );
+    assert.equal(
+      youtubeMod.extractYouTubeUrlVideoId(
+        "https://www.youtube.com/watch?v=broken"
+      ),
+      null
+    );
+
+    // 11-char plain song titles must NOT be treated as YouTube URLs
+    assert.equal(youtubeMod.isYouTubeUrlInput("Imagination"), false);
+    assert.equal(youtubeMod.extractYouTubeUrlVideoId("Imagination"), null);
+    assert.equal(youtubeMod.isYouTubeUrlInput("Electricity"), false);
+    assert.equal(youtubeMod.extractYouTubeUrlVideoId("dQw4w9WgXcQ"), null);
+    assert.equal(youtubeMod.isYouTubeUrlInput("youtube"), false);
+    assert.equal(youtubeMod.isYouTubeUrlInput("youtube song"), false);
+    assert.equal(
+      youtubeMod.isYouTubeUrlInput("https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ"),
+      false
+    );
   });
 
   it("isYoutubeLetterboxedThumbnail が4:3黒帯サムネイルのみを検出して1:1クロップ対象にする", () => {
@@ -233,56 +258,6 @@ describe("youtube URL & DAG security validation", () => {
       ]),
       true
     );
-  });
-});
-
-describe("avatar stock security & normalization", () => {
-  const pngA =
-    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
-  const webpB = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ";
-  const jpegC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/";
-  const pngD = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91Jpz";
-  const pngE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLo";
-
-  it("有効なラスターデータURLのみ重複排除して最大4件まで保持する", () => {
-    const normalized = urlSafetyMod.normalizeAvatarStock([
-      pngA,
-      webpB,
-      pngA,
-      jpegC,
-      pngD,
-      pngE,
-    ]);
-    assert.deepEqual(normalized, [pngA, webpB, jpegC, pngD]);
-    assert.equal(normalized.length, urlSafetyMod.MAX_AVATAR_STOCK);
-  });
-
-  it("SVG data URL・javascript:・https://・プリセット・サイズ超過を拒否する", () => {
-    const oversized = `data:image/png;base64,${"A".repeat(
-      urlSafetyMod.MAX_AVATAR_DATA_URL_LENGTH
-    )}`;
-    const normalized = urlSafetyMod.normalizeAvatarStock([
-      "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
-      "javascript:alert(1)",
-      "https://example.com/avatar.png",
-      "preset:vinyl",
-      oversized,
-      123,
-      null,
-      `  ${pngA}  `,
-    ]);
-    assert.deepEqual(normalized, [pngA]);
-  });
-
-  it("先頭追加時の5件目押し出しとフィルタ削除時に4件上限・安全性が維持される", () => {
-    const initial = urlSafetyMod.normalizeAvatarStock([pngA, webpB, jpegC, pngD]);
-    const prepended = urlSafetyMod.normalizeAvatarStock([pngE, ...initial]);
-    assert.deepEqual(prepended, [pngE, pngA, webpB, jpegC]);
-
-    const filtered = urlSafetyMod.normalizeAvatarStock(
-      prepended.filter((item) => item !== webpB)
-    );
-    assert.deepEqual(filtered, [pngE, pngA, jpegC]);
   });
 });
 

@@ -101,6 +101,64 @@ export function hasAnyCycle(
 }
 
 /**
+ * Check whether moving `nodeId` (with its subtree) under `newParentId` is valid
+ * in a single-parent tree model (no self-loop, no no-op duplicate parent, no cycle).
+ */
+export function canReparentNode(
+  edges: EdgeRef[],
+  nodeId: string,
+  newParentId: string
+):
+  | { ok: true }
+  | { ok: false; reason: "self" | "already-parent" | "cycle" } {
+  if (nodeId === newParentId) {
+    return { ok: false, reason: "self" };
+  }
+  const incoming = edges.filter((e) => e.toNodeId === nodeId);
+  if (incoming.length === 1 && incoming[0].fromNodeId === newParentId) {
+    return { ok: false, reason: "already-parent" };
+  }
+  const withoutIncoming = edges.filter((e) => e.toNodeId !== nodeId);
+  if (wouldCreateCycle(withoutIncoming, newParentId, nodeId)) {
+    return { ok: false, reason: "cycle" };
+  }
+  return { ok: true };
+}
+
+/**
+ * Remove all edges attached to `removedNodeId` and bridge its primary parent
+ * directly to each direct child that would otherwise become disconnected,
+ * preserving single-parent lineage without creating merges or cycles.
+ */
+export function buildSplicedEdgesForNodeRemoval<T extends EdgeRef>(
+  edges: T[],
+  removedNodeId: string,
+  createBridgeEdge: (fromNodeId: string, toNodeId: string) => T
+): T[] {
+  const incomingEdges = edges.filter((e) => e.toNodeId === removedNodeId);
+  const outgoingEdges = edges.filter((e) => e.fromNodeId === removedNodeId);
+  const nextEdges = edges.filter(
+    (e) => e.fromNodeId !== removedNodeId && e.toNodeId !== removedNodeId
+  );
+
+  const primaryParentId = incomingEdges[0]?.fromNodeId ?? null;
+  if (!primaryParentId) {
+    return nextEdges;
+  }
+
+  for (const outEdge of outgoingEdges) {
+    const childId = outEdge.toNodeId;
+    if (childId === primaryParentId) continue;
+    const childStillHasParent = nextEdges.some((e) => e.toNodeId === childId);
+    if (childStillHasParent) continue;
+    if (wouldCreateCycle(nextEdges, primaryParentId, childId)) continue;
+    nextEdges.push(createBridgeEdge(primaryParentId, childId));
+  }
+
+  return nextEdges;
+}
+
+/**
  * Promote any node with zero incoming edges to `isRoot: true` so deleting a
  * parent node never leaves an orphaned non-root track.
  */

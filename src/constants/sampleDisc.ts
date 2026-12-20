@@ -2,18 +2,20 @@ import type { LacquerDisc } from "@/types/lacquer";
 
 export const SAMPLE_DISC: LacquerDisc = {
   username: "master_cut",
-  bio: "電子音楽の設計美とブラックミュージックのうねりが、深夜の都市ポップへ合流するまでの10溝。",
+  bio: "電子音楽の設計美とグルーヴの系譜を2枚に分けて刻んだ10曲。",
   avatarUrl: "preset:vinyl",
   caseColor: "vermilion",
   coverStyle: "jp-obi",
+  featuredNodeId: "n1",
   featuredLabel: "origin",
-  updatedAt: "2026-11-18T07:55:00.000Z",
+  updatedAt: "2026-12-20T00:00:00.000Z",
   nodes: [
+    // DISC 1: 電子音楽と東京の夜
     {
       id: "n1",
       sourceType: "itunes",
       sourceId: "1537214800",
-      title: "東風 (2018 Bob Ludwig Remastering)",
+      title: "東風",
       artist: "YELLOW MAGIC ORCHESTRA",
       year: "1978",
       artworkUrl:
@@ -21,29 +23,14 @@ export const SAMPLE_DISC: LacquerDisc = {
       externalUrl:
         "https://music.apple.com/jp/album/%E6%9D%B1%E9%A2%A8-2018-bob-ludwig-remastering/1537214553?i=1537214800&uo=4",
       isRoot: true,
-      note: "シーケンサーの冷徹な反復と、坂本龍一が弾く官能的なアコースティックピアノが一枚の盤面でせめぎ合う東洋テクノポップの原典。機械のビートなのにどこか湿り気と人肌があり、後半でシンセの主旋律が立ち上がる瞬間の高揚は何度針を落としても色褪せない。自分の音楽観すべてはここから分岐していく。",
-      createdAt: "2026-11-18T00:00:00.000Z",
-    },
-    {
-      id: "n2",
-      sourceType: "itunes",
-      sourceId: "158571527",
-      title: "Chameleon",
-      artist: "ハービー・ハンコック",
-      year: "1973",
-      artworkUrl:
-        "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/4f/e5/f5/4fe5f511-462e-e87b-0711-d4e42809fb17/dj.goshfswo.jpg/600x600bb.jpg",
-      externalUrl:
-        "https://music.apple.com/jp/album/chameleon/158571524?i=158571527&uo=4",
-      isRoot: true,
-      note: "ARPオデッセイが唸りを上げるゴムのように粘っこいシンセベースを聴いた瞬間、電子楽器は冷たいものだという先入観が吹き飛んだ。同じフレーズを執拗に反復するだけなのに、ドラムと絡み合うたび重心が深く沈み込んでいく。ブラックミュージックの肉体性と電子音響が最初に出会った歴史的な一曲だ。",
-      createdAt: "2026-11-18T00:01:00.000Z",
+      note: "シーケンサーの冷徹な反復と、坂本龍一が弾く官能的なアコースティックピアノが一枚の盤面でせめぎ合う東洋テクノポップの原典。機械のビートなのにどこか湿り気と人肌があり、後半でシンセの主旋律が立ち上がる瞬間の高揚は何度針を落としても色褪せない。",
+      createdAt: "2026-12-20T00:00:00.000Z",
     },
     {
       id: "n3",
       sourceType: "itunes",
       sourceId: "1537219358",
-      title: "スポーツマン (2019 Remastering)",
+      title: "スポーツマン",
       artist: "細野晴臣",
       year: "1982",
       artworkUrl:
@@ -51,8 +38,8 @@ export const SAMPLE_DISC: LacquerDisc = {
       externalUrl:
         "https://music.apple.com/jp/album/%E3%82%B9%E3%83%9D%E3%83%BC%E3%83%84%E3%83%9E%E3%83%B3-2019-remastering/1537219320?i=1537219358&uo=4",
       isRoot: false,
-      note: "YMOの喧騒から離れて、極限まで音数を削ぎ落とした細野晴臣の密室エレクトロポップ。無機質なドラムマシンの隙間から、古い映画のセットのような箱庭の郷愁と不思議な湿度が立ち上ってくる。ポップソングの骨格を保ったまま音響の余白で聴き手を酔わせる、いまも理想とし続けている音像の設計図だ。",
-      createdAt: "2026-11-18T00:02:00.000Z",
+      note: "YMOの喧騒から離れて、極限まで音数を削ぎ落とした細野晴臣の密室エレクトロポップ。無機質なドラムマシンの隙間から、古い映画のセットのような箱庭の郷愁と不思議な湿度が立ち上ってくる。",
+      createdAt: "2026-12-20T00:01:00.000Z",
     },
     {
       id: "n4",
@@ -66,23 +53,8 @@ export const SAMPLE_DISC: LacquerDisc = {
       externalUrl:
         "https://music.apple.com/jp/album/digital-love/697194953?i=697195633&uo=4",
       isRoot: false,
-      note: "イントロの柔らかなエレピと幸福なコード進行に油断していると、後半の狂気的なシンセソロへの転調で毎回鳥肌が立つ。70年代ソウルやファンクへの敬愛を、ボコーダー越しの切ない電子回路へと見事に変換した一曲。ダンスフロアの高揚とひとり部屋の孤独が、これほど美しく同居した曲を他に知らない。",
-      createdAt: "2026-11-18T00:03:00.000Z",
-    },
-    {
-      id: "n5",
-      sourceType: "itunes",
-      sourceId: "1479062292",
-      title: "Virtual Insanity",
-      artist: "Jamiroquai",
-      year: "1996",
-      artworkUrl:
-        "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/a1/35/fe/a135fe18-654d-9f23-4235-c06614add855/886447942017.jpg/600x600bb.jpg",
-      externalUrl:
-        "https://music.apple.com/jp/album/virtual-insanity/1479062290?i=1479062292&uo=4",
-      isRoot: false,
-      note: "フェンダーローズの艶やかな和音と、地面を這うようにうねる生ベースの腰の強さ。深夜の音楽番組で床が動くミュージックビデオを目撃したあの日から、ジャズ・ファンクやアシッドジャズの沼へ一気に引きずり込まれた。華やかなポップスの裏側に、生演奏ならではの圧倒的な快楽が凝縮されている名演だ。",
-      createdAt: "2026-11-18T00:04:00.000Z",
+      note: "イントロの柔らかなエレピと幸福なコード進行に油断していると、後半の狂気的なシンセソロへの転調で毎回鳥肌が立つ。ダンスフロアの高揚とひとり部屋の孤独が、これほど美しく同居した曲を他に知らない。",
+      createdAt: "2026-12-20T00:02:00.000Z",
     },
     {
       id: "n6",
@@ -96,23 +68,8 @@ export const SAMPLE_DISC: LacquerDisc = {
       externalUrl:
         "https://music.apple.com/jp/album/%E3%83%8A%E3%82%A4%E3%83%88%E3%82%AF%E3%83%AB%E3%83%BC%E3%82%B8%E3%83%B3%E3%82%B0/1416941115?i=1416941921&uo=4",
       isRoot: false,
-      note: "午前3時の首都高を滑り抜けていくような、この時間帯にしか存在しない空気の密度をそのまま盤面に封じ込めた名演。ダブの深いディレイ処理によってギターと声の輪郭が夜気へ溶け出し、ひたすら続くベースラインだけが意識を繋ぎ止める。音楽が空間の重力そのものを塗り替えてしまう体験の原点だった。",
-      createdAt: "2026-11-18T00:05:00.000Z",
-    },
-    {
-      id: "n7",
-      sourceType: "itunes",
-      sourceId: "258412002",
-      title: "エイリアンズ",
-      artist: "KIRINJI",
-      year: "2000",
-      artworkUrl:
-        "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/66/37/f2/6637f21a-7a52-6072-62af-6009a6f5bd48/dj.nssfghzp.jpg/600x600bb.jpg",
-      externalUrl:
-        "https://music.apple.com/jp/album/%E3%82%A8%E3%82%A4%E3%83%AA%E3%82%A2%E3%83%B3%E3%82%BA/258411790?i=258412002&uo=4",
-      isRoot: false,
-      note: "複雑なテンションコードを何気ない顔で鳴らしながら、冬の郊外の夜空へすっと溶けていく日本語ポップスの奇跡。緻密に編み上げられた和声とアコースティックギターの粒立ちの上に、街の片隅で生きる二人の孤独が静かに浮かび上がる。何度聴き返しても新しい発見がある、言葉とコード進行の最高到達点。",
-      createdAt: "2026-11-18T00:06:00.000Z",
+      note: "午前3時の首都高を滑り抜けていくような空気の密度をそのまま閉じ込めた名演。深いディレイでギターと声の輪郭が夜気へ溶け出し、ひたすら続くベースラインだけが意識を繋ぎ止める。",
+      createdAt: "2026-12-20T00:03:00.000Z",
     },
     {
       id: "n8",
@@ -126,8 +83,8 @@ export const SAMPLE_DISC: LacquerDisc = {
       externalUrl:
         "https://music.apple.com/jp/album/%E3%83%8A%E3%82%A4%E3%83%88%E3%83%95%E3%82%A3%E3%83%83%E3%82%B7%E3%83%B3%E3%82%B0%E3%82%A4%E3%82%BA%E3%82%B0%E3%83%83%E3%83%89/271055202?i=271055658&uo=4",
       isRoot: false,
-      note: "静謐なアルペジオからじわじわと熱を帯び、四つ打ちのパルスとボヘミアンな組曲構成が一気に交差する瞬間のカタルシス。日本のロックバンドが持つ歌の叙情と、クラブミュージックの反復する快楽がここで一本の線に繋がった。深夜の自室でヘッドホンの音量を思わず上げてしまう、忘れられない転換点だ。",
-      createdAt: "2026-11-18T00:07:00.000Z",
+      note: "静謐なアルペジオからじわじわと熱を帯び、四つ打ちのパルスと組曲構成が一気に立ち上がるカタルシス。日本のロックバンドの叙情とクラブミュージックの反復する快楽がここで一本の線に繋がった。",
+      createdAt: "2026-12-20T00:04:00.000Z",
     },
     {
       id: "n9",
@@ -141,8 +98,57 @@ export const SAMPLE_DISC: LacquerDisc = {
       externalUrl:
         "https://music.apple.com/jp/album/luv-sic-pt2/1361503700?i=1361503704&uo=4",
       isRoot: false,
-      note: "少し乾いたスネアの鳴りと、古いジャズレコードから切り出されたピアノループの哀愁。曲が始まった瞬間にレコードの針音ごと部屋の空気と温度が変わり、せわしない日常の時間がゆっくりほどけていく。ヒップホップという手法を用いて、ここまで叙情的で静謐な心象風景を描けるのかと深く衝撃を受けた。",
-      createdAt: "2026-11-18T00:08:00.000Z",
+      note: "乾いたスネアの鳴りと、古いジャズレコードから切り出されたピアノループの哀愁。曲が始まった瞬間に針音ごと部屋の空気と温度が変わり、せわしない日常の時間がゆっくりほどけていく。",
+      createdAt: "2026-12-20T00:05:00.000Z",
+    },
+    // DISC 2: ファンクと都市のグルーヴ
+    {
+      id: "n2",
+      sourceType: "itunes",
+      sourceId: "158571527",
+      title: "Chameleon",
+      artist: "ハービー・ハンコック",
+      year: "1973",
+      artworkUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/4f/e5/f5/4fe5f511-462e-e87b-0711-d4e42809fb17/dj.goshfswo.jpg/600x600bb.jpg",
+      externalUrl:
+        "https://music.apple.com/jp/album/chameleon/158571524?i=158571527&uo=4",
+      discIndex: 1,
+      isRoot: true,
+      note: "ARPオデッセイが唸りを上げる粘っこいシンセベースを聴いた瞬間、電子楽器は冷たいものだという先入観が吹き飛んだ。ブラックミュージックの肉体性と電子音響が出会った歴史的な一曲。",
+      createdAt: "2026-12-20T00:06:00.000Z",
+    },
+    {
+      id: "n5",
+      sourceType: "itunes",
+      sourceId: "1479062292",
+      title: "Virtual Insanity",
+      artist: "Jamiroquai",
+      year: "1996",
+      artworkUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/a1/35/fe/a135fe18-654d-9f23-4235-c06614add855/886447942017.jpg/600x600bb.jpg",
+      externalUrl:
+        "https://music.apple.com/jp/album/virtual-insanity/1479062290?i=1479062292&uo=4",
+      discIndex: 1,
+      isRoot: false,
+      note: "フェンダーローズの艶やかな和音と、地面を這うようにうねる生ベースの腰の強さ。華やかなポップスの裏側に、生演奏ならではの圧倒的な快楽が凝縮されている名演だ。",
+      createdAt: "2026-12-20T00:07:00.000Z",
+    },
+    {
+      id: "n7",
+      sourceType: "itunes",
+      sourceId: "258412002",
+      title: "エイリアンズ",
+      artist: "KIRINJI",
+      year: "2000",
+      artworkUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/66/37/f2/6637f21a-7a52-6072-62af-6009a6f5bd48/dj.nssfghzp.jpg/600x600bb.jpg",
+      externalUrl:
+        "https://music.apple.com/jp/album/%E3%82%A8%E3%82%A4%E3%83%AA%E3%82%A2%E3%83%B3%E3%82%BA/258411790?i=258412002&uo=4",
+      discIndex: 1,
+      isRoot: false,
+      note: "複雑なテンションコードを何気ない顔で鳴らしながら、冬の郊外の夜空へすっと溶けていく日本語ポップスの奇跡。何度聴き返しても新しい発見がある、言葉とコード進行の最高到達点。",
+      createdAt: "2026-12-20T00:08:00.000Z",
     },
     {
       id: "n10",
@@ -155,19 +161,21 @@ export const SAMPLE_DISC: LacquerDisc = {
         "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/8c/45/cd/8c45cd2f-1145-0746-4fd0-e526bf3c73a9/4538182529881.png/600x600bb.jpg",
       externalUrl:
         "https://music.apple.com/jp/album/orphans/994807575?i=994807588&uo=4",
+      discIndex: 1,
       isRoot: false,
-      note: "J Dilla以降の微妙にヨレたビート感覚と、日本語ポップスが積み重ねてきた都市の叙情が無理なく溶け合った現代の結晶。緻密なアンサンブルなのにどこまでも風通しがよく、聴くたびにこれまでの音楽遍歴がすべて肯定されるような感覚になる。今の自分の耳と美意識の中心に静かに座っている一曲。",
-      createdAt: "2026-11-18T00:09:00.000Z",
+      note: "J Dilla以降の微妙にヨレたビート感覚と、日本語ポップスが積み重ねてきた都市の叙情が無理なく溶け合った現代の結晶。今の自分の耳と美意識の中心に静かに座っている一曲。",
+      createdAt: "2026-12-20T00:09:00.000Z",
     },
   ],
   edges: [
+    // DISC 1 edges
     {
       id: "e1",
       fromNodeId: "n1",
       toNodeId: "n3",
       category: "structural",
       icon: "roots",
-      note: "機械的な反復の奥に潜む、細野晴臣ならではの箱庭のような人肌感",
+      note: "",
     },
     {
       id: "e2",
@@ -175,87 +183,56 @@ export const SAMPLE_DISC: LacquerDisc = {
       toNodeId: "n4",
       category: "structural",
       icon: "roots",
-      note: "70年代シンセの設計美を、甘く切ない回路へ組み替えた継承",
-    },
-    {
-      id: "e3",
-      fromNodeId: "n2",
-      toNodeId: "n4",
-      category: "structural",
-      icon: "sound",
-      note: "粘り気のあるファンクの電子低音が、フレンチタッチの骨格へ",
-    },
-    {
-      id: "e4",
-      fromNodeId: "n2",
-      toNodeId: "n5",
-      category: "structural",
-      icon: "heat",
-      note: "電子鍵盤と生グルーヴのうねりが、90年代アシッドジャズで再燃",
+      note: "",
     },
     {
       id: "e5",
       fromNodeId: "n3",
       toNodeId: "n6",
-      category: "serendipity",
-      icon: "night",
-      note: "密室のミニマルな余白が、深夜3時の首都高を漂うダブの空気と重なる",
-    },
-    {
-      id: "e6",
-      fromNodeId: "n3",
-      toNodeId: "n7",
-      category: "serendipity",
-      icon: "dig",
-      note: "ジャケ買いした盤から聴こえてきた、どこか醒めた都会の和声",
-    },
-    {
-      id: "e7",
-      fromNodeId: "n5",
-      toNodeId: "n7",
-      category: "serendipity",
-      icon: "mood",
-      note: "フェンダーローズの柔らかい倍音を辿ってたどり着いた夜のポップス",
+      category: "structural",
+      icon: "roots",
+      note: "",
     },
     {
       id: "e8",
       fromNodeId: "n4",
       toNodeId: "n8",
-      category: "serendipity",
-      icon: "impact",
-      note: "深夜ラジオで続けて流れた瞬間、四つ打ちと組曲のドラマが繋がった",
-    },
-    {
-      id: "e9",
-      fromNodeId: "n6",
-      toNodeId: "n8",
       category: "structural",
-      icon: "rain",
-      note: "夜の湿度をそのまま音像に閉じ込める、日本のバンド表現の系譜",
+      icon: "roots",
+      note: "",
     },
     {
       id: "e10",
       fromNodeId: "n6",
       toNodeId: "n9",
-      category: "serendipity",
-      icon: "chance",
-      note: "中古盤屋の試聴機で隣り合っていた、深い残響と乾いたスネアの余韻",
+      category: "structural",
+      icon: "roots",
+      note: "",
+    },
+    // DISC 2 edges
+    {
+      id: "e4",
+      fromNodeId: "n2",
+      toNodeId: "n5",
+      category: "structural",
+      icon: "roots",
+      note: "",
+    },
+    {
+      id: "e7",
+      fromNodeId: "n5",
+      toNodeId: "n7",
+      category: "structural",
+      icon: "roots",
+      note: "",
     },
     {
       id: "e11",
       fromNodeId: "n7",
       toNodeId: "n10",
       category: "structural",
-      icon: "voice",
-      note: "郊外の夜空を描くような言葉とコード感が、そのまま現代へ受け継がれる",
-    },
-    {
-      id: "e12",
-      fromNodeId: "n9",
-      toNodeId: "n10",
-      category: "structural",
-      icon: "sound",
-      note: "ヒップホップ以降の揺れるビート感覚が、日本語の歌と溶け合った到達点",
+      icon: "roots",
+      note: "",
     },
   ],
 };

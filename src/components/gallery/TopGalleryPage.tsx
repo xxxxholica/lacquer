@@ -21,16 +21,9 @@ import {
 } from "lucide-react";
 import { EmptyDiscSlotCard } from "@/components/gallery/CdCaseSlotCard";
 import { CdJewelCaseCard } from "@/components/gallery/CdJewelCaseCard";
-import { ProfileModal } from "@/components/modals/ProfileModal";
 import { importDiscFromImageFile } from "@/lib/discImageImport";
-import { clearSkipDiscIntro, markSkipDiscIntro } from "@/lib/discIntroState";
-import {
-  formatCreatedDiscPath,
-  formatDiscHref,
-  formatNewDiscPath,
-  formatSharedDiscPath,
-  type DiscRouteRef,
-} from "@/lib/handle";
+import { clearSkipDiscIntro } from "@/lib/discIntroState";
+import { formatNewDiscPath, formatSharedDiscPath } from "@/lib/handle";
 import {
   createDefaultStarterSavedDiscs,
   getMyDiscStorageSnapshot,
@@ -39,7 +32,6 @@ import {
   MAX_SAVED_DISCS,
   subscribeToMyDiscStorage,
 } from "@/lib/repository/discRepository";
-import { useDiscStore } from "@/store/useDiscStore";
 import type { CatalogDiscEntry } from "@/types/lacquer";
 
 const INITIAL_SAVED_ENTRIES: CatalogDiscEntry[] =
@@ -55,16 +47,6 @@ const INITIAL_SAVED_ENTRIES: CatalogDiscEntry[] =
       savedAt,
     })
   );
-
-function getEntryRouteRef(entry: CatalogDiscEntry): DiscRouteRef {
-  if (entry.kind === "created") {
-    return { kind: "created", id: entry.id };
-  }
-  if (entry.kind === "saved") {
-    return { kind: "saved", id: entry.id };
-  }
-  return { kind: "sample", username: entry.disc.username };
-}
 
 function matchesSearchQuery(entry: CatalogDiscEntry, lowerQuery: string): boolean {
   const { disc } = entry;
@@ -93,19 +75,14 @@ const SHELF_ICON_PRIMARY_CLASS =
   "w-7 h-7 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] inline-flex items-center justify-center cursor-pointer transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]";
 
 const SHELF_ICON_DANGER_CLASS =
-  "w-7 h-7 border border-[#DC2626] bg-[#DC2626] text-white hover:bg-[#B91C1C] hover:border-[#B91C1C] inline-flex items-center justify-center cursor-pointer transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#DC2626]";
+  "w-7 h-7 border border-[#111111] bg-white text-[#111111] hover:border-[#DC2626] hover:bg-[#DC2626] hover:text-white inline-flex items-center justify-center cursor-pointer transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]";
 
 const SHELF_ICON_DANGER_DISABLED_CLASS =
-  "w-7 h-7 border border-[#DC2626]/35 bg-white/75 text-[#DC2626]/40 inline-flex items-center justify-center cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]";
+  "w-7 h-7 border border-[#CCCCCC] bg-white/75 text-[#BBBBBB] inline-flex items-center justify-center cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]";
 
 export function TopGalleryPage() {
   const router = useRouter();
-  const loadDiscForView = useDiscStore((s) => s.loadDiscForView);
-  const forkDiscAsMine = useDiscStore((s) => s.forkDiscAsMine);
 
-  const [profileEntry, setProfileEntry] = useState<CatalogDiscEntry | null>(
-    null
-  );
   const [query, setQuery] = useState("");
   const [deleteShelf, setDeleteShelf] = useState<"created" | "saved" | null>(
     null
@@ -115,17 +92,6 @@ export function TopGalleryPage() {
   const [dropError, setDropError] = useState<string | null>(null);
   const searchId = useId();
   const savedImportInputRef = useRef<HTMLInputElement | null>(null);
-
-  const openProfile = (target: CatalogDiscEntry) => {
-    if (target.kind === "created") {
-      loadDiscForView(target.disc, {
-        readOnly: false,
-        discId: target.id,
-        isDraft: false,
-      });
-    }
-    setProfileEntry(target);
-  };
 
   const handleImportedImage = async (file: File | undefined) => {
     if (!file) return;
@@ -191,6 +157,8 @@ export function TopGalleryPage() {
   );
 
   const totalSearchMatches = filteredCreated.length + filteredSaved.length;
+  const hasCreatedDiscs = createdEntries.length > 0;
+  const createActionLabel = hasCreatedDiscs ? "CDを追加" : "新規作成";
   const canCreateMore = createdEntries.length < MAX_CREATED_DISCS;
   const canSaveMore = savedEntries.length < MAX_SAVED_DISCS;
 
@@ -225,10 +193,6 @@ export function TopGalleryPage() {
     }
   };
 
-  const activeProfileRouteRef = profileEntry
-    ? getEntryRouteRef(profileEntry)
-    : undefined;
-
   return (
     <div
       className="min-h-dvh w-full flex flex-col bg-[#FAFAFA] text-[#111111] relative"
@@ -258,10 +222,7 @@ export function TopGalleryPage() {
           <div className="bg-white border-2 border-[#111111] shadow-[6px_6px_0px_#111111] px-8 py-6 text-center">
             <ImageUp className="w-8 h-8 mx-auto text-[#111111]" aria-hidden="true" />
             <p className="mt-2 font-mono text-sm font-bold tracking-wider text-[#111111]">
-              ジャケット画像をドロップして復元
-            </p>
-            <p className="mt-1 text-xs text-[#666666]">
-              PNG原本メタデータまたは画像内QRからSAVEDへ追加して開きます
+              ジャケット画像をドロップして開く
             </p>
           </div>
         </div>
@@ -287,10 +248,10 @@ export function TopGalleryPage() {
       </span>
 
       {/* Top Utility Bar */}
-      <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2.5 sticky top-0 z-40">
+      <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2 shrink-0 sticky top-0 z-40">
         <Link
           href="/"
-          className="font-mono text-xs font-bold tracking-wider text-[#111111] whitespace-nowrap"
+          className="inline-flex items-center font-mono text-xs font-bold leading-none tracking-wider text-[#111111] whitespace-nowrap shrink-0"
         >
           LACQUER
         </Link>
@@ -302,7 +263,7 @@ export function TopGalleryPage() {
         <section>
           <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-11 pb-6 sm:pb-8">
             <p className="font-mono text-[10px] tracking-[0.2em] text-[#666666] uppercase">
-              12&quot; MASTER DISC ARCHIVE &amp; CONTEXT PLAYER
+              MASTER DISC ARCHIVE
             </p>
             <h1 className="font-mono text-3xl sm:text-5xl font-bold tracking-[0.14em] text-[#111111] mt-1.5">
               LACQUER
@@ -312,30 +273,34 @@ export function TopGalleryPage() {
                 この曲が好きになったのは、あの曲があったから。
               </span>
               <span className="block">
-                12曲の系譜を最大3枚組のCDで残し、共有するアーカイブ。
+                辿ってきた音の系譜をCDに刻み、共有する。
               </span>
             </p>
 
             <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <div
+                className={`grid gap-2.5 shrink-0 w-full sm:w-auto sm:inline-grid sm:grid-flow-col sm:auto-cols-fr ${
+                  canCreateMore ? "grid-cols-2" : "grid-cols-1"
+                }`}
+              >
                 {canCreateMore ? (
                   <Link
                     href={formatNewDiscPath()}
-                    className="px-4 py-2.5 border border-[#111111] bg-[#111111] text-white text-xs font-bold tracking-wider inline-flex items-center justify-center gap-2 hover:bg-[#333333] hover:border-[#333333] whitespace-nowrap shrink-0 transition-colors active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                    className="w-full h-10 px-4 border border-[#111111] bg-[#111111] text-white text-xs font-bold tracking-wider inline-flex items-center justify-center gap-2 hover:bg-[#333333] hover:border-[#333333] whitespace-nowrap transition-colors active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
                   >
                     <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>新規作成</span>
+                    <span>{createActionLabel}</span>
                   </Link>
                 ) : null}
 
                 <button
                   type="button"
                   onClick={() => savedImportInputRef.current?.click()}
-                  title="ジャケット画像を読み込む"
-                  className="px-4 py-2.5 border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-bold tracking-wider inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                  title="ジャケット画像を開く"
+                  className="w-full h-10 px-4 border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-bold tracking-wider inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
                 >
                   <ImageUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>読み込む</span>
+                  <span>画像を開く</span>
                 </button>
               </div>
 
@@ -354,11 +319,11 @@ export function TopGalleryPage() {
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="ユーザー名・アーティスト・曲名で絞り込み..."
+                    placeholder="ユーザー名・アーティスト・曲名で絞り込み"
                     autoCorrect="off"
                     autoCapitalize="none"
                     spellCheck={false}
-                    className="w-full pl-8 pr-8 py-2 border border-[#111111] bg-white text-xs placeholder:text-[#767676]"
+                    className="w-full h-10 pl-8 pr-8 border border-[#111111] bg-white text-xs placeholder:text-[#767676]"
                   />
                   {query ? (
                     <button
@@ -421,11 +386,16 @@ export function TopGalleryPage() {
                       CREATED
                     </h2>
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {isDeletingCreated ? (
+                        <span className="text-[11px] font-bold text-[#DC2626] mr-1">
+                          削除する原盤を選択
+                        </span>
+                      ) : null}
                       {canCreateMore && !isDeletingCreated ? (
                         <Link
                           href={formatNewDiscPath()}
-                          aria-label="CREATEDに新規作成"
-                          title="新規作成"
+                          aria-label={`CREATEDに${createActionLabel}`}
+                          title={createActionLabel}
                           className={SHELF_ICON_PRIMARY_CLASS}
                         >
                           <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -475,7 +445,6 @@ export function TopGalleryPage() {
                         key={`created_${entry.id}`}
                         entry={entry}
                         priority={index < 2}
-                        onOpenProfile={openProfile}
                         deleteMode={isDeletingCreated}
                         onDelete={handleDeleteEntry}
                       />
@@ -493,7 +462,7 @@ export function TopGalleryPage() {
                         }
                         actionLabel={
                           canCreateMore && !isDeletingCreated
-                            ? "新規作成"
+                            ? createActionLabel
                             : undefined
                         }
                       />
@@ -512,12 +481,17 @@ export function TopGalleryPage() {
                       SAVED
                     </h2>
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {isDeletingSaved ? (
+                        <span className="text-[11px] font-bold text-[#DC2626] mr-1">
+                          削除する原盤を選択
+                        </span>
+                      ) : null}
                       {canSaveMore && !isDeletingSaved ? (
                         <button
                           type="button"
                           onClick={() => savedImportInputRef.current?.click()}
-                          aria-label="SAVEDへ読み込む"
-                          title="読み込む"
+                          aria-label="SAVEDへ画像を開く"
+                          title="画像を開く"
                           className={SHELF_ICON_PRIMARY_CLASS}
                         >
                           <ImageUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -567,7 +541,6 @@ export function TopGalleryPage() {
                         key={`saved_${entry.id}`}
                         entry={entry}
                         priority={filteredCreated.length === 0 && index < 2}
-                        onOpenProfile={openProfile}
                         deleteMode={isDeletingSaved}
                         onDelete={handleDeleteEntry}
                       />
@@ -585,7 +558,7 @@ export function TopGalleryPage() {
                         }
                         actionLabel={
                           canSaveMore && !isDeletingSaved
-                            ? "読み込む"
+                            ? "画像を開く"
                             : undefined
                         }
                       />
@@ -597,43 +570,6 @@ export function TopGalleryPage() {
           </>
         )}
       </main>
-
-      <ProfileModal
-        open={profileEntry !== null}
-        onClose={() => setProfileEntry(null)}
-        readOnly={profileEntry?.kind !== "created"}
-        discOverride={
-          profileEntry?.kind === "created" ? undefined : profileEntry?.disc
-        }
-        routeRef={activeProfileRouteRef}
-        sharedPayload={profileEntry?.encodedPayload}
-        isSaved={profileEntry?.kind === "saved"}
-        onToggleSave={
-          profileEntry?.kind === "saved"
-            ? () => {
-                localStorageDiscRepository.removeSavedDisc(profileEntry.id);
-                setProfileEntry(null);
-              }
-            : undefined
-        }
-        onForkDisc={
-          profileEntry && profileEntry.kind !== "created"
-            ? () => {
-                const forked = forkDiscAsMine(profileEntry.disc);
-                setProfileEntry(null);
-                markSkipDiscIntro(forked.id);
-                router.push(formatCreatedDiscPath(forked.id));
-              }
-            : undefined
-        }
-        showOpenLink={true}
-        onSelectTrack={() => {
-          if (!profileEntry) return;
-          const path = formatDiscHref(getEntryRouteRef(profileEntry));
-          setProfileEntry(null);
-          router.push(path);
-        }}
-      />
     </div>
   );
 }

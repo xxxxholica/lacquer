@@ -530,28 +530,53 @@ function drawEmptyTrayBackground(
 
   const cx = x + w / 2;
   const cy = y + h / 2;
-  const scale = Math.min(w, h) / 940;
+  const unit = Math.min(w, h) * 0.46;
 
   ctx.save();
-  ctx.strokeStyle = "rgba(255,255,255,0.14)";
-  ctx.lineWidth = 2.5;
-  for (const r of [140, 210, 280, 350]) {
+  // Outer spindle disc ring
+  ctx.fillStyle = "#14171c";
+  ctx.strokeStyle = "rgba(255,255,255,0.16)";
+  ctx.lineWidth = Math.max(2, unit * 0.01);
+  ctx.beginPath();
+  ctx.arc(cx, cy, unit * 0.43, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner dashed clamping guide
+  ctx.setLineDash([Math.max(4, unit * 0.025), Math.max(3, unit * 0.017)]);
+  ctx.strokeStyle = "rgba(255,255,255,0.09)";
+  ctx.beginPath();
+  ctx.arc(cx, cy, unit * 0.38, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Center spindle hub + 12 teeth
+  ctx.fillStyle = "#22262e";
+  ctx.strokeStyle = "rgba(255,255,255,0.22)";
+  ctx.beginPath();
+  ctx.arc(cx, cy, unit * 0.165, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(255,255,255,0.55)";
+  ctx.lineWidth = Math.max(2, unit * 0.015);
+  ctx.lineCap = "round";
+  for (let i = 0; i < 12; i += 1) {
+    const rad = (i * 30 * Math.PI) / 180;
     ctx.beginPath();
-    ctx.arc(cx, cy, r * scale, 0, Math.PI * 2);
+    ctx.moveTo(cx + Math.cos(rad) * unit * 0.058, cy + Math.sin(rad) * unit * 0.058);
+    ctx.lineTo(cx + Math.cos(rad) * unit * 0.132, cy + Math.sin(rad) * unit * 0.132);
     ctx.stroke();
   }
 
+  // Center hole
+  ctx.fillStyle = "#111317";
   ctx.strokeStyle = "rgba(255,255,255,0.35)";
-  ctx.lineWidth = 3.5;
+  ctx.lineWidth = Math.max(1.5, unit * 0.009);
   ctx.beginPath();
-  ctx.arc(cx, cy, 56 * scale, 0, Math.PI * 2);
+  ctx.arc(cx, cy, unit * 0.054, 0, Math.PI * 2);
+  ctx.fill();
   ctx.stroke();
-
-  ctx.fillStyle = "rgba(255,255,255,0.55)";
-  ctx.font = '600 18px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("EMPTY MASTER", cx, cy + 94 * scale);
   ctx.restore();
 }
 
@@ -1210,7 +1235,7 @@ export async function generateJacketPng(
     ctx.filter = "grayscale(100%) contrast(105%)";
     if (loadedArtworks.length === 0) {
       ctx.filter = "none";
-      drawEmptyTrayBackground(ctx, cavityX, cavityY, cavityW, artH);
+      drawEmptyTrayBackground(ctx, cavityX, cavityY, cavityW, cavityH);
     } else if (loadedArtworks.length === 1 || coverStyle !== "collage") {
       drawCoverImage(ctx, loadedArtworks[0], cavityX, cavityY, cavityW, artH);
     } else if (loadedArtworks.length === 2) {
@@ -1289,19 +1314,24 @@ export async function generateJacketPng(
     ctx.restore();
   }
 
-  // Reserve space for the bottom-right QR code sticker (placed after acrylic glare for pure contrast)
-  const qrSize = 176;
-  const qrX = cavityX + cavityW - 20 - qrSize;
-  const qrY = obiY + 18;
   const hasQrUrl = Boolean(
     options.shortUrl && encodeQrMatrix(options.shortUrl, "Q")
   );
+  const vObiW = Math.round(cavityW * 0.28);
+  const obiPadX = 24;
+
+  // Place QR directly in the avatar slot (left side of bottom obi / bottom of vertical obi)
+  // so the artwork is never obscured and the horizontal obi text gets full width.
+  const qrSize = isVerticalObi ? 176 : 168;
+  const qrX = isVerticalObi
+    ? cavityX + Math.round((vObiW - 3 - qrSize) / 2)
+    : cavityX + obiPadX;
+  const qrY = isVerticalObi
+    ? cavityY + cavityH - qrSize - 28
+    : obiY + Math.round((obiH - qrSize) / 2) + 1;
 
   const featuredLine = formatFeaturedTrackLine(disc);
   const subtitleLine = featuredLine || "まだ曲が刻まれていません";
-  const horizontalSubtitleLine = featuredLine
-    ? `♪ ${featuredLine}`
-    : subtitleLine;
 
   const drawAvatarAt = async (ax: number, ay: number, aSize: number) => {
     let avatarDrawn = false;
@@ -1330,7 +1360,6 @@ export async function generateJacketPng(
 
   if (isVerticalObi) {
     // Traditional Japanese left-side vertical Obi strip
-    const vObiW = Math.round(cavityW * 0.28);
     ctx.fillStyle = "rgba(250, 247, 240, 0.96)";
     ctx.fillRect(cavityX, cavityY, vObiW, cavityH);
     ctx.fillStyle = "#111111";
@@ -1340,36 +1369,38 @@ export async function generateJacketPng(
     ctx.fillStyle = colorSpec.accentHex;
     ctx.fillRect(cavityX, cavityY, vObiW - 3, 18);
 
-    // Vertical @username & bio columns (zero decorative filler label)
+    // Vertical @username & subtitle columns
     ctx.fillStyle = "#111111";
     ctx.font = '700 24px ui-monospace, SFMono-Regular, Menlo, monospace';
     drawVerticalJapaneseText(
       ctx,
       `@${disc.username}`,
       cavityX + Math.round(vObiW * 0.64),
-      cavityY + 68,
+      cavityY + 60,
       28,
-      21
+      hasQrUrl ? 20 : 21
     );
 
     ctx.fillStyle = "#444444";
     ctx.font = '400 20px "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif';
     drawVerticalJapaneseText(
       ctx,
-      horizontalSubtitleLine,
+      subtitleLine,
       cavityX + Math.round(vObiW * 0.34),
-      cavityY + 68,
+      cavityY + 60,
       26,
-      23
+      hasQrUrl ? 21 : 23
     );
 
-    // Bottom avatar inside vertical obi (same 112px size as horizontal obi)
-    const vAvatarSize = 112;
-    await drawAvatarAt(
-      cavityX + Math.round((vObiW - vAvatarSize) / 2),
-      cavityY + cavityH - vAvatarSize - 34,
-      vAvatarSize
-    );
+    // Fall back to avatar in the bottom slot only when no short URL QR is available
+    if (!hasQrUrl) {
+      const vAvatarSize = 112;
+      await drawAvatarAt(
+        cavityX + Math.round((vObiW - 3 - vAvatarSize) / 2),
+        cavityY + cavityH - vAvatarSize - 34,
+        vAvatarSize
+      );
+    }
   } else {
     // Bottom booklet obi strip inside the case
     ctx.fillStyle = "#FFFFFF";
@@ -1377,15 +1408,17 @@ export async function generateJacketPng(
     ctx.fillStyle = "#111111";
     ctx.fillRect(cavityX, obiY, cavityW, 3);
 
-    const obiPadX = 28;
     const avatarSize = 112;
     const avatarX = cavityX + obiPadX;
     const avatarY = obiY + Math.floor((obiH - avatarSize) / 2) - 2;
-    await drawAvatarAt(avatarX, avatarY, avatarSize);
+    if (!hasQrUrl) {
+      await drawAvatarAt(avatarX, avatarY, avatarSize);
+    }
 
-    // Profile metadata in the center column of the booklet obi
-    const textX = avatarX + avatarSize + 24;
-    const textRightLimit = hasQrUrl ? qrX - 22 : cavityX + cavityW - obiPadX;
+    // Profile metadata to the right of QR (or avatar fallback), spanning full remaining width
+    const leftVisualRight = hasQrUrl ? qrX + qrSize : avatarX + avatarSize;
+    const textX = leftVisualRight + 26;
+    const textRightLimit = cavityX + cavityW - obiPadX;
     const textMaxW = Math.max(180, textRightLimit - textX);
 
     ctx.textAlign = "left";
@@ -1405,7 +1438,7 @@ export async function generateJacketPng(
       '400 21px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif';
     drawWrappedText(
       ctx,
-      horizontalSubtitleLine,
+      subtitleLine,
       textX,
       obiY + 108,
       textMaxW,
@@ -1420,7 +1453,7 @@ export async function generateJacketPng(
   drawBookletRetainerTabs(ctx, cavityX, cavityY, cavityW, cavityH);
   drawJewelAcrylicOverlay(ctx, cavityX, cavityY, cavityW, cavityH);
 
-  // 5. Crisp QR sticker positioned in bottom-right fast-decode region above glare
+  // 5. Crisp QR sticker positioned in the obi avatar slot above glare
   let qrIncluded = false;
   if (options.shortUrl) {
     qrIncluded = drawCrispQrBox(ctx, options.shortUrl, qrX, qrY, qrSize);

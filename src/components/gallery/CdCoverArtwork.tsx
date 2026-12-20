@@ -39,13 +39,16 @@ export function extractDiscArtworks(
   return artworks;
 }
 
-function EmptyMasterTray() {
+function EmptyMasterTray({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="w-full h-full bg-[#1a1d22] flex flex-col items-center justify-center pb-12 px-4 text-center relative">
-      <CdSpindleSvg className="w-20 h-20 opacity-85" />
-      <span className="mt-1 font-mono text-[9px] tracking-[0.22em] text-white/60 uppercase">
-        EMPTY MASTER
-      </span>
+    <div className="w-full h-full bg-[#1a1d22] [container-type:size] flex items-center justify-center relative">
+      <CdSpindleSvg
+        className={
+          compact
+            ? "w-[64cqmin] h-[64cqmin] opacity-85"
+            : "w-[46cqmin] h-[46cqmin] opacity-85"
+        }
+      />
     </div>
   );
 }
@@ -109,7 +112,7 @@ function FramedPrintCover({
                   className={`w-full h-full object-cover ${getYoutubeSquareCropClass(coverSrc)} ${imageEffectClass}`}
                 />
               ) : (
-                <CdSpindleSvg className="w-10 h-10 opacity-70" />
+                <CdSpindleSvg className="w-[60%] h-[60%] opacity-70" />
               )}
             </div>
           </div>
@@ -140,10 +143,10 @@ function CdDiscCover({
 }) {
   return (
     <div
-      className="w-full h-full relative flex items-center justify-center overflow-hidden"
+      className="w-full h-full [container-type:size] relative flex items-center justify-center overflow-hidden"
       style={{
         background:
-          "radial-gradient(circle at 50% 48%, #2b303a 0%, #1d2128 60%, #13161b 100%)",
+          "radial-gradient(circle at 50% 50%, #2b303a 0%, #1d2128 60%, #13161b 100%)",
       }}
     >
       {/* Subtle molded jewel-case tray well & corner retention detents spanning the full cavity */}
@@ -183,9 +186,9 @@ function CdDiscCover({
         ))}
       </svg>
 
-      {/* Full-scale 12cm Optical Compact Disc Plate (centered in full cavity, extending naturally behind bottom obi) */}
+      {/* Full-scale 12cm Optical Compact Disc Plate (centered strictly concentric with tray well) */}
       <div
-        className="relative h-[92%] aspect-square shrink-0 flex items-center justify-center"
+        className="relative w-[92cqmin] h-[92cqmin] aspect-square shrink-0 flex items-center justify-center"
         style={{
           borderRadius: "9999px",
           background:
@@ -408,7 +411,7 @@ export function CdCoverArtwork({
             className={`w-full h-full object-cover ${getYoutubeSquareCropClass(coverSrc)} ${imageEffectClass}`}
           />
         ) : (
-          <EmptyMasterTray />
+          <EmptyMasterTray compact={isCompact} />
         )}
         {style === "jp-obi" && showThumbnailObi ? <JpObiThumbnailOverlay /> : null}
       </div>
@@ -417,7 +420,7 @@ export function CdCoverArtwork({
 
   // Default: "collage" (1..4 track artwork mosaic)
   if (artworks.length === 0) {
-    return <EmptyMasterTray />;
+    return <EmptyMasterTray compact={isCompact} />;
   }
 
   if (artworks.length === 1) {

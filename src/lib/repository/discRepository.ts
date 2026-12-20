@@ -3,7 +3,11 @@ import {
   DEFAULT_MY_USERNAME,
   getCuratedDiscByUsername,
 } from "../../constants/catalogDiscs.ts";
-import { isValidHandle, isValidLocalDiscId } from "../handle.ts";
+import {
+  generatePrefixedId,
+  isValidHandle,
+  isValidLocalDiscId,
+} from "../handle.ts";
 import { isValidEncodedPayloadSyntax } from "../portableDisc.ts";
 import { MAX_DISC_JSON_LENGTH, validateDiscObject } from "../schema.ts";
 import { pickRandomAvatarPreset, sanitizeAvatarUrl } from "../urlSafety.ts";
@@ -40,13 +44,6 @@ export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem?(key: string): void;
-}
-
-function generateLocalDiscId(prefix: "disc" | "saved"): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
-  }
-  return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export function subscribeToMyDiscStorage(onStoreChange: () => void): () => void {
@@ -196,19 +193,12 @@ function parseSavedDiscList(raw: unknown): StoredSavedDisc[] {
     const validated = validateDiscObject(rec.disc);
     if (!validated.success) continue;
 
-    // Keep read-only starter samples aligned with current curated case/cover styling
+    // Keep read-only starter samples synced with current curated master definitions
     let normalizedDisc = validated.data;
-    if (sampleUsername) {
+    if (sampleUsername && !encodedPayload) {
       const sampleMaster = getCuratedDiscByUsername(sampleUsername);
       if (sampleMaster) {
-        normalizedDisc = {
-          ...normalizedDisc,
-          caseColor: sampleMaster.caseColor,
-          coverStyle: sampleMaster.coverStyle,
-          ...(sampleMaster.featuredLabel
-            ? { featuredLabel: sampleMaster.featuredLabel }
-            : {}),
-        };
+        normalizedDisc = sampleMaster;
       }
     }
 
@@ -415,7 +405,7 @@ export class LocalStorageDiscRepository implements DiscRepository {
   saveCreatedDisc(id: string, disc: LacquerDisc): StoredCreatedDisc {
     const safeId = isValidLocalDiscId(id.trim())
       ? id.trim()
-      : generateLocalDiscId("disc");
+      : generatePrefixedId("disc");
     const nextAvatar = sanitizeAvatarUrl(disc.avatarUrl);
     const normalizedDisc: LacquerDisc = {
       ...disc,
@@ -475,7 +465,7 @@ export class LocalStorageDiscRepository implements DiscRepository {
     const draftId =
       id && isValidLocalDiscId(id.trim())
         ? id.trim()
-        : generateLocalDiscId("disc");
+        : generatePrefixedId("disc");
     // Give each new disc a fresh random geometric icon
     const avatarUrl = pickRandomAvatarPreset();
     return {
@@ -544,7 +534,7 @@ export class LocalStorageDiscRepository implements DiscRepository {
     );
 
     const record: StoredSavedDisc = {
-      id: match?.id ?? generateLocalDiscId("saved"),
+      id: match?.id ?? generatePrefixedId("saved"),
       savedAt: now,
       encodedPayload: input.encodedPayload,
       disc: {

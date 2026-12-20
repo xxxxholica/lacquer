@@ -2,10 +2,6 @@ import type { DiscPlateIndex, LacquerEdge, TrackNode } from "../types/lacquer";
 
 export const DISC_PLATE_INDICES: readonly DiscPlateIndex[] = [0, 1, 2] as const;
 
-export function isDiscPlateIndex(value: unknown): value is DiscPlateIndex {
-  return value === 0 || value === 1 || value === 2;
-}
-
 export function resolveNodeDiscIndex(node: {
   discIndex?: number;
 }): DiscPlateIndex {

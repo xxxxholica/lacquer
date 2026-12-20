@@ -1,3 +1,4 @@
+import { createTimeoutSignal } from "./abortTimeout.ts";
 import { formatShortSharePath, isValidShortId } from "./handle.ts";
 import {
   isValidEncodedPayloadSyntax,
@@ -50,10 +51,10 @@ export async function createShortShareUrl(
     return cached;
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  const onAbort = () => controller.abort();
-  signal?.addEventListener("abort", onAbort, { once: true });
+  const { signal: timeoutSignal, cleanup } = createTimeoutSignal(
+    REQUEST_TIMEOUT_MS,
+    signal
+  );
 
   try {
     const res = await fetch(`${getApiBase()}/api/share`, {
@@ -63,7 +64,7 @@ export async function createShortShareUrl(
         Accept: "application/json",
       },
       body: canonicalJson,
-      signal: controller.signal,
+      signal: timeoutSignal,
     });
 
     const body = (await res.json().catch(() => ({}))) as {
@@ -100,8 +101,7 @@ export async function createShortShareUrl(
     }
     throw new Error("短縮URLサーバーに接続できませんでした");
   } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener("abort", onAbort);
+    cleanup();
   }
 }
 
@@ -121,17 +121,17 @@ export async function resolveShortShareId(
     return { status: "expired" };
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  const onAbort = () => controller.abort();
-  signal?.addEventListener("abort", onAbort, { once: true });
+  const { signal: timeoutSignal, cleanup } = createTimeoutSignal(
+    REQUEST_TIMEOUT_MS,
+    signal
+  );
 
   try {
     const res = await fetch(
       `${getApiBase()}/api/share/${encodeURIComponent(shortId)}`,
       {
         headers: { Accept: "application/json" },
-        signal: controller.signal,
+        signal: timeoutSignal,
       }
     );
 
@@ -172,7 +172,6 @@ export async function resolveShortShareId(
       error: "短縮URLサーバーに接続できませんでした",
     };
   } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener("abort", onAbort);
+    cleanup();
   }
 }

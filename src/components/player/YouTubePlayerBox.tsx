@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { advanceToNextBranch } from "@/lib/playbackActions";
 import {
   loadYouTubeIframeApi,
   YOUTUBE_ID_REGEX,
@@ -17,8 +16,7 @@ interface YouTubePlayerBoxProps {
 
 /**
  * Lightweight official YouTube IFrame API wrapper playing full video length.
- * Reports currentTime/duration for the unified Context Player bar and advances
- * to the 1st outgoing branch on YT.PlayerState.ENDED.
+ * Stops cleanly on YT.PlayerState.ENDED without auto-advancing to another track.
  */
 export function YouTubePlayerBox({
   nodeId,
@@ -100,7 +98,7 @@ export function YouTubePlayerBox({
                 }
               } else if (event.data === YT.PlayerState.ENDED) {
                 if (store.playingNodeId === activeId) {
-                  advanceToNextBranch(activeId);
+                  store.pausePlayback();
                 }
               }
             },
@@ -109,7 +107,7 @@ export function YouTubePlayerBox({
               const store = usePlayerStore.getState();
               store.setPlayingState(false);
               store.setMediaError(
-                "YouTube動画の埋め込み再生に失敗しました（埋め込み制限または非公開）。YouTubeリンクから視聴できます。"
+                "YouTube動画の埋め込み再生が制限または非公開のため再生できませんでした。YouTubeリンクから視聴できます。"
               );
             },
           },

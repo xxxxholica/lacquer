@@ -9,22 +9,16 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useRouter } from "next/navigation";
-import { LacquerCanvas } from "@/components/canvas/LacquerCanvas";
+import { InteractiveLineageCanvas } from "@/components/canvas/InteractiveLineageCanvas";
 import { DiscNotFoundView } from "@/components/disc/DiscNotFoundView";
 import { HeaderBar } from "@/components/layout/HeaderBar";
-import {
-  CutGrooveModal,
-  type CutModalIntent,
-} from "@/components/modals/CutGrooveModal";
-import { EditEdgeModal } from "@/components/modals/EditEdgeModal";
+import { MobilePlayerSheet } from "@/components/layout/MobilePlayerSheet";
 import { ProfileModal } from "@/components/modals/ProfileModal";
 import { AudioDeckEngine } from "@/components/player/AudioDeckEngine";
 import { ContextPlayerPane } from "@/components/player/ContextPlayerPane";
-import { MobileFlowWorkspace } from "@/components/player/MobileFlowWorkspace";
 import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { consumeSkipDiscIntro, markSkipDiscIntro } from "@/lib/discIntroState";
-import { formatFeaturedTrackLine } from "@/lib/featuredTrack";
 import {
   formatCreatedDiscPath,
   formatDiscHref,
@@ -80,17 +74,20 @@ export function DiscWorkspace({
 
   const disc = useDiscStore((s) => s.disc);
   const activeDiscId = useDiscStore((s) => s.activeDiscId);
-  const activePlateIndex = useDiscStore((s) => s.activePlateIndex);
   const isDraftUnsaved = useDiscStore((s) => s.isDraftUnsaved);
   const isReadOnly = useDiscStore((s) => s.isReadOnly);
   const loadDiscForView = useDiscStore((s) => s.loadDiscForView);
   const forkDiscAsMine = useDiscStore((s) => s.forkDiscAsMine);
   const selectNode = useDiscStore((s) => s.selectNode);
+  const startNodePlayback = usePlayerStore((s) => s.startNodePlayback);
   const stopPlayback = usePlayerStore((s) => s.stopPlayback);
 
   const [draftId] = useState<string>(makeClientDraftId);
-  const [cutIntent, setCutIntent] = useState<CutModalIntent | null>(null);
-  const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [addTargetParentId, setAddTargetParentId] = useState<string | null>(
+    null
+  );
   const [profileOpen, setProfileOpen] = useState(false);
   const [saveStatusMessage, setSaveStatusMessage] = useState("");
   const skipKey =
@@ -418,44 +415,55 @@ export function DiscWorkspace({
   const handleSelectTrack = useCallback(
     (nodeId: string) => {
       selectNode(nodeId);
+      startNodePlayback(nodeId);
+      if (!isDesktop) {
+        setMobileSheetOpen(true);
+      }
     },
-    [selectNode]
+    [selectNode, startNodePlayback, isDesktop]
   );
 
-  const handleCutNextFromNode = useCallback(
-    (parentNodeId: string) => {
-      if (isReadOnly) return;
-      selectNode(parentNodeId);
-      setCutIntent({ kind: "add-derived", parentNodeId });
+  const handleMobileSheetOpenChange = useCallback(
+    (open: boolean) => {
+      setMobileSheetOpen(open);
+      if (!open) {
+        stopPlayback();
+      }
     },
-    [isReadOnly, selectNode]
+    [stopPlayback]
   );
 
-  const handleEditNode = useCallback(
-    (nodeId: string) => {
+  const handleOpenSearch = useCallback(
+    (parentNodeId?: string | null) => {
       if (isReadOnly) return;
-      selectNode(nodeId);
-      setCutIntent({ kind: "edit-node", nodeId });
-    },
-    [isReadOnly, selectNode]
-  );
-
-  const handleEditEdge = useCallback(
-    (edgeId: string) => {
-      if (isReadOnly) return;
-      setEditingEdgeId(edgeId);
+      setAddTargetParentId(parentNodeId ?? null);
+      setSearchOpen(true);
     },
     [isReadOnly]
   );
 
-  const handleOpenAddRoot = useCallback(() => {
-    if (isReadOnly) return;
-    setCutIntent({ kind: "add-root", plateIndex: activePlateIndex });
-  }, [isReadOnly, activePlateIndex]);
+  const handleCloseSearch = useCallback(() => {
+    setSearchOpen(false);
+    setAddTargetParentId(null);
+  }, []);
+
+  const handleAddNextFromNode = useCallback(
+    (parentNodeId: string) => {
+      if (isReadOnly) return;
+      selectNode(parentNodeId);
+      setAddTargetParentId(parentNodeId);
+      setSearchOpen(true);
+    },
+    [isReadOnly, selectNode]
+  );
 
   const handleOpenProfile = useCallback(() => {
+    stopPlayback();
+    setMobileSheetOpen(false);
+    setSearchOpen(false);
+    setAddTargetParentId(null);
     setProfileOpen(true);
-  }, []);
+  }, [stopPlayback]);
 
   const handleUsernameChanged = useCallback(() => {
     if (activeDiscId && routeRef.kind !== "created") {
@@ -586,7 +594,6 @@ export function DiscWorkspace({
           <HeaderBar
             username={disc.username}
             avatarUrl={disc.avatarUrl}
-            featuredTrackLabel={formatFeaturedTrackLine(disc)}
             activeView="cd"
             readOnly={isReadOnly}
             routeRef={effectiveRouteRef}
@@ -601,66 +608,64 @@ export function DiscWorkspace({
           <main className="flex-1 min-h-0 flex flex-col lg:flex-row relative z-0">
             {isDesktop ? (
               <>
-                {/* Left Pane (70% Desktop): Crisp 12-track Orthogonal DAG Canvas per DISC */}
+                {/* Left Pane (70% Desktop): Unified Interactive Lineage Canvas */}
                 <section
                   aria-label="系譜マップキャンバス"
                   className="lg:w-[70%] lg:flex-none h-full min-h-0"
                 >
-                  <LacquerCanvas
+                  <InteractiveLineageCanvas
+                    key={activeDiscId ?? "view"}
+                    isDesktop={true}
                     readOnly={isReadOnly}
+                    searchOpen={searchOpen}
+                    addTargetParentId={addTargetParentId}
+                    onOpenSearch={handleOpenSearch}
+                    onClearAddTargetParent={() => setAddTargetParentId(null)}
+                    onCloseSearch={handleCloseSearch}
                     onSelectTrack={handleSelectTrack}
-                    onCutNextFromNode={handleCutNextFromNode}
-                    onEditNode={handleEditNode}
-                    onEditEdge={handleEditEdge}
-                    onOpenAddRoot={handleOpenAddRoot}
                   />
                 </section>
 
-                {/* Right Pane (30% Desktop): Fixed Context Player */}
+                {/* Right Pane (30% Desktop): Unified Context Player & Inline Editor */}
                 <section
                   aria-label="文脈プレイヤー・インスペクター"
                   className="lg:w-[30%] h-full min-h-0 border-l border-[#111111]"
                 >
                   <ContextPlayerPane
                     readOnly={isReadOnly}
-                    onCutNextFromNode={handleCutNextFromNode}
-                    onEditNode={handleEditNode}
+                    onAddNextFromNode={handleAddNextFromNode}
                     renderDesktopYouTube={true}
                   />
                 </section>
               </>
             ) : (
-              /* Mobile Single-Pane Flow Workspace: Player + NOTE + Local Branching Mini-Map */
-              <section
-                aria-label="文脈プレイヤーと前後の繋がり"
-                className="flex-1 h-full min-h-0"
-              >
-                <MobileFlowWorkspace
+              /* Mobile Full-Viewport Interactive Correlation Map + Bottom Detail & Editor Sheet */
+              <>
+                <section
+                  aria-label="系譜マップキャンバス"
+                  className="flex-1 h-full min-h-0"
+                >
+                  <InteractiveLineageCanvas
+                    key={activeDiscId ?? "view"}
+                    isDesktop={false}
+                    readOnly={isReadOnly}
+                    searchOpen={searchOpen}
+                    addTargetParentId={addTargetParentId}
+                    onOpenSearch={handleOpenSearch}
+                    onClearAddTargetParent={() => setAddTargetParentId(null)}
+                    onCloseSearch={handleCloseSearch}
+                    onSelectTrack={handleSelectTrack}
+                  />
+                </section>
+                <MobilePlayerSheet
                   readOnly={isReadOnly}
-                  onCutNextFromNode={handleCutNextFromNode}
-                  onEditNode={handleEditNode}
-                  onEditEdge={handleEditEdge}
-                  onOpenAddRoot={handleOpenAddRoot}
+                  open={mobileSheetOpen}
+                  onOpenChange={handleMobileSheetOpenChange}
+                  onAddNextFromNode={handleAddNextFromNode}
                 />
-              </section>
+              </>
             )}
           </main>
-
-          {!isReadOnly ? (
-            <>
-              <CutGrooveModal
-                open={cutIntent !== null}
-                intent={cutIntent}
-                onClose={() => setCutIntent(null)}
-              />
-
-              <EditEdgeModal
-                open={editingEdgeId !== null}
-                edgeId={editingEdgeId}
-                onClose={() => setEditingEdgeId(null)}
-              />
-            </>
-          ) : null}
 
           <ProfileModal
             open={profileOpen}

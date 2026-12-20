@@ -8,19 +8,26 @@ import {
   MAX_ROOT_GROOVES,
 } from "@/constants/presets";
 import { SAMPLE_DISC } from "@/constants/sampleDisc";
-import { normalizeOrphanRoots, wouldCreateCycle } from "@/lib/dag";
+import {
+  buildSplicedEdgesForNodeRemoval,
+  canReparentNode,
+  normalizeOrphanRoots,
+} from "@/lib/dag";
 import {
   getNodesForPlate,
   resolveNodeDiscIndex,
 } from "@/lib/discPlates";
 import { isCaseColorId, isCoverStyleId, type CaseColorId, type CoverStyleId } from "@/lib/discTheme";
 import {
+  DEFAULT_EDGE_ICON,
   getDefaultIconForCategory,
   isEdgeIconId,
-  type EdgeIconId,
 } from "@/lib/edgeIcon";
-import { isFeaturedLabelId, type FeaturedLabelId } from "@/lib/featuredTrack";
-import { isValidHandle, normalizeUsernameHandle } from "@/lib/handle";
+import {
+  generatePrefixedId,
+  isValidHandle,
+  normalizeUsernameHandle,
+} from "@/lib/handle";
 import { localStorageDiscRepository } from "@/lib/repository/discRepository";
 import {
   isValidItunesTrackId,
@@ -36,13 +43,6 @@ import type {
   ParentConnectionDraft,
   TrackNode,
 } from "@/types/lacquer";
-
-function generateId(prefix: string): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
-  }
-  return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
-}
 
 interface CutTrackPayload {
   candidate: CatalogCandidate;
@@ -94,7 +94,6 @@ interface DiscStoreState {
     coverStyle?: CoverStyleId;
   }) => UpdateDiscMetaResult;
   setFeaturedTrack: (nodeId: string) => void;
-  setFeaturedLabel: (label: FeaturedLabelId) => void;
   addRootNode: (
     payload: CutTrackPayload,
     plateIndex?: DiscPlateIndex
@@ -104,18 +103,9 @@ interface DiscStoreState {
     connection: ParentConnectionDraft
   ) => ActionResult;
   updateNodeMeta: (nodeId: string, patch: NodeEditPatch) => ActionResult;
-  addEdge: (
-    fromNodeId: string,
-    toNodeId: string,
-    icon: EdgeIconId,
-    note: string
-  ) => ActionResult;
-  updateEdge: (
-    edgeId: string,
-    patch: { icon: EdgeIconId; note: string }
-  ) => ActionResult;
-  deleteEdge: (edgeId: string) => ActionResult;
-  deleteNode: (nodeId: string) => void;
+  reparentNode: (nodeId: string, newParentId: string) => ActionResult;
+  makeNodeRoot: (nodeId: string) => ActionResult;
+  deleteNode: (nodeId: string) => ActionResult;
   resetToSample: () => void;
 }
 
@@ -127,7 +117,7 @@ function persistDisc(
     ...disc,
     updatedAt: new Date().toISOString(),
   };
-  const targetId = activeDiscId || generateId("disc");
+  const targetId = activeDiscId || generatePrefixedId("disc");
   return localStorageDiscRepository.saveCreatedDisc(targetId, updated);
 }
 
@@ -198,7 +188,7 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
 
   forkDiscAsMine: (sourceDisc) => {
     const profile = localStorageDiscRepository.loadProfile();
-    const newId = generateId("disc");
+    const newId = generatePrefixedId("disc");
     // Fork the grooves & case styling into a fresh independent disc with a random icon
     const forked: LacquerDisc = {
       username: profile.username || DEFAULT_MY_USERNAME,
@@ -269,7 +259,7 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       return {
         ok: false,
         error:
-          "ユーザー名は半角英数字・アンダースコア(_)・ハイフン(-)のみ（1〜32文字・予約語不可）で指定してください。",
+          "ユーザー名は半角英数字と _ - のみ、1〜32文字の予約語以外で指定してください。",
       };
     }
 
@@ -325,22 +315,6 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
     });
   },
 
-  setFeaturedLabel: (label) => {
-    const { disc, activeDiscId, isReadOnly } = get();
-    if (isReadOnly) return;
-    if (!isFeaturedLabelId(label)) return;
-
-    const saved = persistDisc(activeDiscId, {
-      ...disc,
-      featuredLabel: label,
-    });
-    set({
-      disc: saved.disc,
-      activeDiscId: saved.id,
-      isDraftUnsaved: false,
-    });
-  },
-
   addRootNode: ({ candidate, note }, explicitPlateIndex) => {
     const { disc, activeDiscId, activePlateIndex, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
@@ -351,19 +325,19 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
     if (plateNodes.length >= MAX_DISC_GROOVES) {
       return {
         ok: false,
-        error: `DISC ${targetPlate + 1} の上限（${MAX_DISC_GROOVES}曲）に達しています。`,
+        error: `DISC ${targetPlate + 1} は最大${MAX_DISC_GROOVES}曲までです。`,
       };
     }
     const rootCount = plateNodes.filter((n) => n.isRoot).length;
     if (rootCount >= MAX_ROOT_GROOVES) {
       return {
         ok: false,
-        error: `DISC ${targetPlate + 1} の起点（ROOT）は最大${MAX_ROOT_GROOVES}曲までです。既存の曲から派生させてください。`,
+        error: `DISC ${targetPlate + 1} の原点は最大${MAX_ROOT_GROOVES}曲までです。既存の曲から派生させてください。`,
       };
     }
 
     const newNode = createTrackNode(
-      generateId("node"),
+      generatePrefixedId("node"),
       candidate,
       note,
       true,
@@ -401,13 +375,13 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
     if (plateNodes.length >= MAX_DISC_GROOVES) {
       return {
         ok: false,
-        error: `DISC ${targetPlate + 1} の上限（${MAX_DISC_GROOVES}曲）に達しています。`,
+        error: `DISC ${targetPlate + 1} は最大${MAX_DISC_GROOVES}曲までです。`,
       };
     }
     if (disc.edges.length >= MAX_DISC_EDGES) {
       return {
         ok: false,
-        error: `接続数の上限（${MAX_DISC_EDGES}本）に達しています。`,
+        error: `接続は最大${MAX_DISC_EDGES}本までです。`,
       };
     }
 
@@ -424,9 +398,9 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       };
     }
 
-    const nodeId = generateId("node");
+    const nodeId = generatePrefixedId("node");
     const newEdge: LacquerEdge = {
-      id: generateId("edge"),
+      id: generatePrefixedId("edge"),
       fromNodeId: connection.fromNodeId,
       toNodeId: nodeId,
       category: connection.category ?? "structural",
@@ -508,131 +482,90 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
     return { ok: true, nodeId };
   },
 
-  addEdge: (fromNodeId, toNodeId, icon, note) => {
+  reparentNode: (nodeId, newParentId) => {
     const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
-    const fromNode = disc.nodes.find((n) => n.id === fromNodeId);
-    const toNode = disc.nodes.find((n) => n.id === toNodeId);
-    if (!fromNode || !toNode) {
+    const targetNode = disc.nodes.find((n) => n.id === nodeId);
+    const parentNode = disc.nodes.find((n) => n.id === newParentId);
+    if (!targetNode || !parentNode) {
       return { ok: false, error: "対象の曲が見つかりません。" };
     }
-    if (fromNodeId === toNodeId) {
-      return { ok: false, error: "同じ曲同士は接続できません。" };
-    }
-    if (resolveNodeDiscIndex(fromNode) !== resolveNodeDiscIndex(toNode)) {
+    if (resolveNodeDiscIndex(targetNode) !== resolveNodeDiscIndex(parentNode)) {
       return { ok: false, error: "異なるDISCの曲同士は接続できません。" };
     }
-    const alreadyExists = disc.edges.some(
-      (e) => e.fromNodeId === fromNodeId && e.toNodeId === toNodeId
-    );
-    if (alreadyExists) {
-      return { ok: false, error: "すでに接続されています。" };
-    }
-    if (disc.edges.length >= MAX_DISC_EDGES) {
-      return {
-        ok: false,
-        error: `接続数の上限（${MAX_DISC_EDGES}本）に達しています。`,
-      };
-    }
-    if (wouldCreateCycle(disc.edges, fromNodeId, toNodeId)) {
-      return {
-        ok: false,
-        error: "循環参照（サイクル）が発生するため接続できません。",
-      };
+
+    const check = canReparentNode(disc.edges, nodeId, newParentId);
+    if (!check.ok) {
+      if (check.reason === "self") {
+        return { ok: false, error: "同じ曲同士は接続できません。" };
+      }
+      if (check.reason === "already-parent") {
+        return { ok: false, error: "すでに繋がっています。" };
+      }
+      return { ok: false, error: "配下の曲には移動できません。" };
     }
 
-    if (!isEdgeIconId(icon)) {
+    const withoutIncoming = disc.edges.filter((e) => e.toNodeId !== nodeId);
+    if (withoutIncoming.length + 1 > MAX_DISC_EDGES) {
       return {
         ok: false,
-        error: "繋がりのアイコン指定が不正です。",
+        error: `接続は最大${MAX_DISC_EDGES}本までです。`,
       };
     }
 
     const newEdge: LacquerEdge = {
-      id: generateId("edge"),
-      fromNodeId,
-      toNodeId,
+      id: generatePrefixedId("edge"),
+      fromNodeId: newParentId,
+      toNodeId: nodeId,
       category: "structural",
-      icon,
-      note: note.trim().slice(0, MAX_EDGE_NOTE_LENGTH),
+      icon: DEFAULT_EDGE_ICON,
+      note: "",
     };
 
-    const nextNodes = toNode.isRoot
-      ? disc.nodes.map((n) => (n.id === toNodeId ? { ...n, isRoot: false } : n))
-      : disc.nodes;
-
-    const saved = persistDisc(activeDiscId, {
-      ...disc,
-      nodes: nextNodes,
-      edges: [...disc.edges, newEdge],
-    });
-    set({
-      disc: saved.disc,
-      activeDiscId: saved.id,
-      isDraftUnsaved: false,
-    });
-    return { ok: true, nodeId: toNodeId };
-  },
-
-  updateEdge: (edgeId, patch) => {
-    const { disc, activeDiscId, isReadOnly } = get();
-    if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
-
-    const existing = disc.edges.find((e) => e.id === edgeId);
-    if (!existing) {
-      return { ok: false, error: "対象の繋がりが見つかりません。" };
-    }
-
-    if (!isEdgeIconId(patch.icon)) {
-      return {
-        ok: false,
-        error: "繋がりのアイコン指定が不正です。",
-      };
-    }
-
-    const nextEdges = disc.edges.map((e) =>
-      e.id === edgeId
-        ? {
-            ...e,
-            icon: patch.icon,
-            note: patch.note.trim().slice(0, MAX_EDGE_NOTE_LENGTH),
-          }
-        : e
+    const nextEdges = [...withoutIncoming, newEdge];
+    const nextNodes = normalizeOrphanRoots(
+      disc.nodes.map((n) => (n.id === nodeId ? { ...n, isRoot: false } : n)),
+      nextEdges
     );
 
     const saved = persistDisc(activeDiscId, {
       ...disc,
+      nodes: nextNodes,
       edges: nextEdges,
     });
     set({
       disc: saved.disc,
       activeDiscId: saved.id,
       isDraftUnsaved: false,
+      selectedNodeId: nodeId,
     });
-    return { ok: true };
+    return { ok: true, nodeId };
   },
 
-  deleteEdge: (edgeId) => {
+  makeNodeRoot: (nodeId) => {
     const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
-    const existing = disc.edges.find((e) => e.id === edgeId);
-    if (!existing) {
-      return { ok: false, error: "対象の繋がりが見つかりません。" };
+    const targetNode = disc.nodes.find((n) => n.id === nodeId);
+    if (!targetNode) {
+      return { ok: false, error: "対象の曲が見つかりません。" };
     }
 
-    const remainingEdges = disc.edges.filter((e) => e.id !== edgeId);
+    const remainingEdges = disc.edges.filter((e) => e.toNodeId !== nodeId);
+    if (remainingEdges.length === disc.edges.length && targetNode.isRoot) {
+      return { ok: true, nodeId };
+    }
+
     const normalizedNodes = normalizeOrphanRoots(disc.nodes, remainingEdges);
-    const targetNode = normalizedNodes.find((n) => n.id === existing.toNodeId);
-    const targetPlate = targetNode ? resolveNodeDiscIndex(targetNode) : 0;
+    const targetPlate = resolveNodeDiscIndex(targetNode);
     const plateRootCount = getNodesForPlate(normalizedNodes, targetPlate).filter(
       (n) => n.isRoot
     ).length;
     if (plateRootCount > MAX_ROOT_GROOVES) {
       return {
         ok: false,
-        error: `DISC ${targetPlate + 1} の原点上限（${MAX_ROOT_GROOVES}曲）を超えるため、この繋がりは削除できません。`,
+        error: `DISC ${targetPlate + 1} の原点は最大${MAX_ROOT_GROOVES}曲までです。`,
       };
     }
 
@@ -646,25 +579,68 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       activeDiscId: saved.id,
       isDraftUnsaved: false,
     });
-    return { ok: true };
+    return { ok: true, nodeId };
   },
 
   deleteNode: (nodeId) => {
     const { disc, activeDiscId, activePlateIndex, selectedNodeId, isReadOnly } =
       get();
-    if (isReadOnly) return;
+    if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
+
+    const targetNode = disc.nodes.find((n) => n.id === nodeId);
+    if (!targetNode) {
+      return { ok: false, error: "対象の曲が見つかりません。" };
+    }
+
+    const targetPlate = resolveNodeDiscIndex(targetNode);
+    const parentId =
+      disc.edges.find((e) => e.toNodeId === nodeId)?.fromNodeId ?? null;
+    const firstChildId =
+      disc.edges.find((e) => e.fromNodeId === nodeId)?.toNodeId ?? null;
 
     const remainingNodes = disc.nodes.filter((n) => n.id !== nodeId);
-    const remainingEdges = disc.edges.filter(
-      (e) => e.fromNodeId !== nodeId && e.toNodeId !== nodeId
+    const splicedEdges = buildSplicedEdgesForNodeRemoval(
+      disc.edges,
+      nodeId,
+      (fromNodeId, toNodeId) => ({
+        id: generatePrefixedId("edge"),
+        fromNodeId,
+        toNodeId,
+        category: "structural" as const,
+        icon: DEFAULT_EDGE_ICON,
+        note: "",
+      })
     );
-    const normalizedNodes = normalizeOrphanRoots(remainingNodes, remainingEdges);
+
+    if (splicedEdges.length > MAX_DISC_EDGES) {
+      return {
+        ok: false,
+        error: `接続は最大${MAX_DISC_EDGES}本までです。`,
+      };
+    }
+
+    const normalizedNodes = normalizeOrphanRoots(remainingNodes, splicedEdges);
+    const plateRootCount = getNodesForPlate(
+      normalizedNodes,
+      targetPlate
+    ).filter((n) => n.isRoot).length;
+    if (plateRootCount > MAX_ROOT_GROOVES) {
+      return {
+        ok: false,
+        error: `DISC ${targetPlate + 1} の原点が上限の${MAX_ROOT_GROOVES}曲を超えるため、先に下の曲を繋ぎ直してください。`,
+      };
+    }
 
     const samePlateNodes = getNodesForPlate(normalizedNodes, activePlateIndex);
+    const preferredNextId =
+      parentId && samePlateNodes.some((n) => n.id === parentId)
+        ? parentId
+        : firstChildId && samePlateNodes.some((n) => n.id === firstChildId)
+          ? firstChildId
+          : (samePlateNodes[0]?.id ?? null);
+
     const nextSelected =
-      selectedNodeId === nodeId
-        ? (samePlateNodes[0]?.id ?? null)
-        : selectedNodeId;
+      selectedNodeId === nodeId ? preferredNextId : selectedNodeId;
 
     const nextFeatured =
       disc.featuredNodeId === nodeId ? undefined : disc.featuredNodeId;
@@ -673,7 +649,7 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       ...disc,
       featuredNodeId: nextFeatured,
       nodes: normalizedNodes,
-      edges: remainingEdges,
+      edges: splicedEdges,
     });
     set({
       disc: saved.disc,
@@ -681,6 +657,7 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       isDraftUnsaved: false,
       selectedNodeId: nextSelected,
     });
+    return { ok: true };
   },
 
   resetToSample: () => {

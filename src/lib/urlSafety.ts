@@ -10,18 +10,6 @@ export const AVATAR_PRESET_IDS = [
 export type AvatarPresetId = (typeof AVATAR_PRESET_IDS)[number];
 
 export const MAX_AVATAR_DATA_URL_LENGTH = 120_000;
-export const MAX_AVATAR_STOCK = 4;
-
-const ALLOWED_AVATAR_MIME_TYPES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/gif",
-]);
-
-export function isAllowedAvatarMimeType(mimeType: string): boolean {
-  return ALLOWED_AVATAR_MIME_TYPES.has(mimeType.trim().toLowerCase());
-}
 
 const SAFE_AVATAR_DATA_URL_REGEX =
   /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -116,20 +104,4 @@ export function sanitizeAvatarUrl(
   if (!value) return undefined;
   const trimmed = value.trim();
   return isSafeAvatarUrl(trimmed) ? trimmed : undefined;
-}
-
-/**
- * Filter and deduplicate avatar stock items to safe bounded raster data URLs.
- */
-export function normalizeAvatarStock(items: readonly unknown[]): string[] {
-  const result: string[] = [];
-  for (const item of items) {
-    if (typeof item !== "string") continue;
-    const trimmed = item.trim();
-    if (!isSafeAvatarDataUrl(trimmed)) continue;
-    if (result.includes(trimmed)) continue;
-    result.push(trimmed);
-    if (result.length >= MAX_AVATAR_STOCK) break;
-  }
-  return result;
 }

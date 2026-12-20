@@ -273,7 +273,7 @@ export const COVER_STYLE_SPECS: Record<CoverStyleId, CoverStyleSpec> = {
   single: {
     id: "single",
     label: "シングル",
-    description: "1曲目のジャケを全面表示",
+    description: "代表曲のジャケを全面表示",
     usesVerticalObi: false,
   },
   "jp-obi": {
