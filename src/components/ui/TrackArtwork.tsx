@@ -2,6 +2,7 @@
 
 import { Disc3 } from "lucide-react";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
+import { getYoutubeSquareCropClass } from "@/lib/youtube";
 
 interface TrackArtworkProps {
   src?: string;
@@ -26,6 +27,7 @@ export function TrackArtwork({
   lazy = false,
 }: TrackArtworkProps) {
   const safeSrc = sanitizeHttpsUrl(src);
+  const cropClass = getYoutubeSquareCropClass(safeSrc);
 
   return (
     <div
@@ -38,7 +40,7 @@ export function TrackArtwork({
           loading={lazy ? "lazy" : undefined}
           decoding={lazy ? "async" : undefined}
           referrerPolicy="no-referrer"
-          className={`w-full h-full object-cover ${imgClassName}`.trim()}
+          className={`w-full h-full object-cover ${cropClass} ${imgClassName}`.trim()}
         />
       ) : (
         <div className="w-full h-full flex items-center justify-center text-white/60">

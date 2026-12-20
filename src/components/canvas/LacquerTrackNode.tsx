@@ -6,6 +6,7 @@ import { Play, Pause, Plus, Pencil, Disc3 } from "lucide-react";
 import { useCanvasActions } from "@/components/canvas/CanvasContext";
 import type { LacquerFlowNode } from "@/lib/layout/elkLayout";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
+import { getYoutubeSquareCropClass } from "@/lib/youtube";
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
@@ -24,6 +25,7 @@ function LacquerTrackNodeComponent({ data }: NodeProps<LacquerFlowNode>) {
 
   const isFocused = isSelected || isThisNodePlaying;
   const safeArtworkUrl = sanitizeHttpsUrl(track.artworkUrl);
+  const cropClass = getYoutubeSquareCropClass(safeArtworkUrl);
 
   return (
     <div
@@ -49,7 +51,7 @@ function LacquerTrackNodeComponent({ data }: NodeProps<LacquerFlowNode>) {
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
-            className={`w-full h-full object-cover transition-[filter] duration-300 ${
+            className={`w-full h-full object-cover transition-[filter] duration-300 ${cropClass} ${
               isFocused
                 ? "grayscale-0 contrast-100"
                 : "grayscale contrast-105 group-hover:grayscale-[45%]"

@@ -1,5 +1,44 @@
 export const YOUTUBE_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
 
+const YOUTUBE_THUMB_HOSTS = new Set([
+  "i.ytimg.com",
+  "img.youtube.com",
+  "i1.ytimg.com",
+  "i2.ytimg.com",
+  "i3.ytimg.com",
+  "i4.ytimg.com",
+  "i9.ytimg.com",
+]);
+
+const YOUTUBE_LETTERBOXED_THUMB_PATH_REGEX =
+  /^\/vi(?:_webp)?\/[A-Za-z0-9_-]{11}\/(?:hqdefault|sddefault|default|0)\.(?:jpg|webp)$/i;
+
+/**
+ * Detect 4:3 YouTube thumbnails (such as hqdefault.jpg returned by oEmbed)
+ * that bake top/bottom black letterbox bars around 16:9 video frames.
+ */
+export function isYoutubeLetterboxedThumbnail(
+  url: string | undefined
+): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return false;
+    if (!YOUTUBE_THUMB_HOSTS.has(parsed.hostname.toLowerCase())) return false;
+    return YOUTUBE_LETTERBOXED_THUMB_PATH_REGEX.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Extra CSS scale utility to crop baked-in 4:3 YouTube letterbox bars
+ * into a clean 1:1 full-bleed square frame (use inside an overflow-hidden box).
+ */
+export function getYoutubeSquareCropClass(url: string | undefined): string {
+  return isYoutubeLetterboxedThumbnail(url) ? "scale-[1.35]" : "";
+}
+
 /**
  * Extract an 11-character YouTube video ID from standard watch, short, shorts,
  * embed, or YouTube Music URLs (or a raw 11-char video ID).

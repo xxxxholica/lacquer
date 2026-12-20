@@ -157,6 +157,60 @@ describe("youtube URL & DAG security validation", () => {
     assert.equal(youtubeMod.extractYouTubeVideoId(""), null);
   });
 
+  it("isYoutubeLetterboxedThumbnail が4:3黒帯サムネイルのみを検出して1:1クロップ対象にする", () => {
+    assert.equal(
+      youtubeMod.isYoutubeLetterboxedThumbnail(
+        "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+      ),
+      true
+    );
+    assert.equal(
+      youtubeMod.isYoutubeLetterboxedThumbnail(
+        "https://i.ytimg.com/vi/dQw4w9WgXcQ/sddefault.jpg"
+      ),
+      true
+    );
+    assert.equal(
+      youtubeMod.isYoutubeLetterboxedThumbnail(
+        "https://i.ytimg.com/vi_webp/dQw4w9WgXcQ/hqdefault.webp"
+      ),
+      true
+    );
+    assert.equal(
+      youtubeMod.getYoutubeSquareCropClass(
+        "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+      ),
+      "scale-[1.35]"
+    );
+
+    // 16:9 letterbox-free YouTube thumbnails and iTunes 1:1 artworks are untouched
+    assert.equal(
+      youtubeMod.isYoutubeLetterboxedThumbnail(
+        "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"
+      ),
+      false
+    );
+    assert.equal(
+      youtubeMod.isYoutubeLetterboxedThumbnail(
+        "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg"
+      ),
+      false
+    );
+    assert.equal(
+      youtubeMod.isYoutubeLetterboxedThumbnail(
+        "https://is1-ssl.mzstatic.com/image/thumb/example/600x600bb.jpg"
+      ),
+      false
+    );
+    assert.equal(
+      youtubeMod.getYoutubeSquareCropClass(
+        "https://is1-ssl.mzstatic.com/image/thumb/example/600x600bb.jpg"
+      ),
+      ""
+    );
+    assert.equal(youtubeMod.isYoutubeLetterboxedThumbnail(undefined), false);
+  });
+
   it("hasAnyCycle と wouldCreateCycle が自己ループおよび循環参照を検出する", () => {
     const nodes = [{ id: "n1" }, { id: "n2" }, { id: "n3" }];
     const validDag = [

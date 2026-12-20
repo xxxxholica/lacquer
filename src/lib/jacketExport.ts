@@ -13,6 +13,7 @@ import { embedPngITxtChunk, LACQUER_PNG_KEYWORD } from "./pngMetadata";
 import { serializePortableDisc, toPortableDisc } from "./portableDisc";
 import { encodeQrMatrix, QR_QUIET_ZONE } from "./qrSvg";
 import { isAvatarPresetValue, isSafeAvatarDataUrl, sanitizeHttpsUrl } from "./urlSafety";
+import { isYoutubeLetterboxedThumbnail } from "./youtube";
 
 export const JACKET_EXPORT_SIZE = 1200;
 
@@ -57,11 +58,17 @@ function drawCoverImage(
   const sh = img.naturalHeight || img.height;
   if (sw <= 0 || sh <= 0) return;
 
-  const scale = Math.max(dw / sw, dh / sh);
+  // Crop baked-in top/bottom black letterbox bars on 4:3 YouTube thumbnails (e.g. hqdefault.jpg)
+  const hasLetterbox = isYoutubeLetterboxedThumbnail(img.currentSrc || img.src);
+  const srcY = hasLetterbox ? sh * 0.13 : 0;
+  const srcW = sw;
+  const srcH = hasLetterbox ? sh * 0.74 : sh;
+
+  const scale = Math.max(dw / srcW, dh / srcH);
   const cropW = dw / scale;
   const cropH = dh / scale;
-  const sx = (sw - cropW) / 2;
-  const sy = (sh - cropH) / 2;
+  const sx = (srcW - cropW) / 2;
+  const sy = srcY + (srcH - cropH) / 2;
   ctx.drawImage(img, sx, sy, cropW, cropH, dx, dy, dw, dh);
 }
 

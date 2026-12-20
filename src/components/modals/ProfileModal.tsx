@@ -58,6 +58,7 @@ import {
 import { encodePortableDiscPayload, toPortableDisc } from "@/lib/portableDisc";
 import { createShortShareUrl } from "@/lib/shareApi";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
+import { getYoutubeSquareCropClass } from "@/lib/youtube";
 import { useDiscStore } from "@/store/useDiscStore";
 import type { LacquerDisc } from "@/types/lacquer";
 import { usePlayerStore } from "@/store/usePlayerStore";
@@ -626,7 +627,7 @@ function ProfileModalContent({
                     loading="lazy"
                     decoding="async"
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
+                    className={`w-full h-full object-cover ${getYoutubeSquareCropClass(safeFeaturedArtworkUrl)}`.trim()}
                   />
                 ) : (
                   <Disc3
@@ -958,7 +959,7 @@ function ProfileModalContent({
                                     loading="lazy"
                                     decoding="async"
                                     referrerPolicy="no-referrer"
-                                    className="w-full h-full object-cover"
+                                    className={`w-full h-full object-cover ${getYoutubeSquareCropClass(safeArtworkUrl)}`.trim()}
                                   />
                                 ) : (
                                   <Disc3
@@ -1064,7 +1065,7 @@ function ProfileModalContent({
                         loading="lazy"
                         decoding="async"
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
+                        className={`w-full h-full object-cover ${getYoutubeSquareCropClass(safeArtworkUrl)}`.trim()}
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-white/60">

@@ -6,6 +6,7 @@ import {
   type CoverStyleId,
 } from "@/lib/discTheme";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
+import { getYoutubeSquareCropClass } from "@/lib/youtube";
 import type { TrackNode } from "@/types/lacquer";
 
 const CD_SPINDLE_ANGLES = Array.from({ length: 12 }, (_, idx) => idx * 30);
@@ -105,7 +106,7 @@ function FramedPrintCover({
                   decoding="async"
                   referrerPolicy="no-referrer"
                   draggable={draggableAttr}
-                  className={`w-full h-full object-cover ${imageEffectClass}`}
+                  className={`w-full h-full object-cover ${getYoutubeSquareCropClass(coverSrc)} ${imageEffectClass}`}
                 />
               ) : (
                 <CdSpindleSvg className="w-10 h-10 opacity-70" />
@@ -209,6 +210,7 @@ function CdDiscCover({
           className="relative w-[89%] h-[89%] overflow-hidden flex items-center justify-center"
           style={{
             borderRadius: "9999px",
+            clipPath: "circle(50% at 50% 50%)",
             boxShadow:
               "0 0 0 1px rgba(255,255,255,0.65), 0 0 0 2px rgba(15,23,42,0.22)",
           }}
@@ -222,8 +224,7 @@ function CdDiscCover({
               decoding="async"
               referrerPolicy="no-referrer"
               draggable={draggableAttr}
-              className={`w-full h-full object-cover opacity-90 ${imageEffectClass}`}
-              style={{ clipPath: "circle(50% at 50% 50%)" }}
+              className={`w-full h-full object-cover opacity-90 ${getYoutubeSquareCropClass(coverSrc)} ${imageEffectClass}`}
             />
           ) : (
             <div
@@ -394,7 +395,7 @@ export function CdCoverArtwork({
   if (style === "single" || style === "jp-obi") {
     const coverSrc = artworks[0];
     return (
-      <div className="w-full h-full relative bg-[#16181c]">
+      <div className="w-full h-full relative bg-[#16181c] overflow-hidden">
         {coverSrc ? (
           <img
             src={coverSrc}
@@ -404,7 +405,7 @@ export function CdCoverArtwork({
             decoding="async"
             referrerPolicy="no-referrer"
             draggable={draggableAttr}
-            className={`w-full h-full object-cover ${imageEffectClass}`}
+            className={`w-full h-full object-cover ${getYoutubeSquareCropClass(coverSrc)} ${imageEffectClass}`}
           />
         ) : (
           <EmptyMasterTray />
@@ -421,16 +422,18 @@ export function CdCoverArtwork({
 
   if (artworks.length === 1) {
     return (
-      <img
-        src={artworks[0]}
-        alt=""
-        fetchPriority={priority ? "high" : undefined}
-        loading={priority ? undefined : "lazy"}
-        decoding="async"
-        referrerPolicy="no-referrer"
-        draggable={draggableAttr}
-        className={`w-full h-full object-cover ${imageEffectClass}`}
-      />
+      <div className="w-full h-full overflow-hidden">
+        <img
+          src={artworks[0]}
+          alt=""
+          fetchPriority={priority ? "high" : undefined}
+          loading={priority ? undefined : "lazy"}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          draggable={draggableAttr}
+          className={`w-full h-full object-cover ${getYoutubeSquareCropClass(artworks[0])} ${imageEffectClass}`}
+        />
+      </div>
     );
   }
 
@@ -441,19 +444,23 @@ export function CdCoverArtwork({
       } gap-[1px] bg-[#111111]`}
     >
       {artworks.map((src, idx) => (
-        <img
+        <div
           key={src}
-          src={src}
-          alt=""
-          fetchPriority={priority && idx === 0 ? "high" : undefined}
-          loading={priority ? undefined : "lazy"}
-          decoding="async"
-          referrerPolicy="no-referrer"
-          draggable={draggableAttr}
-          className={`w-full h-full object-cover ${imageEffectClass} ${
+          className={`w-full h-full overflow-hidden ${
             artworks.length === 3 && idx === 0 ? "row-span-2" : ""
           }`}
-        />
+        >
+          <img
+            src={src}
+            alt=""
+            fetchPriority={priority && idx === 0 ? "high" : undefined}
+            loading={priority ? undefined : "lazy"}
+            decoding="async"
+            referrerPolicy="no-referrer"
+            draggable={draggableAttr}
+            className={`w-full h-full object-cover ${getYoutubeSquareCropClass(src)} ${imageEffectClass}`}
+          />
+        </div>
       ))}
     </div>
   );
