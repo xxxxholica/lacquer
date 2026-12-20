@@ -14,7 +14,7 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
-    "lucide-react": "^1.74.0",
+    "lucide-react": "^1.94.0",
     "next": "16.4.6",
     "qr": "^0.7.2",
     "react": "19.3.0",
