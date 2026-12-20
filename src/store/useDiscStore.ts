@@ -9,6 +9,11 @@ import {
 import { SAMPLE_DISC } from "@/constants/sampleDisc";
 import { normalizeOrphanRoots, wouldCreateCycle } from "@/lib/dag";
 import { isCaseColorId, isCoverStyleId, type CaseColorId, type CoverStyleId } from "@/lib/discTheme";
+import {
+  getDefaultIconForCategory,
+  isEdgeIconId,
+  type EdgeIconId,
+} from "@/lib/edgeIcon";
 import { isFeaturedLabelId, type FeaturedLabelId } from "@/lib/featuredTrack";
 import { isValidHandle, normalizeUsernameHandle } from "@/lib/handle";
 import { localStorageDiscRepository } from "@/lib/repository/discRepository";
@@ -22,7 +27,6 @@ import type {
   LacquerDisc,
   LacquerEdge,
   ParentConnectionDraft,
-  RouteCategory,
   TrackNode,
 } from "@/types/lacquer";
 
@@ -88,12 +92,12 @@ interface DiscStoreState {
   addEdge: (
     fromNodeId: string,
     toNodeId: string,
-    category: RouteCategory,
+    icon: EdgeIconId,
     note: string
   ) => ActionResult;
   updateEdge: (
     edgeId: string,
-    patch: { category: RouteCategory; note: string }
+    patch: { icon: EdgeIconId; note: string }
   ) => ActionResult;
   deleteEdge: (edgeId: string) => ActionResult;
   deleteNode: (nodeId: string) => void;
@@ -328,12 +332,26 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       };
     }
 
+    const resolvedIcon =
+      connection.icon !== undefined
+        ? isEdgeIconId(connection.icon)
+          ? connection.icon
+          : null
+        : getDefaultIconForCategory(connection.category);
+    if (!resolvedIcon) {
+      return {
+        ok: false,
+        error: "繋がりのアイコン指定が不正です。",
+      };
+    }
+
     const nodeId = generateId("node");
     const newEdge: LacquerEdge = {
       id: generateId("edge"),
       fromNodeId: connection.fromNodeId,
       toNodeId: nodeId,
-      category: connection.category,
+      category: connection.category ?? "structural",
+      icon: resolvedIcon,
       note: connection.note.trim().slice(0, MAX_EDGE_NOTE_LENGTH),
     };
 
@@ -386,7 +404,7 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
     return { ok: true, nodeId };
   },
 
-  addEdge: (fromNodeId, toNodeId, category, note) => {
+  addEdge: (fromNodeId, toNodeId, icon, note) => {
     const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
@@ -411,11 +429,19 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       };
     }
 
+    if (!isEdgeIconId(icon)) {
+      return {
+        ok: false,
+        error: "繋がりのアイコン指定が不正です。",
+      };
+    }
+
     const newEdge: LacquerEdge = {
       id: generateId("edge"),
       fromNodeId,
       toNodeId,
-      category,
+      category: "structural",
+      icon,
       note: note.trim().slice(0, MAX_EDGE_NOTE_LENGTH),
     };
 
@@ -445,11 +471,18 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       return { ok: false, error: "対象の繋がりが見つかりません。" };
     }
 
+    if (!isEdgeIconId(patch.icon)) {
+      return {
+        ok: false,
+        error: "繋がりのアイコン指定が不正です。",
+      };
+    }
+
     const nextEdges = disc.edges.map((e) =>
       e.id === edgeId
         ? {
             ...e,
-            category: patch.category,
+            icon: patch.icon,
             note: patch.note.trim().slice(0, MAX_EDGE_NOTE_LENGTH),
           }
         : e

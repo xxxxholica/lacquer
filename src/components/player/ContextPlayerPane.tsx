@@ -6,8 +6,13 @@ import {
   Plus,
   Pencil,
 } from "lucide-react";
+import {
+  getEdgeIconLabel,
+  resolveEdgeIcon,
+} from "@/lib/edgeIcon";
 import { formatTimecode } from "@/lib/playbackActions";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
+import { EdgeIconGlyph } from "@/components/ui/EdgeIconGlyph";
 import { TrackArtwork } from "@/components/ui/TrackArtwork";
 import { YouTubePlayerBox } from "@/components/player/YouTubePlayerBox";
 import { useDiscStore } from "@/store/useDiscStore";
@@ -122,6 +127,7 @@ export function ContextPlayerPane({
       fromTitle:
         direction === "forward" ? selectedNode.title : targetNode.title,
       toTitle: direction === "forward" ? targetNode.title : selectedNode.title,
+      icon: resolveEdgeIcon(edge),
       note: edge.note,
     });
   };
@@ -314,6 +320,8 @@ export function ContextPlayerPane({
             {connectionItems.map(
               ({ edge, node, direction, badgeText, isDarkBadge }) => {
                 if (!node) return null;
+                const edgeIcon = resolveEdgeIcon(edge);
+                const contextText = edge.note || getEdgeIconLabel(edgeIcon);
                 return (
                   <button
                     key={edge.id}
@@ -335,11 +343,13 @@ export function ContextPlayerPane({
                         <p className="text-[11px] text-[#666666] leading-tight truncate mt-0.5">
                           {node.artist}
                         </p>
-                        {edge.note ? (
-                          <p className="mt-1 text-[11px] text-[#333333] leading-snug">
-                            {edge.note}
-                          </p>
-                        ) : null}
+                        <p className="mt-1 text-[11px] text-[#333333] leading-snug flex items-start gap-1.5">
+                          <EdgeIconGlyph
+                            icon={edgeIcon}
+                            className="w-3 h-3 shrink-0 mt-[3px] text-[#555555]"
+                          />
+                          <span className="min-w-0">{contextText}</span>
+                        </p>
                       </div>
                       <span
                         style={{ borderRadius: "5px" }}

@@ -355,7 +355,7 @@ export async function computeElkLayout(
     nodeBoxes,
     direction
   );
-  const hitsNode = (a: { labelX: number; labelY: number }, pad = 14) =>
+  const hitsNode = (a: { labelX: number; labelY: number }, pad = 16) =>
     nodeBoxes.some(
       (b) =>
         a.labelX >= b.x - pad &&
@@ -367,7 +367,7 @@ export async function computeElkLayout(
   const placedAnchors: Array<{ labelX: number; labelY: number }> = [];
   const collides = (a: { labelX: number; labelY: number }) =>
     placedAnchors.some(
-      (b) => Math.hypot(a.labelX - b.labelX, a.labelY - b.labelY) < 26
+      (b) => Math.hypot(a.labelX - b.labelX, a.labelY - b.labelY) < 30
     );
 
   const flowEdges: LacquerFlowEdge[] = validEdges.map((edge) => {

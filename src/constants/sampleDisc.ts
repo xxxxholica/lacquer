@@ -166,6 +166,7 @@ export const SAMPLE_DISC: LacquerDisc = {
       fromNodeId: "n1",
       toNodeId: "n3",
       category: "structural",
+      icon: "roots",
       note: "機械的な反復の奥に潜む、細野晴臣ならではの箱庭のような人肌感",
     },
     {
@@ -173,6 +174,7 @@ export const SAMPLE_DISC: LacquerDisc = {
       fromNodeId: "n1",
       toNodeId: "n4",
       category: "structural",
+      icon: "roots",
       note: "70年代シンセの設計美を、甘く切ない回路へ組み替えた継承",
     },
     {
@@ -180,6 +182,7 @@ export const SAMPLE_DISC: LacquerDisc = {
       fromNodeId: "n2",
       toNodeId: "n4",
       category: "structural",
+      icon: "sound",
       note: "粘り気のあるファンクの電子低音が、フレンチタッチの骨格へ",
     },
     {
@@ -187,6 +190,7 @@ export const SAMPLE_DISC: LacquerDisc = {
       fromNodeId: "n2",
       toNodeId: "n5",
       category: "structural",
+      icon: "heat",
       note: "電子鍵盤と生グルーヴのうねりが、90年代アシッドジャズで再燃",
     },
     {
@@ -194,6 +198,7 @@ export const SAMPLE_DISC: LacquerDisc = {
       fromNodeId: "n3",
       toNodeId: "n6",
       category: "serendipity",
+      icon: "night",
       note: "密室のミニマルな余白が、深夜3時の首都高を漂うダブの空気と重なる",
     },
     {
@@ -201,6 +206,7 @@ export const SAMPLE_DISC: LacquerDisc = {
       fromNodeId: "n3",
       toNodeId: "n7",
       category: "serendipity",
+      icon: "dig",
       note: "ジャケ買いした盤から聴こえてきた、どこか醒めた都会の和声",
     },
     {
@@ -208,6 +214,7 @@ export const SAMPLE_DISC: LacquerDisc = {
       fromNodeId: "n5",
       toNodeId: "n7",
       category: "serendipity",
+      icon: "mood",
       note: "フェンダーローズの柔らかい倍音を辿ってたどり着いた夜のポップス",
     },
     {
@@ -215,6 +222,7 @@ export const SAMPLE_DISC: LacquerDisc = {
       fromNodeId: "n4",
       toNodeId: "n8",
       category: "serendipity",
+      icon: "impact",
       note: "深夜ラジオで続けて流れた瞬間、四つ打ちと組曲のドラマが繋がった",
     },
     {
@@ -222,6 +230,7 @@ export const SAMPLE_DISC: LacquerDisc = {
       fromNodeId: "n6",
       toNodeId: "n8",
       category: "structural",
+      icon: "rain",
       note: "夜の湿度をそのまま音像に閉じ込める、日本のバンド表現の系譜",
     },
     {
@@ -229,6 +238,7 @@ export const SAMPLE_DISC: LacquerDisc = {
       fromNodeId: "n6",
       toNodeId: "n9",
       category: "serendipity",
+      icon: "chance",
       note: "中古盤屋の試聴機で隣り合っていた、深い残響と乾いたスネアの余韻",
     },
     {
@@ -236,6 +246,7 @@ export const SAMPLE_DISC: LacquerDisc = {
       fromNodeId: "n7",
       toNodeId: "n10",
       category: "structural",
+      icon: "voice",
       note: "郊外の夜空を描くような言葉とコード感が、そのまま現代へ受け継がれる",
     },
     {
@@ -243,6 +254,7 @@ export const SAMPLE_DISC: LacquerDisc = {
       fromNodeId: "n9",
       toNodeId: "n10",
       category: "structural",
+      icon: "sound",
       note: "ヒップホップ以降の揺れるビート感覚が、日本語の歌と溶け合った到達点",
     },
   ],

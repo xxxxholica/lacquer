@@ -17,6 +17,7 @@ import { CanvasActionsProvider } from "@/components/canvas/CanvasContext";
 import { LacquerAddRootNode } from "@/components/canvas/LacquerAddRootNode";
 import { LacquerStepEdge } from "@/components/canvas/LacquerStepEdge";
 import { LacquerTrackNode } from "@/components/canvas/LacquerTrackNode";
+import { EdgeIconGlyph } from "@/components/ui/EdgeIconGlyph";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import {
   computeElkLayout,
@@ -326,7 +327,20 @@ function LacquerCanvasInner({
                     <span className="opacity-75">
                       {transitionOverlay.fromTitle}
                     </span>
-                    <span className="mx-1.5 font-mono text-[11px]">──▶</span>
+                    <span className="mx-1.5 font-mono text-[11px] inline-flex items-center gap-1 align-middle">
+                      {transitionOverlay.icon ? (
+                        <>
+                          <span>─</span>
+                          <EdgeIconGlyph
+                            icon={transitionOverlay.icon}
+                            className="w-3 h-3 shrink-0"
+                          />
+                          <span>▶</span>
+                        </>
+                      ) : (
+                        "──▶"
+                      )}
+                    </span>
                     <span className="font-bold">
                       {transitionOverlay.toTitle}
                     </span>

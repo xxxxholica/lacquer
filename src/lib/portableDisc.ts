@@ -8,6 +8,13 @@ import {
   type CoverStyleId,
 } from "./discTheme.ts";
 import {
+  DEFAULT_EDGE_ICON,
+  LEGACY_SERENDIPITY_ICON,
+  isEdgeIconId,
+  resolveEdgeIcon,
+  type EdgeIconId,
+} from "./edgeIcon.ts";
+import {
   DEFAULT_FEATURED_LABEL,
   isFeaturedLabelId,
   type FeaturedLabelId,
@@ -38,6 +45,7 @@ export interface PortableEdge {
   f: number;
   t: number;
   c: "s" | "d";
+  ic?: EdgeIconId;
   m?: string;
 }
 
@@ -63,7 +71,7 @@ export type PortableValidationResult =
 const AVATAR_PRESET_SET = new Set<string>(AVATAR_PRESET_IDS);
 const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "cc", "cv", "ft", "fl", "n", "e"]);
 const ALLOWED_TRACK_KEYS = new Set(["s", "id", "r", "m"]);
-const ALLOWED_EDGE_KEYS = new Set(["f", "t", "c", "m"]);
+const ALLOWED_EDGE_KEYS = new Set(["f", "t", "c", "ic", "m"]);
 const HASH_PAYLOAD_REGEX = /^v1\.([A-Za-z0-9_-]{1,16380})$/;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -284,6 +292,18 @@ export function validatePortableDisc(input: unknown): PortableValidationResult {
     edgePairs.add(pairKey);
     incomingCounts[item.t] += 1;
 
+    const defaultIconForCategory =
+      item.c === "d" ? LEGACY_SERENDIPITY_ICON : DEFAULT_EDGE_ICON;
+    let icon: EdgeIconId | undefined;
+    if (item.ic !== undefined) {
+      if (!isEdgeIconId(item.ic)) {
+        return { success: false, error: `e[${i}]: 接続アイコンの指定が不正です` };
+      }
+      if (item.ic !== defaultIconForCategory) {
+        icon = item.ic;
+      }
+    }
+
     let note: string | undefined;
     if (item.m !== undefined) {
       if (typeof item.m !== "string" || item.m.length > MAX_PORTABLE_EDGE_NOTE_LENGTH) {
@@ -300,6 +320,7 @@ export function validatePortableDisc(input: unknown): PortableValidationResult {
       t: item.t,
       c: item.c,
     };
+    if (icon) edge.ic = icon;
     if (note) edge.m = note;
     normalizedEdges.push(edge);
   }
@@ -388,11 +409,16 @@ export function toPortableDisc(disc: LacquerDisc): PortableDiscV1 {
     seenPairs.add(pairKey);
 
     const trimmedNote = edge.note.trim().slice(0, MAX_PORTABLE_EDGE_NOTE_LENGTH);
+    const categoryCode: "s" | "d" = edge.category === "serendipity" ? "d" : "s";
+    const defaultIcon =
+      categoryCode === "d" ? LEGACY_SERENDIPITY_ICON : DEFAULT_EDGE_ICON;
+    const resolvedIcon = resolveEdgeIcon(edge);
     const portableEdge: PortableEdge = {
       f,
       t,
-      c: edge.category === "serendipity" ? "d" : "s",
+      c: categoryCode,
     };
+    if (resolvedIcon !== defaultIcon) portableEdge.ic = resolvedIcon;
     if (trimmedNote) portableEdge.m = trimmedNote;
     edges.push(portableEdge);
     if (edges.length >= MAX_PORTABLE_EDGES) break;

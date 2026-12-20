@@ -11,6 +11,7 @@ import {
   COVER_STYLE_IDS,
   normalizeLegacyCoverStyle,
 } from "./discTheme.ts";
+import { EDGE_ICON_IDS } from "./edgeIcon.ts";
 import { FEATURED_LABEL_IDS } from "./featuredTrack.ts";
 import { isValidHandle } from "./handle.ts";
 import {
@@ -92,7 +93,8 @@ const LacquerEdgeSchema = z.object({
   id: z.string().trim().min(1).max(64),
   fromNodeId: z.string().trim().min(1).max(64),
   toNodeId: z.string().trim().min(1).max(64),
-  category: z.enum(["structural", "serendipity"]),
+  category: z.enum(["structural", "serendipity"]).optional().default("structural"),
+  icon: z.enum(EDGE_ICON_IDS).optional(),
   note: z.string().max(MAX_EDGE_NOTE_LENGTH).optional().default(""),
 });
 
@@ -197,6 +199,7 @@ export function validateDiscObject(input: unknown): DiscValidationResult {
     fromNodeId: edge.fromNodeId,
     toNodeId: edge.toNodeId,
     category: edge.category,
+    ...(edge.icon ? { icon: edge.icon } : {}),
     note: edge.note.trim().slice(0, MAX_EDGE_NOTE_LENGTH),
   }));
 

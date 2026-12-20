@@ -1,8 +1,10 @@
 import { create } from "zustand";
+import type { EdgeIconId } from "@/lib/edgeIcon";
 
 interface TransitionOverlayState {
   fromTitle: string;
   toTitle: string;
+  icon?: EdgeIconId;
   note: string;
 }
 

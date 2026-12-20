@@ -13,15 +13,16 @@ import {
 import { MAX_DISC_GROOVES, MAX_NOTE_LENGTH } from "@/constants/presets";
 import { fetchYoutubeTrack, searchItunesTracks } from "@/lib/catalogClient";
 import { wouldCreateCycle } from "@/lib/dag";
+import { DEFAULT_EDGE_ICON, type EdgeIconId } from "@/lib/edgeIcon";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { EdgeFieldsSection } from "@/components/modals/EdgeFieldsSection";
 import { ModalDialog } from "@/components/modals/ModalDialog";
+import { EdgeIconGlyph } from "@/components/ui/EdgeIconGlyph";
 import { TrackArtwork } from "@/components/ui/TrackArtwork";
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import type {
   CatalogCandidate,
-  RouteCategory,
   TrackNode,
 } from "@/types/lacquer";
 
@@ -130,7 +131,7 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
   const [note, setNote] = useState(editingNode?.note ?? "");
 
   // Outgoing connection state for add-derived
-  const [edgeCategory, setEdgeCategory] = useState<RouteCategory>("structural");
+  const [edgeIcon, setEdgeIcon] = useState<EdgeIconId>(DEFAULT_EDGE_ICON);
   const [edgeNote, setEdgeNote] = useState("");
 
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -256,7 +257,7 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
       const result = addEdge(
         intent.parentNodeId,
         targetExistingId,
-        edgeCategory,
+        edgeIcon,
         edgeNote
       );
       if (!result.ok) {
@@ -285,7 +286,7 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
             { candidate: finalCandidate, note },
             {
               fromNodeId: intent.parentNodeId,
-              category: edgeCategory,
+              icon: edgeIcon,
               note: edgeNote,
             }
           )
@@ -314,6 +315,19 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
       {/* Step 1: Track Picker */}
       {showStep1Picker ? (
         <section className="border border-[#111111] p-2.5 sm:p-3 bg-[#FAFAFA]">
+          {isDerivedMode && parentNode ? (
+            <div className="mb-2.5 px-2.5 py-1.5 border border-[#CCCCCC] bg-white flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#666666] shrink-0">
+                FROM
+              </span>
+              <p className="text-xs font-bold text-[#111111] min-w-0 truncate">
+                {parentNode.title}{" "}
+                <span className="font-normal text-[#666666]">
+                  — {parentNode.artist}
+                </span>
+              </p>
+            </div>
+          ) : null}
           <div className="mb-2.5">
             <div
               className={`grid ${
@@ -566,13 +580,21 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
               <h3 className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#111111] shrink-0">
                 FLOW
               </h3>
-              <p className="text-xs text-[#666666] min-w-0 truncate">
-                {parentNode.title} ──▶ {targetExistingNode.title}
+              <p className="text-xs text-[#666666] min-w-0 truncate flex items-center gap-1">
+                <span className="truncate">{parentNode.title}</span>
+                <span className="shrink-0 inline-flex items-center gap-0.5 text-[#111111]">
+                  <span>─</span>
+                  <EdgeIconGlyph icon={edgeIcon} className="w-3 h-3" />
+                  <span>▶</span>
+                </span>
+                <span className="truncate font-bold text-[#111111]">
+                  {targetExistingNode.title}
+                </span>
               </p>
             </div>
             <EdgeFieldsSection
-              category={edgeCategory}
-              onCategoryChange={setEdgeCategory}
+              icon={edgeIcon}
+              onIconChange={setEdgeIcon}
               note={edgeNote}
               onNoteChange={setEdgeNote}
             />
@@ -712,16 +734,21 @@ function CutGrooveForm({ intent, onClose }: CutGrooveFormProps) {
                 <h3 className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#111111] shrink-0">
                   FLOW
                 </h3>
-                <p className="text-xs font-bold text-[#111111] min-w-0 truncate">
-                  {parentNode.title}{" "}
-                  <span className="font-normal text-[#666666]">
-                    — {parentNode.artist}
+                <p className="text-xs text-[#666666] min-w-0 truncate flex items-center gap-1">
+                  <span className="truncate">{parentNode.title}</span>
+                  <span className="shrink-0 inline-flex items-center gap-0.5 text-[#111111]">
+                    <span>─</span>
+                    <EdgeIconGlyph icon={edgeIcon} className="w-3 h-3" />
+                    <span>▶</span>
+                  </span>
+                  <span className="truncate font-bold text-[#111111]">
+                    {titleEdit || selectedCandidate.title}
                   </span>
                 </p>
               </div>
               <EdgeFieldsSection
-                category={edgeCategory}
-                onCategoryChange={setEdgeCategory}
+                icon={edgeIcon}
+                onIconChange={setEdgeIcon}
                 note={edgeNote}
                 onNoteChange={setEdgeNote}
               />

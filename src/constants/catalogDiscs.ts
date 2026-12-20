@@ -109,6 +109,7 @@ const AMBIENT_PRESS_DISC: LacquerDisc = {
       fromNodeId: "a1",
       toNodeId: "a3",
       category: "structural",
+      icon: "mood",
       note: "環境音の浮遊感から、アナログシンセの記憶装置へ橋が架かる",
     },
     {
@@ -116,6 +117,7 @@ const AMBIENT_PRESS_DISC: LacquerDisc = {
       fromNodeId: "a1",
       toNodeId: "a4",
       category: "serendipity",
+      icon: "night",
       note: "静かな持続音を辿って夜更けに巡り合った余白のピアノ",
     },
     {
@@ -123,6 +125,7 @@ const AMBIENT_PRESS_DISC: LacquerDisc = {
       fromNodeId: "a3",
       toNodeId: "a5",
       category: "structural",
+      icon: "memory",
       note: "電子音響の作家がふと見せる無垢な郷愁が同じ温度を持つ",
     },
     {
@@ -130,6 +133,7 @@ const AMBIENT_PRESS_DISC: LacquerDisc = {
       fromNodeId: "a4",
       toNodeId: "a5",
       category: "serendipity",
+      icon: "sound",
       note: "シンプルな鍵盤の響きが夜の机でひと繋がりの景色になる",
     },
     {
@@ -137,6 +141,7 @@ const AMBIENT_PRESS_DISC: LacquerDisc = {
       fromNodeId: "a2",
       toNodeId: "a6",
       category: "structural",
+      icon: "voice",
       note: "言葉を超えた声とギター残響が北欧の霧へと繋がっていく",
     },
     {
@@ -144,6 +149,7 @@ const AMBIENT_PRESS_DISC: LacquerDisc = {
       fromNodeId: "a4",
       toNodeId: "a6",
       category: "serendipity",
+      icon: "rain",
       note: "余白を恐れない静謐な間合いが10分間の深い眠りへ導く",
     },
   ],
@@ -285,6 +291,7 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       fromNodeId: "w0",
       toNodeId: "w3",
       category: "structural",
+      icon: "roots",
       note: "ジャズのクールな空間と反復が、90年代のループ美学を準備する",
     },
     {
@@ -292,6 +299,7 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       fromNodeId: "w1",
       toNodeId: "w3",
       category: "structural",
+      icon: "sound",
       note: "70年代ファンクの弾力あるビート感がサンプリングへ直結",
     },
     {
@@ -299,6 +307,7 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       fromNodeId: "w1",
       toNodeId: "w5",
       category: "structural",
+      icon: "heat",
       note: "鍵盤の肉体性とゴスペルの熱が2000年代の重心へ継承",
     },
     {
@@ -306,6 +315,7 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       fromNodeId: "w2",
       toNodeId: "w4",
       category: "serendipity",
+      icon: "dig",
       note: "中古レコ屋の試聴機で隣り合わせた生々しいソウルの祈り",
     },
     {
@@ -313,6 +323,7 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       fromNodeId: "w2",
       toNodeId: "w5",
       category: "structural",
+      icon: "voice",
       note: "ダニー譲りの切実なフェイクと生演奏のうねりが蘇る",
     },
     {
@@ -320,6 +331,7 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       fromNodeId: "w3",
       toNodeId: "w4",
       category: "serendipity",
+      icon: "night",
       note: "乾いたスネアと生ベースの感触が夜の部屋で溶け合った",
     },
     {
@@ -327,6 +339,7 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       fromNodeId: "w4",
       toNodeId: "w6",
       category: "structural",
+      icon: "roots",
       note: "ネオソウルの象徴がジャズの古典と再び同じ場所へ出会う",
     },
     {
@@ -334,6 +347,7 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       fromNodeId: "w5",
       toNodeId: "w6",
       category: "structural",
+      icon: "sound",
       note: "Soulquariansの揺れるリズム感が新世代ジャズへ結実",
     },
     {
@@ -341,6 +355,7 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       fromNodeId: "w6",
       toNodeId: "w7",
       category: "structural",
+      icon: "impact",
       note: "現代ジャズの越境精神がLAビートとファンクへ駆け抜ける",
     },
   ],
@@ -482,6 +497,7 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       fromNodeId: "g1",
       toNodeId: "g3",
       category: "serendipity",
+      icon: "impact",
       note: "音響実験としてのギター表現に深く引き込まれた夜",
     },
     {
@@ -489,6 +505,7 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       fromNodeId: "g1",
       toNodeId: "g4",
       category: "structural",
+      icon: "heat",
       note: "爆音のギターウォールが日本のオルタナへ翻訳される",
     },
     {
@@ -496,6 +513,7 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       fromNodeId: "g2",
       toNodeId: "g5",
       category: "structural",
+      icon: "voice",
       note: "日本語のメロディと揺らぐギターの哀愁が強く響き合う",
     },
     {
@@ -503,6 +521,7 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       fromNodeId: "g2",
       toNodeId: "g7",
       category: "structural",
+      icon: "memory",
       note: "季節の情景を閉じ込める端正なバンドアンサンブル",
     },
     {
@@ -510,6 +529,7 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       fromNodeId: "g3",
       toNodeId: "g5",
       category: "serendipity",
+      icon: "sound",
       note: "電子音響とバンドの生音が同居する新しいバランス感覚",
     },
     {
@@ -517,6 +537,7 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       fromNodeId: "g4",
       toNodeId: "g8",
       category: "structural",
+      icon: "roots",
       note: "90年代の歪みを通過したバンドが辿り着いた静かな余白",
     },
     {
@@ -524,6 +545,7 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       fromNodeId: "g5",
       toNodeId: "g7",
       category: "serendipity",
+      icon: "rain",
       note: "2000年代の少し湿ったロックの体温を並べて聴いた記憶",
     },
     {
@@ -531,6 +553,7 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       fromNodeId: "g7",
       toNodeId: "g6",
       category: "serendipity",
+      icon: "heart",
       note: "切実なメロディとギターの煌めきが令和のバンドへ繋がる",
     },
     {
@@ -538,6 +561,7 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       fromNodeId: "g8",
       toNodeId: "g6",
       category: "structural",
+      icon: "night",
       note: "東京の夜を歩くギターロックの系譜が次の章へ進む",
     },
   ],
@@ -664,6 +688,7 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       fromNodeId: "c1",
       toNodeId: "c3",
       category: "structural",
+      icon: "roots",
       note: "70年代東京の洗練されたサウンドが和製メロウブギーへ発展",
     },
     {
@@ -671,6 +696,7 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       fromNodeId: "c1",
       toNodeId: "c5",
       category: "serendipity",
+      icon: "night",
       note: "夜の都市の孤独を描く歌の感性が20年越しに響き合う",
     },
     {
@@ -678,6 +704,7 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       fromNodeId: "c2",
       toNodeId: "c3",
       category: "structural",
+      icon: "sound",
       note: "フュージョン畑の職人たちの演奏がグルーヴの礎を築く",
     },
     {
@@ -685,6 +712,7 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       fromNodeId: "c2",
       toNodeId: "c4",
       category: "structural",
+      icon: "mood",
       note: "都会の女性像を都会的なビートで描く表現の系譜",
     },
     {
@@ -692,6 +720,7 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       fromNodeId: "c3",
       toNodeId: "c4",
       category: "structural",
+      icon: "heat",
       note: "踊れる和製ファンクの推進力が80sポップスの頂点へ",
     },
     {
@@ -699,6 +728,7 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       fromNodeId: "c4",
       toNodeId: "c6",
       category: "structural",
+      icon: "memory",
       note: "都会の夜間ドライブを彩るブギー感が新世代バンドへ継承",
     },
     {
@@ -706,6 +736,7 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       fromNodeId: "c5",
       toNodeId: "c6",
       category: "serendipity",
+      icon: "chance",
       note: "深夜ラジオから聴こえる都会のR&B感覚が同じ温度を持つ",
     },
     {
@@ -713,6 +744,7 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       fromNodeId: "c5",
       toNodeId: "c7",
       category: "structural",
+      icon: "impact",
       note: "日本語と黒人音楽的リズムの融合が次の時代へアップデート",
     },
     {
@@ -720,6 +752,7 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       fromNodeId: "c6",
       toNodeId: "c7",
       category: "serendipity",
+      icon: "sound",
       note: "街角の風を通すグルーヴが時代を超えて一本の道になる",
     },
   ],
@@ -860,6 +893,7 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       fromNodeId: "d1",
       toNodeId: "d3",
       category: "structural",
+      icon: "roots",
       note: "ドイツの電子反復と叙情性が日本のテクノポップへ継承される",
     },
     {
@@ -867,6 +901,7 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       fromNodeId: "d1",
       toNodeId: "d4",
       category: "structural",
+      icon: "mood",
       note: "機械的な電子音と人の声の調和が2000年代のポップスへ結実",
     },
     {
@@ -874,6 +909,7 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       fromNodeId: "d2",
       toNodeId: "d3",
       category: "serendipity",
+      icon: "heat",
       note: "90年代後半の深夜のフロアで同じ熱狂を共有していた2曲",
     },
     {
@@ -881,6 +917,7 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       fromNodeId: "d2",
       toNodeId: "d5",
       category: "structural",
+      icon: "roots",
       note: "UKクラブシーンが育んだ多幸感のバトンが次世代へ渡る",
     },
     {
@@ -888,6 +925,7 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       fromNodeId: "d3",
       toNodeId: "d4",
       category: "structural",
+      icon: "impact",
       note: "日本語と四つ打ちの快楽的融合がメジャーシーンを塗り替えた",
     },
     {
@@ -895,6 +933,7 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       fromNodeId: "d3",
       toNodeId: "d6",
       category: "serendipity",
+      icon: "heart",
       note: "切ない歌心を持つ国産クラブミュージックの系譜で繋がった",
     },
     {
@@ -902,6 +941,7 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       fromNodeId: "d4",
       toNodeId: "d6",
       category: "structural",
+      icon: "sound",
       note: "日本発のポップなエレクトロ感覚がネット世代へ引き継がれる",
     },
     {
@@ -909,6 +949,7 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       fromNodeId: "d5",
       toNodeId: "d7",
       category: "serendipity",
+      icon: "chance",
       note: "エモーショナルなコードワークがDJセットの中で美しく繋がった",
     },
     {
@@ -916,6 +957,7 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       fromNodeId: "d5",
       toNodeId: "d8",
       category: "structural",
+      icon: "sound",
       note: "ロンドン発の2ステップと歌の親和性が2020年代のフロアへ進化",
     },
     {
@@ -923,6 +965,7 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       fromNodeId: "d6",
       toNodeId: "d7",
       category: "serendipity",
+      icon: "heat",
       note: "ベッドルームの個人的な衝動が祝祭的なシンセで解き放たれる",
     },
     {
@@ -930,6 +973,7 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       fromNodeId: "d7",
       toNodeId: "d8",
       category: "structural",
+      icon: "voice",
       note: "声のサンプルを感情の核にする電子音楽の美学が現代へ結実",
     },
   ],

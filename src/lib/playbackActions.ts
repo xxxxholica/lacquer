@@ -1,3 +1,4 @@
+import { resolveEdgeIcon } from "@/lib/edgeIcon";
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
@@ -28,6 +29,7 @@ export function advanceToNextBranch(finishedNodeId: string): void {
   startNodePlayback(toNode.id, {
     fromTitle: fromNode?.title ?? "ORIGIN",
     toTitle: toNode.title,
+    icon: resolveEdgeIcon(nextEdge),
     note: nextEdge.note,
   });
 }

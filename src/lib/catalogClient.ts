@@ -381,6 +381,7 @@ export async function hydratePortableDisc(
     fromNodeId: `n${edge.f + 1}`,
     toNodeId: `n${edge.t + 1}`,
     category: edge.c === "d" ? "serendipity" : "structural",
+    ...(edge.ic ? { icon: edge.ic } : {}),
     note: edge.m ?? "",
   }));
 

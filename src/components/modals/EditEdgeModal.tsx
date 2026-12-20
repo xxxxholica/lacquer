@@ -4,9 +4,11 @@ import { useState } from "react";
 import { AlertCircle, Trash2 } from "lucide-react";
 import { EdgeFieldsSection } from "@/components/modals/EdgeFieldsSection";
 import { ModalDialog } from "@/components/modals/ModalDialog";
+import { EdgeIconGlyph } from "@/components/ui/EdgeIconGlyph";
 import { TrackArtwork } from "@/components/ui/TrackArtwork";
+import { resolveEdgeIcon, type EdgeIconId } from "@/lib/edgeIcon";
 import { useDiscStore } from "@/store/useDiscStore";
-import type { LacquerEdge, RouteCategory, TrackNode } from "@/types/lacquer";
+import type { LacquerEdge, TrackNode } from "@/types/lacquer";
 
 interface EditEdgeModalProps {
   open: boolean;
@@ -25,7 +27,7 @@ function EditEdgeForm({ edge, fromNode, toNode, onClose }: EditEdgeFormProps) {
   const updateEdge = useDiscStore((s) => s.updateEdge);
   const deleteEdge = useDiscStore((s) => s.deleteEdge);
 
-  const [category, setCategory] = useState<RouteCategory>(edge.category);
+  const [icon, setIcon] = useState<EdgeIconId>(() => resolveEdgeIcon(edge));
   const [note, setNote] = useState(edge.note);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +35,7 @@ function EditEdgeForm({ edge, fromNode, toNode, onClose }: EditEdgeFormProps) {
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const result = updateEdge(edge.id, { category, note });
+    const result = updateEdge(edge.id, { icon, note });
     if (!result.ok) {
       setError(result.error ?? "更新に失敗しました");
       return;
@@ -77,10 +79,15 @@ function EditEdgeForm({ edge, fromNode, toNode, onClose }: EditEdgeFormProps) {
 
         <span
           aria-hidden="true"
-          className="font-mono text-[11px] leading-none text-[#666666] shrink-0 text-center py-0.5 sm:py-0"
+          className="font-mono text-[11px] leading-none text-[#666666] shrink-0 text-center py-0.5 sm:py-0 inline-flex items-center justify-center gap-1"
         >
           <span className="sm:hidden">↓</span>
-          <span className="hidden sm:inline">──▶</span>
+          <span className="hidden sm:inline">─</span>
+          <span className="w-6 h-6 border border-[#111111] bg-white text-[#111111] inline-flex items-center justify-center">
+            <EdgeIconGlyph icon={icon} className="w-3.5 h-3.5" />
+          </span>
+          <span className="hidden sm:inline">▶</span>
+          <span className="sm:hidden">↓</span>
         </span>
 
         <div className="flex items-center gap-2 min-w-0">
@@ -101,8 +108,8 @@ function EditEdgeForm({ edge, fromNode, toNode, onClose }: EditEdgeFormProps) {
       </div>
 
       <EdgeFieldsSection
-        category={category}
-        onCategoryChange={setCategory}
+        icon={icon}
+        onIconChange={setIcon}
         note={note}
         onNoteChange={setNote}
       />

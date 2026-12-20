@@ -1,4 +1,5 @@
 import type { CaseColorId, CoverStyleId } from "../lib/discTheme";
+import type { EdgeIconId } from "../lib/edgeIcon";
 import type { FeaturedLabelId } from "../lib/featuredTrack";
 
 type SourceType = "itunes" | "youtube";
@@ -26,6 +27,7 @@ export interface LacquerEdge {
   fromNodeId: string;
   toNodeId: string;
   category: RouteCategory;
+  icon?: EdgeIconId;
   note: string;
 }
 
@@ -89,6 +91,7 @@ export interface CatalogCandidate {
 
 export interface ParentConnectionDraft {
   fromNodeId: string;
-  category: RouteCategory;
+  category?: RouteCategory;
+  icon?: EdgeIconId;
   note: string;
 }

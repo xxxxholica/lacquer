@@ -64,9 +64,24 @@ const FEATURED_LABEL_SET = new Set([
   "recommend",
 ]);
 
+const EDGE_ICON_SET = new Set([
+  "roots",
+  "sound",
+  "voice",
+  "mood",
+  "night",
+  "rain",
+  "impact",
+  "heat",
+  "heart",
+  "chance",
+  "memory",
+  "dig",
+]);
+
 const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "cc", "cv", "ft", "fl", "n", "e"]);
 const ALLOWED_TRACK_KEYS = new Set(["s", "id", "r", "m"]);
-const ALLOWED_EDGE_KEYS = new Set(["f", "t", "c", "m"]);
+const ALLOWED_EDGE_KEYS = new Set(["f", "t", "c", "ic", "m"]);
 
 function isPlainObject(value) {
   return (
@@ -289,6 +304,17 @@ export function validatePortableDisc(input) {
     edgePairs.add(pairKey);
     incomingCounts[item.t] += 1;
 
+    const defaultIconForCategory = item.c === "d" ? "chance" : "roots";
+    let icon;
+    if (item.ic !== undefined) {
+      if (typeof item.ic !== "string" || !EDGE_ICON_SET.has(item.ic)) {
+        return { success: false, error: `e[${i}]: 接続アイコンの指定が不正です` };
+      }
+      if (item.ic !== defaultIconForCategory) {
+        icon = item.ic;
+      }
+    }
+
     let note;
     if (item.m !== undefined) {
       if (typeof item.m !== "string" || item.m.length > MAX_PORTABLE_EDGE_NOTE_LENGTH) {
@@ -301,6 +327,7 @@ export function validatePortableDisc(input) {
     }
 
     const edge = { f: item.f, t: item.t, c: item.c };
+    if (icon) edge.ic = icon;
     if (note) edge.m = note;
     normalizedEdges.push(edge);
   }

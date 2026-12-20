@@ -7,8 +7,9 @@ import {
   Position,
   type EdgeProps,
 } from "@xyflow/react";
-import { Pencil } from "lucide-react";
 import { useCanvasActions } from "@/components/canvas/CanvasContext";
+import { EdgeIconGlyph } from "@/components/ui/EdgeIconGlyph";
+import { getEdgeIconLabel, resolveEdgeIcon } from "@/lib/edgeIcon";
 import type { LacquerFlowEdge } from "@/lib/layout/elkLayout";
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
@@ -69,7 +70,8 @@ function LacquerStepEdgeComponent({
   if (!edgeData) return null;
 
   const direction = data?.direction ?? "DOWN";
-  const isStructural = edgeData.category === "structural";
+  const iconId = resolveEdgeIcon(edgeData);
+  const iconLabel = getEdgeIconLabel(iconId);
   const isConnectedToFocus =
     selectedNodeId === source ||
     selectedNodeId === target ||
@@ -113,21 +115,26 @@ function LacquerStepEdgeComponent({
     );
   }
 
-  const strokeColor =
-    isHighlightedNext || isConnectedToFocus || hovered ? "#111111" : "#BBBBBB";
+  const isActive = isHighlightedNext || isConnectedToFocus || hovered;
+  const strokeColor = isActive ? "#111111" : "#BBBBBB";
   const strokeWidth = isHighlightedNext
     ? 2.25
     : isConnectedToFocus || hovered
       ? 1.75
       : 1;
 
-  const showNoteTooltip = (hovered || isHighlightedNext) && Boolean(edgeData.note);
+  const showNoteTooltip = hovered || isHighlightedNext;
 
   const handleEditEdge = (e: React.MouseEvent) => {
     if (readOnly) return;
     e.stopPropagation();
     onEditEdge(edgeData.id);
   };
+
+  const accessibleLabel = readOnly
+    ? [iconLabel, edgeData.note].filter(Boolean).join(" — ")
+    : `繋がりを編集 (${iconLabel})`;
+  const titleText = [iconLabel, edgeData.note].filter(Boolean).join(" — ");
 
   return (
     <>
@@ -146,80 +153,71 @@ function LacquerStepEdgeComponent({
         fill="none"
         stroke={strokeColor}
         strokeWidth={strokeWidth}
-        strokeDasharray={isStructural ? undefined : "6 4"}
         strokeLinecap="square"
         strokeLinejoin="miter"
         className="pointer-events-none transition-[stroke,stroke-width] duration-150"
       />
-      <polygon points={arrowPoints} fill={strokeColor} className="pointer-events-none" />
+      <polygon
+        points={arrowPoints}
+        fill={strokeColor}
+        className="pointer-events-none"
+      />
 
       <EdgeLabelRenderer>
-        {!readOnly ? (
-          <button
-            type="button"
-            onClick={handleEditEdge}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-            aria-label="繋がりを編集"
-            title={edgeData.note || "繋がりを編集"}
-            style={{
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-            }}
-            className="nodrag nopan pointer-events-auto absolute z-20 w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 flex items-center justify-center bg-transparent border-0 cursor-pointer group focus:outline-none"
+        <button
+          type="button"
+          onClick={readOnly ? undefined : handleEditEdge}
+          onMouseEnter={() => setHovered(true)}
+          onMouseLeave={() => setHovered(false)}
+          onFocus={() => setHovered(true)}
+          onBlur={() => setHovered(false)}
+          aria-label={accessibleLabel}
+          title={titleText}
+          style={{
+            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+          }}
+          className={`nodrag nopan pointer-events-auto absolute z-20 w-9 h-9 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 flex items-center justify-center bg-transparent border-0 group focus:outline-none ${
+            readOnly ? "cursor-default" : "cursor-pointer"
+          }`}
+        >
+          <span
+            className={`w-6 h-6 border flex items-center justify-center transition-colors duration-150 group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-[#111111] ${
+              hovered || isHighlightedNext
+                ? "border-[#111111] bg-[#111111] text-white"
+                : isConnectedToFocus
+                  ? "border-[#111111] bg-white text-[#111111]"
+                  : "border-[#BDBDBD] bg-white text-[#666666]"
+            }`}
           >
-            <span
-              className={`w-5 h-5 border flex items-center justify-center transition-colors group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-[#111111] ${
-                hovered || isHighlightedNext
-                  ? "border-[#111111] bg-[#111111] text-white"
-                  : isConnectedToFocus
-                    ? "border-[#111111] bg-white text-[#111111]"
-                    : "border-[#999999] bg-white text-[#555555]"
-              }`}
-            >
-              <Pencil className="w-2.5 h-2.5" />
-            </span>
-          </button>
-        ) : edgeData.note ? (
-          <button
-            type="button"
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-            onFocus={() => setHovered(true)}
-            onBlur={() => setHovered(false)}
-            aria-label={`繋がりのメモ: ${edgeData.note}`}
-            title={edgeData.note}
-            style={{
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-            }}
-            className="nodrag nopan pointer-events-auto absolute z-20 w-7 h-7 flex items-center justify-center bg-transparent border-0 cursor-default group focus:outline-none"
-          >
-            <span
-              className={`w-2.5 h-2.5 border transition-colors group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-[#111111] ${
-                hovered || isHighlightedNext
-                  ? "border-[#111111] bg-[#111111]"
-                  : isConnectedToFocus
-                    ? "border-[#111111] bg-white"
-                    : "border-[#999999] bg-white"
-              }`}
-            />
-          </button>
-        ) : null}
+            <EdgeIconGlyph icon={iconId} className="w-3.5 h-3.5" />
+          </span>
+        </button>
 
         {showNoteTooltip ? (
           <div
             style={{
-              transform: `translate(-50%, calc(-100% - 14px)) translate(${labelX}px, ${labelY}px)`,
+              transform: `translate(-50%, calc(-100% - 16px)) translate(${labelX}px, ${labelY}px)`,
             }}
             className="nodrag nopan pointer-events-none absolute z-30"
           >
             <div
-              className={`px-2 py-1 border border-[#111111] text-[11px] leading-snug max-w-[240px] truncate ${
+              className={`px-2.5 py-1.5 border border-[#111111] text-[11px] leading-snug max-w-[260px] ${
                 isHighlightedNext
                   ? "bg-[#111111] text-white"
                   : "bg-white/95 text-[#111111]"
               }`}
             >
-              {edgeData.note}
+              <p
+                className={`text-[10px] font-bold tracking-wider flex items-center gap-1 ${
+                  edgeData.note ? "mb-0.5" : ""
+                } ${isHighlightedNext ? "text-white/80" : "text-[#555555]"}`}
+              >
+                <EdgeIconGlyph icon={iconId} className="w-3 h-3 shrink-0" />
+                <span>{iconLabel}</span>
+              </p>
+              {edgeData.note ? (
+                <p className="truncate">{edgeData.note}</p>
+              ) : null}
             </div>
           </div>
         ) : null}
