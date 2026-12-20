@@ -173,6 +173,17 @@ describe("zero-dependency Lacquer short URL server", () => {
       body: JSON.stringify(VALID_PORTABLE),
     });
     assert.equal(crossSiteRes.status, 403);
+
+    // Cross-origin Origin header rejection even without Sec-Fetch-Site
+    const crossOriginRes = await fetch(`${baseUrl}/api/share`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://evil.example",
+      },
+      body: JSON.stringify(VALID_PORTABLE),
+    });
+    assert.equal(crossOriginRes.status, 403);
   });
 
   it("有効期限切れ・未存在IDは /disc?status=expired へ安全に誘導しAPIは404を返す", async () => {

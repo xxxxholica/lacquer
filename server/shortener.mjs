@@ -20,12 +20,14 @@ const BASE62_ALPHABET =
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const SHORT_ID_LENGTH = 8;
 const SHORT_ID_REGEX = /^[A-Za-z0-9]{8}$/;
+const STORED_PAYLOAD_REGEX = /^v1\.[A-Za-z0-9_-]{1,32764}$/;
 const MAX_BODY_BYTES = 40_960;
 const DEFAULT_TTL_DAYS = 90;
 const DEFAULT_MAX_RECORDS = 100_000;
 const DEFAULT_POST_RATE_LIMIT = 30;
 const RATE_WINDOW_MS = 60_000;
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+const LOOPBACK_REMOTE_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 /**
  * Cryptographically random 8-character Base62 identifier using rejection sampling
@@ -56,12 +58,38 @@ function encodeCanonicalJsonToPayload(canonicalJson) {
 }
 
 function getClientIp(req) {
-  const xff = req.headers["x-forwarded-for"];
-  if (typeof xff === "string" && xff.trim()) {
-    const parts = xff.split(",").map((p) => p.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
+  const remoteAddr = req.socket.remoteAddress ?? "unknown";
+  if (LOOPBACK_REMOTE_ADDRESSES.has(remoteAddr)) {
+    const xff = req.headers["x-forwarded-for"];
+    if (typeof xff === "string" && xff.trim()) {
+      const parts = xff.split(",").map((p) => p.trim()).filter(Boolean);
+      if (parts.length > 0) return parts[parts.length - 1];
+    }
   }
-  return req.socket.remoteAddress ?? "unknown";
+  return remoteAddr;
+}
+
+function isAllowedPostOrigin(req, allowedOrigin) {
+  const reqOrigin = req.headers.origin;
+  if (typeof reqOrigin !== "string" || !reqOrigin.trim()) {
+    return true;
+  }
+  if (allowedOrigin) {
+    return reqOrigin === allowedOrigin;
+  }
+  const reqHost = req.headers.host;
+  if (typeof reqHost !== "string" || !reqHost.trim()) {
+    return false;
+  }
+  try {
+    const parsedOrigin = new URL(reqOrigin);
+    return (
+      (parsedOrigin.protocol === "https:" || parsedOrigin.protocol === "http:") &&
+      parsedOrigin.host === reqHost
+    );
+  } catch {
+    return false;
+  }
 }
 
 function readJsonBodyWithLimit(req, maxBytes) {
@@ -254,7 +282,20 @@ export function createShortenerServer(options = {}) {
   const server = createServer(async (req, res) => {
     try {
       const method = req.method ?? "GET";
-      const parsedUrl = new URL(req.url ?? "/", "http://127.0.0.1");
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(req.url ?? "/", "http://127.0.0.1");
+      } catch {
+        sendJson(
+          req,
+          res,
+          400,
+          { error: "不正なリクエストURLです。" },
+          {},
+          allowedOrigin
+        );
+        return;
+      }
       const pathname = parsedUrl.pathname;
 
       if (method === "OPTIONS" && pathname.startsWith("/api/share")) {
@@ -284,7 +325,11 @@ export function createShortenerServer(options = {}) {
 
         const now = nowFn();
         const row = stmtSelect.get(match[1], now);
-        if (!row) {
+        if (
+          !row ||
+          typeof row.payload !== "string" ||
+          !STORED_PAYLOAD_REGEX.test(row.payload)
+        ) {
           res.writeHead(302, {
             Location: "/disc?status=expired",
             "Cache-Control": "no-store",
@@ -358,6 +403,10 @@ export function createShortenerServer(options = {}) {
           fetchSite !== "none" &&
           !(allowedOrigin && req.headers.origin === allowedOrigin)
         ) {
+          sendJson(req, res, 403, { error: "Forbidden" }, {}, allowedOrigin);
+          return;
+        }
+        if (!isAllowedPostOrigin(req, allowedOrigin)) {
           sendJson(req, res, 403, { error: "Forbidden" }, {}, allowedOrigin);
           return;
         }
@@ -567,6 +616,11 @@ export function createShortenerServer(options = {}) {
       }
     }
   });
+
+  server.headersTimeout = 10_000;
+  server.requestTimeout = 15_000;
+  server.keepAliveTimeout = 5_000;
+  server.maxRequestsPerSocket = 100;
 
   function close() {
     clearInterval(cleanupTimer);
