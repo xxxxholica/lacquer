@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="shellBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="50%" stop-color="#e2e8f0" />
+      <stop offset="100%" stop-color="#cbd5e1" />
+    </linearGradient>
+    <linearGradient id="spineShade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.45" />
+      <stop offset="30%" stop-color="#ffffff" stop-opacity="0.06" />
+      <stop offset="72%" stop-color="#0f172a" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.28" />
+    </linearGradient>
+    <pattern id="spineRibs" width="16" height="5" patternUnits="userSpaceOnUse">
+      <rect width="16" height="1.4" y="0" fill="#ffffff" fill-opacity="0.9" />
+      <rect width="16" height="1.8" y="1.4" fill="#cbd5e1" fill-opacity="0.72" />
+      <rect width="16" height="1.8" y="3.2" fill="#0f172a" fill-opacity="0.34" />
+    </pattern>
+    <linearGradient id="hingeBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="55%" stop-color="#cbd5e1" />
+      <stop offset="100%" stop-color="#94a3b8" />
+    </linearGradient>
+    <clipPath id="cavityClip">
+      <rect x="24" y="14" width="97" height="100" rx="1.5" />
+    </clipPath>
+  </defs>
+
+  <!-- Clear Jewel Case Outer Shell (142:125 ratio) -->
+  <rect
+    x="4"
+    y="11"
+    width="120"
+    height="106"
+    rx="4"
+    fill="url(#shellBg)"
+    stroke="#111827"
+    stroke-opacity="0.58"
+    stroke-width="2"
+  />
+
+  <!-- Left Clear Ribbed Spine + Hinges -->
+  <rect x="7" y="14" width="16" height="100" fill="#d6dce4" />
+  <rect x="7" y="14" width="16" height="100" fill="url(#spineRibs)" />
+  <rect x="7" y="14" width="16" height="100" fill="url(#spineShade)" />
+  <line x1="23.5" y1="14" x2="23.5" y2="114" stroke="#111111" stroke-opacity="0.4" stroke-width="1" />
+  <rect x="9.5" y="21" width="11" height="11" rx="1.5" fill="url(#hingeBg)" stroke="#0f172a" stroke-opacity="0.38" stroke-width="1" />
+  <rect x="9.5" y="96" width="11" height="11" rx="1.5" fill="url(#hingeBg)" stroke="#0f172a" stroke-opacity="0.38" stroke-width="1" />
+
+  <!-- Right Dark Cavity + Center CD Spindle + Bottom White Label Strip -->
+  <g clip-path="url(#cavityClip)">
+    <rect x="24" y="14" width="97" height="100" fill="#1a1d22" />
+
+    <!-- Recessed 12-tooth CD Tray Center Spindle Rosette -->
+    <g transform="translate(72.5 54)">
+      <circle r="33" fill="#14171c" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.4" />
+      <circle r="27.5" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1" stroke-dasharray="3 2" />
+      <circle r="13.5" fill="#22262e" stroke="#ffffff" stroke-opacity="0.3" stroke-width="1.3" />
+      <g stroke="#ffffff" stroke-opacity="0.72" stroke-width="1.8" stroke-linecap="round">
+        <line x1="0" y1="-10.5" x2="0" y2="-5.5" transform="rotate(0)" />
+        <line x1="0" y1="-10.5" x2="0" y2="-5.5" transform="rotate(30)" />
+        <line x1="0" y1="-10.5" x2="0" y2="-5.5" transform="rotate(60)" />
+        <line x1="0" y1="-10.5" x2="0" y2="-5.5" transform="rotate(90)" />
+        <line x1="0" y1="-10.5" x2="0" y2="-5.5" transform="rotate(120)" />
+        <line x1="0" y1="-10.5" x2="0" y2="-5.5" transform="rotate(150)" />
+        <line x1="0" y1="-10.5" x2="0" y2="-5.5" transform="rotate(180)" />
+        <line x1="0" y1="-10.5" x2="0" y2="-5.5" transform="rotate(210)" />
+        <line x1="0" y1="-10.5" x2="0" y2="-5.5" transform="rotate(240)" />
+        <line x1="0" y1="-10.5" x2="0" y2="-5.5" transform="rotate(270)" />
+        <line x1="0" y1="-10.5" x2="0" y2="-5.5" transform="rotate(300)" />
+        <line x1="0" y1="-10.5" x2="0" y2="-5.5" transform="rotate(330)" />
+      </g>
+      <circle r="4.5" fill="#111317" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1" />
+    </g>
+
+    <!-- Bottom White Label Strip (matches DiscLoadingScreen front face) -->
+    <rect x="24" y="93" width="97" height="21" fill="#fafafa" />
+    <line x1="24" y1="93" x2="121" y2="93" stroke="#111111" stroke-width="1.5" />
+    <rect x="33" y="101.5" width="38" height="4.5" fill="#111111" />
+    <rect x="100" y="102" width="12" height="3.5" fill="#737373" />
+
+    <!-- Diagonal Jewel Case Plastic Glare -->
+    <polygon points="24,14 68,14 24,84" fill="#ffffff" fill-opacity="0.22" />
+    <polygon points="80,14 96,14 34,114 24,114 24,104" fill="#ffffff" fill-opacity="0.28" />
+    <polygon points="103,14 111,14 49,114 41,114" fill="#ffffff" fill-opacity="0.14" />
+
+    <!-- Left Seam Highlight + Right Opening Notch -->
+    <rect x="24" y="14" width="2" height="100" fill="#ffffff" fill-opacity="0.55" />
+    <rect x="118.5" y="54" width="2.5" height="20" rx="1" fill="#ffffff" fill-opacity="0.72" />
+  </g>
+
+  <!-- Crisp Inner Cavity Border -->
+  <rect
+    x="24"
+    y="14"
+    width="97"
+    height="100"
+    rx="1.5"
+    fill="none"
+    stroke="#111827"
+    stroke-opacity="0.34"
+    stroke-width="1"
+  />
+</svg>
