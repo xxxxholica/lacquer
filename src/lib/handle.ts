@@ -1,5 +1,5 @@
 const HANDLE_REGEX = /^[A-Za-z0-9_-]{1,32}$/;
-export const SHORT_ID_REGEX = /^[A-Za-z0-9]{8}$/;
+const SHORT_ID_REGEX = /^[A-Za-z0-9]{8}$/;
 const LOCAL_DISC_ID_REGEX = /^[A-Za-z0-9_-]{1,64}$/;
 
 export type DiscRouteRef =
@@ -132,14 +132,14 @@ export function formatCreatedDiscPath(id: string): string {
 /**
  * Build the static `/disc?id=<id>&profile=1` path for a locally created disc.
  */
-export function formatCreatedDiscProfilePath(id: string): string {
+function formatCreatedDiscProfilePath(id: string): string {
   return `/disc?id=${encodeURIComponent(id)}&profile=1`;
 }
 
 /**
  * Build the static `/qr?id=<id>` 3D CD share path for a locally created disc.
  */
-export function formatCreatedQrPath(id: string): string {
+function formatCreatedQrPath(id: string): string {
   return `/qr?id=${encodeURIComponent(id)}`;
 }
 
@@ -153,7 +153,7 @@ export function formatSavedDiscPath(id: string): string {
 /**
  * Build the static `/disc?s=<id>&profile=1` path for a saved external disc.
  */
-export function formatSavedDiscProfilePath(id: string): string {
+function formatSavedDiscProfilePath(id: string): string {
   return `/disc?s=${encodeURIComponent(id)}&profile=1`;
 }
 

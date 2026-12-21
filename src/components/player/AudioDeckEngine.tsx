@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { lookupItunesPreviewUrl } from "@/lib/catalogClient";
+import { lookupItunesTracks } from "@/lib/catalogClient";
 import { isValidItunesTrackId, sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
@@ -18,7 +18,7 @@ const AUTOPLAY_BLOCKED_MESSAGE =
 
 /**
  * Headless HTML5 Audio engine for iTunes 30-second preview tracks.
- * Keeps playback cleanly decoupled from React Flow layout renders.
+ * Keeps playback cleanly decoupled from lineage canvas renders.
  */
 export function AudioDeckEngine() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -141,12 +141,42 @@ export function AudioDeckEngine() {
 
     void (async () => {
       try {
-        const freshUrl = await lookupItunesPreviewUrl(targetSourceId, {
+        // Batch-lookup all uncached iTunes tracks in the active disc on the first
+        // playback so subsequent track taps play immediately with 0 API calls.
+        const batchIds = forceLookup
+          ? [targetSourceId]
+          : [
+              targetSourceId,
+              ...useDiscStore
+                .getState()
+                .disc.nodes.filter(
+                  (n) =>
+                    n.sourceType === "itunes" &&
+                    n.sourceId !== targetSourceId &&
+                    isValidItunesTrackId(n.sourceId) &&
+                    !sessionPreviewCache.has(n.sourceId) &&
+                    !sanitizeHttpsUrl(n.previewUrl)
+                )
+                .map((n) => n.sourceId),
+            ];
+
+        const resolvedMap = await lookupItunesTracks(batchIds, {
           force: forceLookup,
           signal: controller.signal,
         });
 
+        for (const [id, track] of resolvedMap) {
+          const safePreview = sanitizeHttpsUrl(track.previewUrl);
+          if (safePreview) {
+            sessionPreviewCache.set(id, safePreview);
+          }
+        }
+
         if (cancelled) return;
+
+        const freshUrl = sanitizeHttpsUrl(
+          resolvedMap.get(targetSourceId)?.previewUrl
+        );
 
         if (!freshUrl) {
           forceLookupNodeIdRef.current = null;
@@ -176,11 +206,15 @@ export function AudioDeckEngine() {
             setMediaError(AUTOPLAY_BLOCKED_MESSAGE);
           });
         }
-      } catch {
+      } catch (err) {
         if (cancelled || controller.signal.aborted) return;
         forceLookupNodeIdRef.current = null;
         setPlayingState(false);
-        setMediaError(FETCH_FAILED_MESSAGE);
+        setMediaError(
+          err instanceof Error && err.message.includes("アクセス制限")
+            ? err.message
+            : FETCH_FAILED_MESSAGE
+        );
       }
     })();
 

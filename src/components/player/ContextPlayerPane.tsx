@@ -1,28 +1,24 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
-  Image as ImageIcon,
+  Check,
   Pause,
   Pencil,
   Play,
   Plus,
-  RotateCcw,
-  Search,
-  Trash2,
-  X,
 } from "lucide-react";
 import { MAX_DISC_GROOVES, MAX_NOTE_LENGTH } from "@/constants/presets";
-import { searchItunesTracks } from "@/lib/catalogClient";
 import { getNodesForPlate } from "@/lib/discPlates";
 import { formatTimecode } from "@/lib/playbackActions";
+import { formatDisplayYear, PLACEHOLDER_YEAR } from "@/lib/trackYear";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { TrackArtwork } from "@/components/ui/TrackArtwork";
 import { YouTubePlayerBox } from "@/components/player/YouTubePlayerBox";
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
-import type { CatalogCandidate, TrackNode } from "@/types/lacquer";
+import type { TrackNode } from "@/types/lacquer";
 
 interface ContextPlayerPaneProps {
   readOnly?: boolean;
@@ -33,6 +29,8 @@ interface ContextPlayerPaneProps {
 const LETTER_LINE_HEIGHT_PX = 32;
 const LETTER_MAX_LINES = 7;
 const LETTER_MAX_HEIGHT_PX = LETTER_LINE_HEIGHT_PX * LETTER_MAX_LINES;
+const NOTE_TEXT_TYPOGRAPHY_CLASS =
+  "text-[13px] sm:text-[13.5px] leading-[32px] tracking-[0.015em]";
 
 type StreamingServiceId = "apple-music" | "spotify" | "youtube";
 
@@ -234,7 +232,7 @@ function InlineNoteField({ node }: { node: TrackNode }) {
         <div
           ref={measureRef}
           aria-hidden="true"
-          className="invisible pointer-events-none absolute inset-x-0 top-0 whitespace-pre-wrap break-words font-serif text-[13.5px] sm:text-[14px] leading-[32px] tracking-[0.02em]"
+          className={`invisible pointer-events-none absolute inset-x-0 top-0 whitespace-pre-wrap break-words ${NOTE_TEXT_TYPOGRAPHY_CLASS}`}
         />
         <textarea
           id={noteInputId}
@@ -249,7 +247,7 @@ function InlineNoteField({ node }: { node: TrackNode }) {
           onChange={(e) => handleNoteChange(e.target.value)}
           placeholder="この曲の聴きどころや思い出を記す"
           style={{ height: `${LETTER_MAX_HEIGHT_PX}px` }}
-          className="lacquer-letter-ruled block w-full resize-none overflow-hidden break-words bg-transparent border-0 p-0 font-serif text-[13.5px] sm:text-[14px] leading-[32px] tracking-[0.02em] text-[#1C1917] placeholder:text-[#A8A29E] !outline-none"
+          className={`lacquer-letter-ruled block w-full resize-none overflow-hidden break-words bg-transparent border-0 p-0 ${NOTE_TEXT_TYPOGRAPHY_CLASS} text-[#1C1917] placeholder:text-[#A8A29E] !outline-none`}
         />
       </div>
     </div>
@@ -257,362 +255,309 @@ function InlineNoteField({ node }: { node: TrackNode }) {
 }
 
 /**
- * Inline expandable editor for track credits, YouTube official square artwork
- * override, and 2-step deletion — runs right inside the player pane while
- * audio or YouTube playback continues uninterrupted.
+ * Auto-growing wrapped textarea for single-line metadata fields (track title
+ * and artist) so long titles remain fully visible while editing in place.
  */
-function InlineTrackEditor({
+function AutoResizeLineTextarea({
+  id,
+  value,
+  maxLength,
+  placeholder,
+  onChange,
+  onBlur,
+  onKeyDown,
+  className,
+}: {
+  id: string;
+  value: string;
+  maxLength: number;
+  placeholder: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  className: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+
+  const syncHeight = () => {
+    const el = ref.current;
+    if (!el) return;
+    const computed = window.getComputedStyle(el);
+    const borderY =
+      (parseFloat(computed.borderTopWidth) || 0) +
+      (parseFloat(computed.borderBottomWidth) || 0);
+    el.style.height = "0px";
+    el.style.height = `${el.scrollHeight + borderY}px`;
+  };
+
+  useLayoutEffect(() => {
+    syncHeight();
+  }, [value]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      syncHeight();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <textarea
+      ref={ref}
+      id={id}
+      rows={1}
+      maxLength={maxLength}
+      value={value}
+      enterKeyHint="done"
+      onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, " "))}
+      onBlur={onBlur}
+      onKeyDown={onKeyDown}
+      placeholder={placeholder}
+      className={`resize-none overflow-hidden break-words ${className}`}
+    />
+  );
+}
+
+/**
+ * Track media (YouTube embed or square artwork) paired with in-place credit
+ * viewing/editing. Keeping the media element in a stable position across view
+ * and edit modes ensures YouTube playback continues uninterrupted while
+ * editing.
+ */
+function TrackHeaderBlock({
   node,
-  onClose,
+  readOnly,
+  atTrackLimit,
+  renderDesktopYouTube,
+  onAddNextFromNode,
 }: {
   node: TrackNode;
-  onClose: () => void;
+  readOnly: boolean;
+  atTrackLimit: boolean;
+  renderDesktopYouTube: boolean;
+  onAddNextFromNode: (parentNodeId: string) => void;
 }) {
   const updateNodeMeta = useDiscStore((s) => s.updateNodeMeta);
-  const deleteNode = useDiscStore((s) => s.deleteNode);
-  const playingNodeId = usePlayerStore((s) => s.playingNodeId);
-  const stopPlayback = usePlayerStore((s) => s.stopPlayback);
 
-  const [titleEdit, setTitleEdit] = useState(node.title);
-  const [artistEdit, setArtistEdit] = useState(node.artist);
-  const [yearEdit, setYearEdit] = useState(node.year);
-
-  const [showArtworkPicker, setShowArtworkPicker] = useState(false);
-  const [artworkQuery, setArtworkQuery] = useState(node.title);
-  const [artworkLoading, setArtworkLoading] = useState(false);
-  const [artworkError, setArtworkError] = useState<string | null>(null);
-  const [artworkCandidates, setArtworkCandidates] = useState<
-    CatalogCandidate[]
-  >([]);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(node.title);
+  const [artistDraft, setArtistDraft] = useState(node.artist);
+  const [yearDraft, setYearDraft] = useState(() => formatDisplayYear(node.year));
 
   const titleInputId = useId();
   const artistInputId = useId();
   const yearInputId = useId();
-  const artworkSearchInputId = useId();
 
-  const commitCredits = (overrides?: {
+  const editingActive = !readOnly && isEditing;
+  const displayYear = formatDisplayYear(node.year);
+
+  const startEditing = () => {
+    setTitleDraft(node.title);
+    setArtistDraft(node.artist);
+    setYearDraft(formatDisplayYear(node.year));
+    setIsEditing(true);
+  };
+
+  const syncCredits = (next: {
     title?: string;
     artist?: string;
     year?: string;
-    artworkUrl?: string;
-    artworkSourceId?: string | null;
   }) => {
-    const nextTitle = (overrides?.title ?? titleEdit).trim() || node.title;
-    const nextArtist = (overrides?.artist ?? artistEdit).trim() || node.artist;
-    const nextYear = (overrides?.year ?? yearEdit).trim() || node.year;
-    setTitleEdit(nextTitle);
-    setArtistEdit(nextArtist);
-    setYearEdit(nextYear);
+    const rawTitle = next.title ?? titleDraft;
+    const rawArtist = next.artist ?? artistDraft;
+    const rawYear = next.year ?? yearDraft;
+
+    const resolvedTitle = rawTitle.trim() || node.title;
+    const resolvedArtist = rawArtist.trim() || node.artist;
+    const resolvedYear = rawYear.trim() || PLACEHOLDER_YEAR;
+
     updateNodeMeta(node.id, {
-      title: nextTitle,
-      artist: nextArtist,
-      year: nextYear,
+      title: resolvedTitle,
+      artist: resolvedArtist,
+      year: resolvedYear,
       note: node.note,
-      ...(overrides?.artworkSourceId !== undefined
-        ? {
-            artworkUrl: overrides.artworkUrl,
-            artworkSourceId: overrides.artworkSourceId,
-          }
-        : {}),
     });
   };
 
-  const handleCreditsSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    commitCredits();
-  };
-
-  const handleArtworkSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const term = artworkQuery.trim();
-    if (!term) return;
-    setArtworkLoading(true);
-    setArtworkError(null);
-    try {
-      const results = await searchItunesTracks(term);
-      setArtworkCandidates(results);
-      if (results.length === 0) {
-        setArtworkError("該当するジャケットが見つかりませんでした。");
-      }
-    } catch (err) {
-      setArtworkError(
-        err instanceof Error ? err.message : "検索に失敗しました。"
-      );
-      setArtworkCandidates([]);
-    } finally {
-      setArtworkLoading(false);
+  const handleTitleChange = (value: string) => {
+    setTitleDraft(value);
+    if (value.trim()) {
+      syncCredits({ title: value });
     }
   };
 
-  const handleApplyItunesArtwork = (cand: CatalogCandidate) => {
-    const nextYear =
-      (!yearEdit.trim() || yearEdit.trim() === "----") &&
-      cand.year &&
-      cand.year !== "----"
-        ? cand.year
-        : yearEdit;
-    commitCredits({
-      year: nextYear,
-      artworkUrl: cand.artworkUrl,
-      artworkSourceId: cand.sourceId,
-    });
-    setShowArtworkPicker(false);
-    setArtworkError(null);
+  const handleArtistChange = (value: string) => {
+    setArtistDraft(value);
+    if (value.trim()) {
+      syncCredits({ artist: value });
+    }
   };
 
-  const handleResetYoutubeArtwork = () => {
-    commitCredits({
-      artworkUrl: `https://i.ytimg.com/vi/${node.sourceId}/hqdefault.jpg`,
-      artworkSourceId: null,
-    });
-    setShowArtworkPicker(false);
-    setArtworkError(null);
+  const handleYearChange = (value: string) => {
+    const digitsOnly = value.replace(/[^0-9]/g, "").slice(0, 4);
+    setYearDraft(digitsOnly);
+    syncCredits({ year: digitsOnly });
   };
 
-  const handleDeleteClick = () => {
-    setDeleteError(null);
-    if (!confirmDelete) {
-      setConfirmDelete(true);
+  const restoreEmptyDrafts = () => {
+    if (!titleDraft.trim()) setTitleDraft(node.title);
+    if (!artistDraft.trim()) setArtistDraft(node.artist);
+  };
+
+  const finishEditing = () => {
+    syncCredits({});
+    setIsEditing(false);
+  };
+
+  const handleCreditsKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      finishEditing();
       return;
     }
-    const wasPlaying = playingNodeId === node.id;
-    const res = deleteNode(node.id);
-    if (!res.ok) {
-      setDeleteError(res.error ?? "削除できませんでした。");
-      setConfirmDelete(false);
-      return;
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      finishEditing();
     }
-    if (wasPlaying) {
-      stopPlayback();
-    }
-    onClose();
   };
 
-  return (
-    <div className="mt-3 pt-3 border-t border-[#111111] flex flex-col gap-2.5 bg-[#FAFAFA] p-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#111111]">
-          TRACK EDIT
-        </span>
+  const actionButtons = !readOnly ? (
+    <div className="flex items-center gap-1 shrink-0">
+      {!atTrackLimit ? (
         <button
           type="button"
-          onClick={() => {
-            commitCredits();
-            onClose();
-          }}
-          aria-label="編集を閉じる"
-          className="px-1.5 py-0.5 border border-[#111111] bg-white hover:bg-[#111111] hover:text-white text-[10px] font-bold inline-flex items-center gap-0.5 cursor-pointer transition-colors"
+          onClick={() => onAddNextFromNode(node.id)}
+          aria-label={`${node.title} から次の曲を繋げる`}
+          title="次の曲を繋げる"
+          className="w-6 h-6 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] inline-flex items-center justify-center transition-colors cursor-pointer"
         >
-          <X className="w-3 h-3" />
-          <span>閉じる</span>
+          <Plus className="w-3 h-3" />
         </button>
-      </div>
-
-      {/* Inline Credits Form */}
-      <form
-        onSubmit={handleCreditsSubmit}
-        className="grid grid-cols-[minmax(0,1fr)_4.75rem] gap-2"
-      >
-        <div className="col-span-2">
-          <label
-            htmlFor={titleInputId}
-            className="block text-[10.5px] text-[#666666] mb-0.5"
-          >
-            曲名
-          </label>
-          <input
-            id={titleInputId}
-            type="text"
-            value={titleEdit}
-            onChange={(e) => setTitleEdit(e.target.value)}
-            onBlur={() => commitCredits()}
-            className="w-full px-2 py-1.5 border border-[#111111] bg-white text-xs font-bold"
-          />
-        </div>
-        <div className="min-w-0">
-          <label
-            htmlFor={artistInputId}
-            className="block text-[10.5px] text-[#666666] mb-0.5"
-          >
-            アーティスト
-          </label>
-          <input
-            id={artistInputId}
-            type="text"
-            value={artistEdit}
-            onChange={(e) => setArtistEdit(e.target.value)}
-            onBlur={() => commitCredits()}
-            className="w-full px-2 py-1.5 border border-[#111111] bg-white text-xs"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor={yearInputId}
-            className="block text-[10.5px] text-[#666666] mb-0.5"
-          >
-            年
-          </label>
-          <input
-            id={yearInputId}
-            type="text"
-            inputMode="numeric"
-            autoCorrect="off"
-            spellCheck={false}
-            maxLength={10}
-            value={yearEdit}
-            onChange={(e) => setYearEdit(e.target.value)}
-            onBlur={() => commitCredits()}
-            className="w-full px-2 py-1.5 border border-[#111111] bg-white text-xs font-mono"
-          />
-        </div>
-        <button type="submit" className="sr-only">
-          適用
-        </button>
-      </form>
-
-      {/* YouTube Official iTunes Square Artwork Picker */}
-      {node.sourceType === "youtube" ? (
-        <div className="pt-2 border-t border-[#E5E5E5]">
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <span className="text-[10.5px] font-bold text-[#555555] inline-flex items-center gap-1">
-              <ImageIcon className="w-3 h-3 text-[#111111] shrink-0" />
-              <span>ジャケット</span>
-            </span>
-            <div className="flex items-center gap-1 shrink-0">
-              {node.artworkSourceId ? (
-                <button
-                  type="button"
-                  onClick={handleResetYoutubeArtwork}
-                  className="px-1.5 py-1 border border-[#CCCCCC] hover:border-[#111111] bg-white text-[#111111] text-[10px] inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <RotateCcw className="w-2.5 h-2.5" />
-                  <span>元に戻す</span>
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowArtworkPicker((v) => !v);
-                  setArtworkError(null);
-                }}
-                className={`px-2 py-1 border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                  showArtworkPicker
-                    ? "border-[#111111] bg-[#111111] text-white"
-                    : "border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white"
-                }`}
-              >
-                <Search className="w-2.5 h-2.5" />
-                <span>{showArtworkPicker ? "閉じる" : "変更"}</span>
-              </button>
-            </div>
-          </div>
-
-          {showArtworkPicker ? (
-            <div className="mt-2 flex flex-col gap-1.5">
-              <p className="text-[10.5px] text-[#666666]">
-                公式ジャケットを検索して差し替えられます
-              </p>
-              <form onSubmit={handleArtworkSearch} className="flex gap-1 min-w-0">
-                <label htmlFor={artworkSearchInputId} className="sr-only">
-                  正規ジャケットをiTunesから検索
-                </label>
-                <input
-                  id={artworkSearchInputId}
-                  type="text"
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  enterKeyHint="search"
-                  value={artworkQuery}
-                  onChange={(e) => setArtworkQuery(e.target.value)}
-                  placeholder="曲名・アーティスト名で検索"
-                  className="min-w-0 flex-1 px-2 py-1 border border-[#111111] bg-white text-[11px]"
-                />
-                <button
-                  type="submit"
-                  disabled={artworkLoading}
-                  className="px-2 py-1 bg-[#111111] text-white text-[10px] font-bold whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
-                >
-                  {artworkLoading ? "..." : "検索"}
-                </button>
-              </form>
-
-              {artworkError ? (
-                <p className="text-[10.5px] text-[#111111] border border-[#111111] bg-white px-2 py-1">
-                  {artworkError}
-                </p>
-              ) : null}
-
-              {artworkCandidates.length > 0 ? (
-                <ul className="max-h-36 overflow-y-auto border border-[#111111] bg-white divide-y divide-[#E5E5E5] lacquer-thin-scroll">
-                  {artworkCandidates.map((cand) => (
-                    <li
-                      key={cand.sourceId}
-                      className="p-1.5 flex items-center gap-2 hover:bg-[#FAFAFA]"
-                    >
-                      <TrackArtwork src={cand.artworkUrl} sizeClass="w-8 h-8" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[11px] font-bold text-[#111111] truncate">
-                          {cand.title}
-                        </p>
-                        <p className="text-[10px] text-[#666666] truncate">
-                          {cand.artist} · {cand.year}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleApplyItunesArtwork(cand)}
-                        className="px-2 py-0.5 border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-bold whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        適用
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
       ) : null}
+      <button
+        type="button"
+        onClick={startEditing}
+        aria-label={`${node.title} を編集`}
+        title="編集"
+        className="w-6 h-6 border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
+      >
+        <Pencil className="w-3 h-3" />
+      </button>
+    </div>
+  ) : null;
 
-      {/* 2-Step Track Delete */}
-      <div className="pt-2 border-t border-[#E5E5E5] flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={handleDeleteClick}
-            className={`px-2 py-1 border text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors ${
-              confirmDelete
-                ? "border-[#DC2626] bg-[#DC2626] text-white font-bold"
-                : "border-[#CCCCCC] hover:border-[#DC2626] bg-white text-[#666666] hover:text-[#DC2626]"
-            }`}
-          >
-            <Trash2 className="w-3 h-3 shrink-0" />
-            <span>{confirmDelete ? "本当に削除" : "この曲を削除"}</span>
-          </button>
-          {confirmDelete ? (
-            <button
-              type="button"
-              onClick={() => setConfirmDelete(false)}
-              className="text-[10.5px] text-[#666666] hover:text-[#111111] underline cursor-pointer"
-            >
-              キャンセル
-            </button>
-          ) : null}
-        </div>
-        {confirmDelete ? (
-          <p className="text-[10.5px] text-[#666666] leading-snug">
-            前後の繋がりは自動で繋ぎ直されます
-          </p>
-        ) : null}
-        {deleteError ? (
-          <p className="text-[10.5px] text-[#DC2626] leading-snug">
-            {deleteError}
-          </p>
-        ) : null}
+  const creditsContent = editingActive ? (
+    <form onSubmit={(e) => e.preventDefault()} className="min-w-0 flex-1">
+      <div className="h-6 flex items-center justify-between gap-2">
+        <label htmlFor={yearInputId} className="sr-only">
+          リリース年
+        </label>
+        <input
+          id={yearInputId}
+          type="text"
+          inputMode="numeric"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={4}
+          value={yearDraft}
+          onChange={(e) => handleYearChange(e.target.value)}
+          onKeyDown={handleCreditsKeyDown}
+          placeholder="年"
+          className="w-16 h-5 bg-transparent border-0 border-b border-[#111111]/35 focus:border-[#111111] px-0 font-mono text-[10.5px] leading-none text-[#111111] tracking-wider placeholder:text-[#A3A3A3] transition-colors !outline-none"
+        />
+        <button
+          type="button"
+          onClick={finishEditing}
+          aria-label="編集を完了"
+          title="編集を完了"
+          className="w-6 h-6 shrink-0 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] inline-flex items-center justify-center transition-colors cursor-pointer"
+        >
+          <Check className="w-3.5 h-3.5" />
+        </button>
       </div>
+
+      <label htmlFor={titleInputId} className="sr-only">
+        曲名
+      </label>
+      <AutoResizeLineTextarea
+        id={titleInputId}
+        maxLength={200}
+        value={titleDraft}
+        onChange={handleTitleChange}
+        onBlur={restoreEmptyDrafts}
+        onKeyDown={handleCreditsKeyDown}
+        placeholder="曲名"
+        className="mt-0.5 block w-full bg-transparent border-0 border-b border-[#111111]/35 focus:border-[#111111] px-0 py-0.5 text-[14px] sm:text-[15px] font-bold text-[#111111] leading-snug placeholder:text-[#A3A3A3] placeholder:font-normal transition-colors !outline-none"
+      />
+
+      <label htmlFor={artistInputId} className="sr-only">
+        アーティスト
+      </label>
+      <AutoResizeLineTextarea
+        id={artistInputId}
+        maxLength={200}
+        value={artistDraft}
+        onChange={handleArtistChange}
+        onBlur={restoreEmptyDrafts}
+        onKeyDown={handleCreditsKeyDown}
+        placeholder="アーティスト"
+        className="mt-0.5 block w-full bg-transparent border-0 border-b border-[#111111]/35 focus:border-[#111111] px-0 py-0.5 text-[12px] text-[#555555] focus:text-[#111111] leading-snug placeholder:text-[#A3A3A3] transition-colors !outline-none"
+      />
+    </form>
+  ) : displayYear ? (
+    <div className="min-w-0 flex-1">
+      <div className="h-6 flex items-center justify-between gap-1.5">
+        <p className="font-mono text-[10px] leading-none text-[#666666] tracking-wider truncate">
+          {displayYear}
+        </p>
+        {actionButtons}
+      </div>
+      <h2 className="text-[14px] sm:text-[15px] font-bold text-[#111111] leading-snug mt-0.5 break-words">
+        {node.title}
+      </h2>
+      <p className="text-[12px] text-[#666666] leading-snug mt-0.5 break-words">
+        {node.artist}
+      </p>
+    </div>
+  ) : (
+    <div className="min-w-0 flex-1">
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="min-w-0 flex-1 text-[14px] sm:text-[15px] font-bold text-[#111111] leading-snug break-words">
+          {node.title}
+        </h2>
+        {actionButtons}
+      </div>
+      <p className="text-[12px] text-[#666666] leading-snug mt-0.5 break-words">
+        {node.artist}
+      </p>
+    </div>
+  );
+
+  if (renderDesktopYouTube && node.sourceType === "youtube") {
+    return (
+      <div>
+        <div className="relative w-full aspect-video border border-[#111111] bg-[#111111] overflow-hidden mb-2.5">
+          <YouTubePlayerBox nodeId={node.id} videoId={node.sourceId} />
+        </div>
+        {creditsContent}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex gap-3 sm:gap-3.5 items-start">
+      <TrackArtwork
+        src={node.artworkUrl}
+        alt={`${node.title} — ${node.artist}`}
+        sizeClass="w-20 h-20 sm:w-24 sm:h-24"
+        iconClass="w-8 h-8"
+      />
+      {creditsContent}
     </div>
   );
 }
@@ -634,8 +579,6 @@ export function ContextPlayerPane({
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const requestSeek = usePlayerStore((s) => s.requestSeek);
 
-  const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
-
   const plateNodes = getNodesForPlate(disc.nodes, activePlateIndex);
   const selectedIndex = plateNodes.findIndex((n) => n.id === selectedNodeId);
   const resolvedIndex = selectedIndex >= 0 ? selectedIndex : 0;
@@ -645,7 +588,10 @@ export function ContextPlayerPane({
   if (!selectedNode) {
     return (
       <aside className="h-full bg-white flex flex-col">
-        <div className="flex-1 flex flex-col justify-center p-6">
+        <div
+          key={`empty-plate-${activePlateIndex}`}
+          className="lacquer-fade-enter flex-1 flex flex-col justify-center p-6"
+        >
           <div className="border border-[#111111] p-5 bg-[#FAFAFA] text-center">
             <p className="text-xs font-bold text-[#666666]">
               {activePlateIndex > 0
@@ -660,8 +606,6 @@ export function ContextPlayerPane({
       </aside>
     );
   }
-
-  const isEditing = !readOnly && editingNodeId === selectedNode.id;
 
   const isSelectedPlaying = isPlaying && playingNodeId === selectedNode.id;
   const isSelectedActiveDeck = playingNodeId === selectedNode.id;
@@ -694,82 +638,24 @@ export function ContextPlayerPane({
     { id: "youtube", label: "YouTube", href: youtubeHref },
   ];
 
-  const renderCredits = () => (
-    <div className="min-w-0 flex-1">
-      <div className="h-6 flex items-center justify-between gap-1.5">
-        <p className="font-mono text-[10px] leading-none text-[#666666] tracking-wider truncate">
-          {selectedNode.year}
-        </p>
-        {!readOnly ? (
-          <div className="flex items-center gap-1 shrink-0">
-            {!atTrackLimit ? (
-              <button
-                type="button"
-                onClick={() => onAddNextFromNode(selectedNode.id)}
-                aria-label={`${selectedNode.title} から次の曲を繋げる`}
-                title="次の曲を繋げる"
-                className="w-6 h-6 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] inline-flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() =>
-                setEditingNodeId((curr) =>
-                  curr === selectedNode.id ? null : selectedNode.id
-                )
-              }
-              aria-label={isEditing ? "編集を閉じる" : `${selectedNode.title} を編集`}
-              aria-expanded={isEditing}
-              title={isEditing ? "編集を閉じる" : "編集"}
-              className={`w-6 h-6 border border-[#111111] inline-flex items-center justify-center transition-colors cursor-pointer ${
-                isEditing
-                  ? "bg-[#111111] text-white"
-                  : "bg-white text-[#111111] hover:bg-[#111111] hover:text-white"
-              }`}
-            >
-              <Pencil className="w-3 h-3" />
-            </button>
-          </div>
-        ) : null}
-      </div>
-      <h2 className="text-[14px] sm:text-[15px] font-bold text-[#111111] leading-snug mt-0.5 break-words">
-        {selectedNode.title}
-      </h2>
-      <p className="text-[12px] text-[#666666] mt-0.5 truncate">
-        {selectedNode.artist}
-      </p>
-    </div>
-  );
-
   const showReadOnlyNote = readOnly && Boolean(selectedNode.note.trim());
 
   return (
     <aside className="h-full bg-white flex flex-col overflow-y-auto lacquer-thin-scroll">
-      {/* Section 1: Artwork / YouTube Embed, Credits, Transport & Inline Editor */}
-      <div className="p-3.5 sm:p-4 border-b border-[#E5E5E5]">
-        {renderDesktopYouTube && selectedNode.sourceType === "youtube" ? (
-          <div>
-            <div className="w-full aspect-video border border-[#111111] bg-[#111111] overflow-hidden mb-2.5">
-              <YouTubePlayerBox
-                nodeId={selectedNode.id}
-                videoId={selectedNode.sourceId}
-              />
-            </div>
-            {renderCredits()}
-          </div>
-        ) : (
-          <div className="flex gap-3 sm:gap-3.5 items-start">
-            <TrackArtwork
-              src={selectedNode.artworkUrl}
-              alt={`${selectedNode.title} — ${selectedNode.artist}`}
-              sizeClass="w-20 h-20 sm:w-24 sm:h-24"
-              iconClass="w-8 h-8"
-            />
-            {renderCredits()}
-          </div>
-        )}
+      <div
+        key={selectedNode.id}
+        className="lacquer-fade-enter flex-1 flex flex-col min-h-0"
+      >
+        {/* Section 1: Artwork / YouTube Embed, Credits (or In-Place Editor) & Transport */}
+        <div className="p-3.5 sm:p-4 border-b border-[#E5E5E5]">
+        <TrackHeaderBlock
+          key={selectedNode.id}
+          node={selectedNode}
+          readOnly={readOnly}
+          atTrackLimit={atTrackLimit}
+          renderDesktopYouTube={renderDesktopYouTube}
+          onAddNextFromNode={onAddNextFromNode}
+        />
 
         {/* Unboxed Transport Row (iTunes 30s preview only; YouTube uses embedded controls) */}
         {selectedNode.sourceType === "itunes" ? (
@@ -817,15 +703,6 @@ export function ContextPlayerPane({
             {mediaError}
           </p>
         ) : null}
-
-        {/* Inline Track Credit / Artwork / Delete Editor */}
-        {isEditing ? (
-          <InlineTrackEditor
-            key={selectedNode.id}
-            node={selectedNode}
-            onClose={() => setEditingNodeId(null)}
-          />
-        ) : null}
       </div>
 
       {/* Section 2: Ruled Letter Sheet NOTE & Matching Streaming Links Card */}
@@ -841,7 +718,7 @@ export function ContextPlayerPane({
             </div>
             <p
               style={{ minHeight: `${LETTER_MAX_HEIGHT_PX}px` }}
-              className="lacquer-letter-ruled font-serif text-[13.5px] sm:text-[14px] leading-[32px] tracking-[0.02em] text-[#1C1917] whitespace-pre-wrap break-words"
+              className={`lacquer-letter-ruled ${NOTE_TEXT_TYPOGRAPHY_CLASS} text-[#1C1917] whitespace-pre-wrap break-words`}
             >
               {selectedNode.note}
             </p>
@@ -883,6 +760,7 @@ export function ContextPlayerPane({
             ))}
           </div>
         </section>
+      </div>
       </div>
     </aside>
   );

@@ -91,14 +91,23 @@ export function CdJewelCaseCard({
       {/* Outer Translucent Polycarbonate Jewel Case Shell */}
       <div
         data-case-color={caseColor}
-        className={`relative aspect-[142/125] w-full p-[3px] lacquer-jewel-shell group-has-[a:focus-visible]:outline group-has-[a:focus-visible]:outline-2 group-has-[a:focus-visible]:outline-offset-4 group-has-[a:focus-visible]:outline-[#111111] flex overflow-hidden ${
+        className={`relative aspect-[142/125] w-full p-[3px] lacquer-jewel-shell transition-[outline-color] duration-150 group-has-[a:focus-visible]:outline group-has-[a:focus-visible]:outline-2 group-has-[a:focus-visible]:outline-offset-4 group-has-[a:focus-visible]:outline-[#111111] flex overflow-hidden ${
           deleteMode ? "outline outline-2 outline-offset-2 outline-[#DC2626]" : ""
         }`}
       >
+        {/* Whole-case link (including ribbed left spine; suppressed during delete mode) */}
+        {!deleteMode ? (
+          <Link
+            href={discHref}
+            aria-label={`@${disc.username} の原盤を開く`}
+            className="absolute inset-0 z-20 focus-visible:outline-none"
+          />
+        ) : null}
+
         {/* Left Ribbed Molded Plastic Spine + Hinge Knuckles */}
         <div
           aria-hidden="true"
-          className="w-[13.5%] shrink-0 lacquer-jewel-spine border-r border-[#111111]/35 flex flex-col items-center justify-between py-1.5 px-1 relative"
+          className="pointer-events-none w-[13.5%] shrink-0 lacquer-jewel-spine border-r border-[#111111]/35 flex flex-col items-center justify-between py-1.5 px-1 relative"
         >
           <span className="w-full h-3 lacquer-jewel-hinge" />
           <span className="px-0.5 py-1 lacquer-jewel-badge font-mono text-[8.5px] font-bold tracking-wider [writing-mode:vertical-rl] rotate-180 tabular-nums">
@@ -109,14 +118,6 @@ export function CdJewelCaseCard({
 
         {/* Right Recessed Booklet Cavity + Glossy Clear Acrylic Front Lid */}
         <div className="flex-1 min-w-0 relative lacquer-jewel-cavity bg-[#14161a] flex flex-col justify-end overflow-hidden">
-          {/* Whole-case link to the CD (suppressed during delete mode to avoid accidental navigation) */}
-          {!deleteMode ? (
-            <Link
-              href={discHref}
-              aria-label={`@${disc.username} の原盤を開く`}
-              className="absolute inset-0 z-20 focus-visible:outline-none"
-            />
-          ) : null}
 
           {/* Cover Artwork / Monochrome Graphic Preset */}
           <div className="absolute inset-0">
@@ -207,13 +208,13 @@ export function CdJewelCaseCard({
 
           {/* Delete Mode Action Overlay */}
           {deleteMode && onDelete ? (
-            <div className="absolute inset-0 z-50 bg-[#111111]/20 flex items-start justify-end p-2.5">
+            <div className="lacquer-fade-enter absolute inset-0 z-50 bg-[#111111]/20 flex items-start justify-end p-2.5">
               <button
                 type="button"
                 onClick={() => onDelete(entry)}
                 aria-label={`@${disc.username} の原盤を削除`}
                 title={`@${disc.username} の原盤を削除`}
-                className="w-8 h-8 bg-[#DC2626] hover:bg-[#B91C1C] text-white border border-white shadow-[2px_2px_0px_rgba(17,24,39,0.4)] inline-flex items-center justify-center cursor-pointer transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="lacquer-chip-enter w-8 h-8 bg-[#DC2626] hover:bg-[#B91C1C] text-white border border-white shadow-[2px_2px_0px_rgba(17,24,39,0.4)] inline-flex items-center justify-center cursor-pointer transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>

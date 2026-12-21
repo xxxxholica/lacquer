@@ -42,6 +42,7 @@ import {
   trackNodeToStagedItem,
   type StagedByPlate,
 } from "@/lib/stagedTracksStorage";
+import { formatDisplayYear } from "@/lib/trackYear";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { getYoutubeSquareCropClass } from "@/lib/youtube";
 import { useDiscStore } from "@/store/useDiscStore";
@@ -167,6 +168,7 @@ export function InteractiveLineageCanvas({
   const [selectedStagedKey, setSelectedStagedKey] = useState<string | null>(
     null
   );
+  const [hoveredStagedKey, setHoveredStagedKey] = useState<string | null>(null);
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
   const [hoverTarget, setHoverTarget] = useState<DropTarget>(null);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
@@ -316,6 +318,8 @@ export function InteractiveLineageCanvas({
         rootSlotHeight: isDesktop ? DESKTOP_CARD_HEIGHT : MOBILE_CARD_HEIGHT,
         colGap: isDesktop ? 24 : 14,
         rowGap: isDesktop ? 48 : 34,
+        padX: isDesktop ? 16 : 10,
+        padY: isDesktop ? 20 : 18,
       }),
     [plateNodes, plateEdges, showInlineRootSlot, connectSlotParentIds, isDesktop]
   );
@@ -328,18 +332,16 @@ export function InteractiveLineageCanvas({
   // Keep cards at a readable size and let tall lineages scroll naturally vertically
   const readScale = useMemo(() => {
     if (viewportSize.width <= 0) return 1;
-    const padX = isDesktop ? 32 : 12;
-    const fitX = (viewportSize.width - padX) / layout.width;
-    const minScale = isDesktop ? 0.8 : 0.85;
+    const fitX = viewportSize.width / layout.width;
+    const minScale = isDesktop ? 0.8 : 0.78;
     return Math.max(minScale, Math.min(1, fitX));
   }, [viewportSize.width, layout.width, isDesktop]);
 
   // Full-graph overview scale used only when desktop user explicitly toggles FIT
   const overviewScale = useMemo(() => {
     if (viewportSize.width <= 0 || viewportSize.height <= 0) return 1;
-    const padX = 32;
-    const padY = 32 + (showPlateSwitcher ? 36 : 0);
-    const fitX = (viewportSize.width - padX) / layout.width;
+    const padY = 24 + (showPlateSwitcher ? 36 : 0);
+    const fitX = viewportSize.width / layout.width;
     const fitY = (viewportSize.height - padY) / layout.height;
     return Math.max(0.38, Math.min(1, fitX, fitY));
   }, [
@@ -389,6 +391,21 @@ export function InteractiveLineageCanvas({
         );
         if (!res.ok) {
           return { ok: false, notice: res.error };
+        }
+        if (res.nodeId) {
+          const addedNodeId = res.nodeId;
+          window.requestAnimationFrame(() => {
+            const viewport = canvasViewportRef.current;
+            if (!viewport) return;
+            const targetEl = Array.from(
+              viewport.querySelectorAll<HTMLElement>("[data-drop-node-id]")
+            ).find((el) => el.getAttribute("data-drop-node-id") === addedNodeId);
+            targetEl?.scrollIntoView({
+              block: "nearest",
+              inline: "nearest",
+              behavior: "smooth",
+            });
+          });
         }
         return {
           ok: true,
@@ -928,8 +945,20 @@ export function InteractiveLineageCanvas({
     isTrayHovered && activeHoverVerdict && !activeHoverVerdict.valid
   );
 
-  const scaledWidth = Math.round(layout.width * scale);
-  const scaledHeight = Math.round(layout.height * scale);
+  const scaledWidth = Math.floor(layout.width * scale);
+  const scaledHeight = Math.floor(layout.height * scale);
+  const needsHorizontalScroll =
+    plateNodes.length > 0 &&
+    viewportSize.width > 0 &&
+    scaledWidth > viewportSize.width;
+
+  useEffect(() => {
+    if (!needsHorizontalScroll && canvasViewportRef.current) {
+      if (canvasViewportRef.current.scrollLeft !== 0) {
+        canvasViewportRef.current.scrollLeft = 0;
+      }
+    }
+  }, [needsHorizontalScroll]);
 
   const nodeHighlightState = (nodeLayout: MiniGraphNodeLayout) => {
     if (
@@ -974,7 +1003,7 @@ export function InteractiveLineageCanvas({
         {actionFeedback ? (
           <div
             role="status"
-            className="absolute top-2.5 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100%-1.5rem)] bg-[#111111] text-white border border-[#111111] px-3 py-1.5 shadow-[3px_3px_0px_rgba(17,17,17,0.22)] flex items-center gap-2 text-xs"
+            className="lacquer-popover-enter absolute top-2.5 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100%-1.5rem)] bg-[#111111] text-white border border-[#111111] px-3 py-1.5 shadow-[3px_3px_0px_rgba(17,17,17,0.22)] flex items-center gap-2 text-xs"
           >
             <AlertCircle className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">{actionFeedback}</span>
@@ -997,11 +1026,18 @@ export function InteractiveLineageCanvas({
               setSelectedStagedKey(null);
             }
           }}
-          className="flex-1 min-h-0 relative overflow-auto lacquer-grid-bg lacquer-thin-scroll flex"
+          className={`flex-1 min-h-0 relative lacquer-grid-bg lacquer-thin-scroll flex ${
+            needsHorizontalScroll
+              ? "overflow-auto overscroll-x-contain"
+              : "overflow-x-hidden overflow-y-auto overscroll-x-none"
+          }`}
         >
           {plateNodes.length === 0 && stagedTracks.length === 0 ? (
             /* Empty Canvas Onboarding */
-            <div className="m-auto p-4 w-full max-w-sm">
+            <div
+              key={`plate-${activePlateIndex}-empty`}
+              className="lacquer-view-enter m-auto p-4 w-full max-w-sm"
+            >
               <div className="border-2 border-[#111111] bg-white p-6 text-center shadow-[4px_4px_0px_#111111]">
                 <Disc3 className="w-8 h-8 mx-auto mb-3 text-[#111111]" />
                 <p className="font-mono text-[10px] tracking-widest uppercase text-[#666666] mb-1">
@@ -1055,7 +1091,10 @@ export function InteractiveLineageCanvas({
             </div>
           ) : plateNodes.length === 0 && stagedTracks.length > 0 ? (
             /* Empty Canvas with Staged Tracks Ready for Same-Sized ROOT Drop */
-            <div className="m-auto p-4 flex items-center justify-center">
+            <div
+              key={`plate-${activePlateIndex}-staged`}
+              className="lacquer-view-enter m-auto p-4 flex items-center justify-center"
+            >
               <button
                 type="button"
                 data-drop-root="true"
@@ -1075,13 +1114,14 @@ export function InteractiveLineageCanvas({
           ) : (
             /* Populated Layered DAG Correlation Map */
             <div
-              className={`m-auto px-2 pb-6 sm:px-4 sm:pb-10 flex items-center justify-center ${
-                showPlateSwitcher ? "pt-11 sm:pt-12" : "pt-3 sm:pt-5"
+              key={`plate-${activePlateIndex}-populated`}
+              className={`lacquer-view-enter m-auto pb-6 sm:pb-12 flex items-center justify-center ${
+                showPlateSwitcher ? "pt-10 sm:pt-11" : "pt-2 sm:pt-4"
               }`}
             >
               <div
                 style={{ width: scaledWidth, height: scaledHeight }}
-                className="relative shrink-0"
+                className="relative shrink-0 overflow-hidden"
               >
                 <div
                   style={{
@@ -1092,40 +1132,60 @@ export function InteractiveLineageCanvas({
                   }}
                   className="relative"
                 >
-                  {/* Pure Solid Orthogonal Arrows */}
+                  {/* Pure Solid Orthogonal Arrows (focused edges painted on top of shared parent trunks) */}
                   <svg
                     width={layout.width}
                     height={layout.height}
                     className="absolute inset-0 pointer-events-none overflow-visible"
                   >
-                    {layout.edges.map((edge) => {
-                      const isConnectedToFocus =
-                        edge.fromNodeId === selectedNodeId ||
-                        edge.toNodeId === selectedNodeId ||
-                        (isPlaying &&
-                          (edge.fromNodeId === playingNodeId ||
-                            edge.toNodeId === playingNodeId));
-                      const strokeColor = isConnectedToFocus
-                        ? "#111111"
-                        : "#888888";
-                      const strokeWidth = isConnectedToFocus ? 1.9 : 1.5;
+                    {[...layout.edges]
+                      .sort((a, b) => {
+                        const aFocused =
+                          a.fromNodeId === selectedNodeId ||
+                          a.toNodeId === selectedNodeId ||
+                          (isPlaying &&
+                            (a.fromNodeId === playingNodeId ||
+                              a.toNodeId === playingNodeId))
+                            ? 1
+                            : 0;
+                        const bFocused =
+                          b.fromNodeId === selectedNodeId ||
+                          b.toNodeId === selectedNodeId ||
+                          (isPlaying &&
+                            (b.fromNodeId === playingNodeId ||
+                              b.toNodeId === playingNodeId))
+                            ? 1
+                            : 0;
+                        return aFocused - bFocused;
+                      })
+                      .map((edge) => {
+                        const isConnectedToFocus =
+                          edge.fromNodeId === selectedNodeId ||
+                          edge.toNodeId === selectedNodeId ||
+                          (isPlaying &&
+                            (edge.fromNodeId === playingNodeId ||
+                              edge.toNodeId === playingNodeId));
+                        const strokeColor = isConnectedToFocus
+                          ? "#111111"
+                          : "#888888";
+                        const strokeWidth = isConnectedToFocus ? 1.9 : 1.5;
 
-                      return (
-                        <g key={edge.id}>
-                          <path
-                            d={edge.path}
-                            fill="none"
-                            stroke={strokeColor}
-                            strokeWidth={strokeWidth}
-                            strokeLinejoin="miter"
-                          />
-                          <polygon
-                            points={`${edge.arrowX},${edge.arrowY} ${edge.arrowX - 4.5},${edge.arrowY - 7} ${edge.arrowX + 4.5},${edge.arrowY - 7}`}
-                            fill={strokeColor}
-                          />
-                        </g>
-                      );
-                    })}
+                        return (
+                          <g key={edge.id}>
+                            <path
+                              d={edge.path}
+                              fill="none"
+                              stroke={strokeColor}
+                              strokeWidth={strokeWidth}
+                              strokeLinejoin="miter"
+                            />
+                            <polygon
+                              points={`${edge.arrowX},${edge.arrowY} ${edge.arrowX - 4.5},${edge.arrowY - 7} ${edge.arrowX + 4.5},${edge.arrowY - 7}`}
+                              fill={strokeColor}
+                            />
+                          </g>
+                        );
+                      })}
 
                     {/* Dashed Preview Arrows into Leaf "+ 繋ぐ" Slots */}
                     {layout.connectSlots.map((slot) => {
@@ -1149,7 +1209,10 @@ export function InteractiveLineageCanvas({
                           : "#999999";
 
                       return (
-                        <g key={`connect-edge-${slot.parentNodeId}`}>
+                        <g
+                          key={`connect-edge-${slot.parentNodeId}`}
+                          className="lacquer-fade-enter"
+                        >
                           <path
                             d={slot.edge.path}
                             fill="none"
@@ -1178,7 +1241,7 @@ export function InteractiveLineageCanvas({
                         height: layout.rootSlot.height,
                         transform: `translate3d(${layout.rootSlot.x}px, ${layout.rootSlot.y}px, 0)`,
                       }}
-                      className={`absolute top-0 left-0 border-2 border-dashed flex flex-col items-center justify-center gap-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
+                      className={`lacquer-fade-enter absolute top-0 left-0 border-2 border-dashed flex flex-col items-center justify-center gap-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
                         isRootHovered || selectedStagedItem !== null
                           ? "border-solid border-[#111111] bg-[#111111] text-white"
                           : "border-[#999999] bg-white/90 text-[#666666] hover:border-[#111111] hover:text-[#111111]"
@@ -1220,7 +1283,7 @@ export function InteractiveLineageCanvas({
                           height: slot.height,
                           transform: `translate3d(${slot.x}px, ${slot.y}px, 0)`,
                         }}
-                        className={`absolute top-0 left-0 border-2 border-dashed flex flex-col items-center justify-center gap-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
+                        className={`lacquer-fade-enter absolute top-0 left-0 border-2 border-dashed flex flex-col items-center justify-center gap-1.5 text-xs font-bold transition-all duration-200 cursor-pointer ${
                           isSlotInvalid
                             ? "border-solid border-[#DC2626] bg-white text-[#DC2626]"
                             : isSlotHovered || selectedStagedItem !== null
@@ -1244,10 +1307,17 @@ export function InteractiveLineageCanvas({
                     if (!node) return null;
                     const safeArt = sanitizeHttpsUrl(node.artworkUrl);
                     const cropClass = getYoutubeSquareCropClass(safeArt);
+                    const displayYear = formatDisplayYear(node.year);
                     const isSelected = selectedNodeId === node.id;
                     const isThisPlaying =
                       isPlaying && playingNodeId === node.id;
                     const isFocused = isSelected || isThisPlaying;
+                    const isBranchTapTarget = Boolean(
+                      !readOnly &&
+                        !atTrackLimit &&
+                        selectedStagedItem !== null &&
+                        !activeDrag?.moved
+                    );
                     const dragState = nodeHighlightState(nodeLayout);
 
                     return (
@@ -1287,9 +1357,11 @@ export function InteractiveLineageCanvas({
                                 ? "border-2 border-[#DC2626] opacity-75"
                                 : dragState === "muted"
                                   ? "border border-[#CCCCCC] opacity-40"
-                                  : isFocused
-                                    ? "border-2 border-[#111111] shadow-[3px_3px_0px_#111111]"
-                                    : "border border-[#CCCCCC] hover:border-[#111111]"
+                                  : isBranchTapTarget
+                                    ? "border-2 border-dashed border-[#111111] shadow-[2px_2px_0px_rgba(17,17,17,0.16)]"
+                                    : isFocused
+                                      ? "border-2 border-[#111111] shadow-[3px_3px_0px_#111111]"
+                                      : "border border-[#CCCCCC] hover:border-[#111111]"
                         }`}
                       >
                         {/* Square Vinyl Jacket */}
@@ -1306,11 +1378,7 @@ export function InteractiveLineageCanvas({
                               loading="lazy"
                               decoding="async"
                               referrerPolicy="no-referrer"
-                              className={`w-full h-full object-cover transition-[filter] duration-300 ${cropClass} ${
-                                isFocused || dragState === "drop-valid"
-                                  ? "grayscale-0 contrast-100"
-                                  : "grayscale contrast-105 group-hover:grayscale-[35%]"
-                              }`}
+                              className={`w-full h-full object-cover ${cropClass}`.trim()}
                             />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-white/60">
@@ -1380,15 +1448,19 @@ export function InteractiveLineageCanvas({
                             {node.title}
                           </p>
                           <p
-                            className={`text-[#666666] leading-tight truncate mt-0.5 ${
+                            className={`text-[#666666] leading-tight mt-0.5 flex items-baseline gap-1 min-w-0 ${
                               isDesktop ? "text-[10px]" : "text-[9px]"
                             }`}
-                            title={`${node.artist} · ${node.year}`}
+                            title={
+                              displayYear
+                                ? `${node.artist} · ${displayYear}`
+                                : node.artist
+                            }
                           >
-                            <span>{node.artist}</span>
-                            {isDesktop ? (
-                              <span className="font-mono ml-1 text-[#888888]">
-                                · {node.year}
+                            <span className="truncate min-w-0">{node.artist}</span>
+                            {isDesktop && displayYear ? (
+                              <span className="font-mono text-[#888888] shrink-0">
+                                · {displayYear}
                               </span>
                             ) : null}
                           </p>
@@ -1538,9 +1610,17 @@ export function InteractiveLineageCanvas({
             <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-[#555555] min-w-0">
               <ArrowUpFromLine className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">
-                {plateNodes.length === 0
-                  ? "ドラッグ、またはタップして原点へ配置"
-                  : "ドラッグ、またはタップして盤面へ配置"}
+                {(() => {
+                  const hoveredItem = hoveredStagedKey
+                    ? stagedTracks.find((item) => item.key === hoveredStagedKey)
+                    : null;
+                  if (hoveredItem) {
+                    return `${truncateShort(hoveredItem.candidate.title, 22)} ・ ドラッグまたはタップで配置`;
+                  }
+                  return plateNodes.length === 0
+                    ? "ドラッグ・タップで原点へ配置"
+                    : "ドラッグ・タップで配置 ・ 盤面からここへ戻せます";
+                })()}
               </span>
             </p>
           ) : null}
@@ -1595,9 +1675,20 @@ export function InteractiveLineageCanvas({
                     tabIndex={0}
                     aria-label={`${item.candidate.title} — ${item.candidate.artist}`}
                     title={`${item.candidate.title} — ${item.candidate.artist}`}
-                    onPointerDown={(e) =>
-                      startPointerDrag(e, "staged", item.key)
-                    }
+                    onPointerDown={(e) => {
+                      setHoveredStagedKey(null);
+                      startPointerDrag(e, "staged", item.key);
+                    }}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === "mouse") {
+                        setHoveredStagedKey(item.key);
+                      }
+                    }}
+                    onPointerLeave={() => {
+                      setHoveredStagedKey((curr) =>
+                        curr === item.key ? null : curr
+                      );
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
@@ -1632,14 +1723,6 @@ export function InteractiveLineageCanvas({
                           <Disc3 className="w-5 h-5" />
                         </span>
                       )}
-                    </span>
-
-                    {/* Hover Title Pill (desktop pointer convenience without cluttering tray) */}
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute bottom-[calc(100%+6px)] left-1/2 -translate-x-1/2 z-30 max-w-[160px] truncate px-2 py-0.5 bg-[#111111] text-white text-[10px] font-bold whitespace-nowrap shadow-[2px_2px_0px_rgba(17,17,17,0.2)]"
-                    >
-                      {item.candidate.title}
                     </span>
 
                     {/* Corner Remove Trigger */}

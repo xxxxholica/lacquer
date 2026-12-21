@@ -2,15 +2,15 @@ import type { LacquerDisc } from "@/types/lacquer";
 
 export const SAMPLE_DISC: LacquerDisc = {
   username: "master_cut",
-  bio: "電子音楽の設計美とグルーヴの系譜を2枚に分けて刻んだ10曲。",
+  bio: "電子音楽・ファンク・ビートの3つの系譜を3枚組に刻んだ18曲。",
   avatarUrl: "preset:vinyl",
   caseColor: "vermilion",
   coverStyle: "jp-obi",
   featuredNodeId: "n1",
   featuredLabel: "origin",
-  updatedAt: "2026-12-20T00:00:00.000Z",
+  updatedAt: "2026-12-21T00:00:00.000Z",
   nodes: [
-    // DISC 1: 電子音楽と東京の夜
+    // DISC 1: 電子音楽と東京の夜 (6 tracks)
     {
       id: "n1",
       sourceType: "itunes",
@@ -23,8 +23,8 @@ export const SAMPLE_DISC: LacquerDisc = {
       externalUrl:
         "https://music.apple.com/jp/album/%E6%9D%B1%E9%A2%A8-2018-bob-ludwig-remastering/1537214553?i=1537214800&uo=4",
       isRoot: true,
-      note: "シーケンサーの冷徹な反復と、坂本龍一が弾く官能的なアコースティックピアノが一枚の盤面でせめぎ合う東洋テクノポップの原典。機械のビートなのにどこか湿り気と人肌があり、後半でシンセの主旋律が立ち上がる瞬間の高揚は何度針を落としても色褪せない。",
-      createdAt: "2026-12-20T00:00:00.000Z",
+      note: "シーケンサーの冷徹な反復と、坂本龍一が弾く官能的なピアノが一枚の盤面でせめぎ合う東洋テクノポップの原典。機械のビートなのにどこか湿り気と人肌があり、後半でシンセの主旋律が立ち上がる高揚は何度聴いても色褪せない。",
+      createdAt: "2026-12-21T00:00:00.000Z",
     },
     {
       id: "n3",
@@ -39,7 +39,7 @@ export const SAMPLE_DISC: LacquerDisc = {
         "https://music.apple.com/jp/album/%E3%82%B9%E3%83%9D%E3%83%BC%E3%83%84%E3%83%9E%E3%83%B3-2019-remastering/1537219320?i=1537219358&uo=4",
       isRoot: false,
       note: "YMOの喧騒から離れて、極限まで音数を削ぎ落とした細野晴臣の密室エレクトロポップ。無機質なドラムマシンの隙間から、古い映画のセットのような箱庭の郷愁と不思議な湿度が立ち上ってくる。",
-      createdAt: "2026-12-20T00:01:00.000Z",
+      createdAt: "2026-12-21T00:01:00.000Z",
     },
     {
       id: "n4",
@@ -54,7 +54,7 @@ export const SAMPLE_DISC: LacquerDisc = {
         "https://music.apple.com/jp/album/digital-love/697194953?i=697195633&uo=4",
       isRoot: false,
       note: "イントロの柔らかなエレピと幸福なコード進行に油断していると、後半の狂気的なシンセソロへの転調で毎回鳥肌が立つ。ダンスフロアの高揚とひとり部屋の孤独が、これほど美しく同居した曲を他に知らない。",
-      createdAt: "2026-12-20T00:02:00.000Z",
+      createdAt: "2026-12-21T00:02:00.000Z",
     },
     {
       id: "n6",
@@ -69,7 +69,22 @@ export const SAMPLE_DISC: LacquerDisc = {
         "https://music.apple.com/jp/album/%E3%83%8A%E3%82%A4%E3%83%88%E3%82%AF%E3%83%AB%E3%83%BC%E3%82%B8%E3%83%B3%E3%82%B0/1416941115?i=1416941921&uo=4",
       isRoot: false,
       note: "午前3時の首都高を滑り抜けていくような空気の密度をそのまま閉じ込めた名演。深いディレイでギターと声の輪郭が夜気へ溶け出し、ひたすら続くベースラインだけが意識を繋ぎ止める。",
-      createdAt: "2026-12-20T00:03:00.000Z",
+      createdAt: "2026-12-21T00:03:00.000Z",
+    },
+    {
+      id: "n11",
+      sourceType: "itunes",
+      sourceId: "1444990839",
+      title: "アイデア",
+      artist: "星野源",
+      year: "2018",
+      artworkUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/ca/7d/9c/ca7d9ca5-8567-8ab7-19e0-960f47e55e05/VICL-65085.jpg/600x600bb.jpg",
+      externalUrl:
+        "https://music.apple.com/jp/album/%E3%82%A2%E3%82%A4%E3%83%87%E3%82%A2/1444990715?i=1444990839&uo=4",
+      isRoot: false,
+      note: "マリンバの明るい響きから、2番で突然ビートマシンと打ち込みの密室へ切り替わる大胆な構成。細野晴臣から受け継いだ実験精神をお茶の間のど真ん中へ届け切った、現代日本語ポップスの到達点だ。",
+      createdAt: "2026-12-21T00:04:00.000Z",
     },
     {
       id: "n8",
@@ -84,24 +99,9 @@ export const SAMPLE_DISC: LacquerDisc = {
         "https://music.apple.com/jp/album/%E3%83%8A%E3%82%A4%E3%83%88%E3%83%95%E3%82%A3%E3%83%83%E3%82%B7%E3%83%B3%E3%82%B0%E3%82%A4%E3%82%BA%E3%82%B0%E3%83%83%E3%83%89/271055202?i=271055658&uo=4",
       isRoot: false,
       note: "静謐なアルペジオからじわじわと熱を帯び、四つ打ちのパルスと組曲構成が一気に立ち上がるカタルシス。日本のロックバンドの叙情とクラブミュージックの反復する快楽がここで一本の線に繋がった。",
-      createdAt: "2026-12-20T00:04:00.000Z",
+      createdAt: "2026-12-21T00:05:00.000Z",
     },
-    {
-      id: "n9",
-      sourceType: "itunes",
-      sourceId: "1361503704",
-      title: "Luv (sic) pt2",
-      artist: "Nujabes",
-      year: "2006",
-      artworkUrl:
-        "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/cf/cb/2b/cfcb2b72-c7a5-b4af-e227-46d341a3e3f2/Luv_sic_Hexjaket.jpg/600x600bb.jpg",
-      externalUrl:
-        "https://music.apple.com/jp/album/luv-sic-pt2/1361503700?i=1361503704&uo=4",
-      isRoot: false,
-      note: "乾いたスネアの鳴りと、古いジャズレコードから切り出されたピアノループの哀愁。曲が始まった瞬間に針音ごと部屋の空気と温度が変わり、せわしない日常の時間がゆっくりほどけていく。",
-      createdAt: "2026-12-20T00:05:00.000Z",
-    },
-    // DISC 2: ファンクと都市のグルーヴ
+    // DISC 2: ファンクと都市のグルーヴ (6 tracks)
     {
       id: "n2",
       sourceType: "itunes",
@@ -116,7 +116,23 @@ export const SAMPLE_DISC: LacquerDisc = {
       discIndex: 1,
       isRoot: true,
       note: "ARPオデッセイが唸りを上げる粘っこいシンセベースを聴いた瞬間、電子楽器は冷たいものだという先入観が吹き飛んだ。ブラックミュージックの肉体性と電子音響が出会った歴史的な一曲。",
-      createdAt: "2026-12-20T00:06:00.000Z",
+      createdAt: "2026-12-21T00:06:00.000Z",
+    },
+    {
+      id: "n13",
+      sourceType: "itunes",
+      sourceId: "1456623340",
+      title: "セプテンバー",
+      artist: "アース・ウィンド・アンド・ファイアー",
+      year: "1978",
+      artworkUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5c/8e/19/5c8e191d-b458-fc29-54ef-bd9367835044/886447618547.jpg/600x600bb.jpg",
+      externalUrl:
+        "https://music.apple.com/jp/album/%E3%82%BB%E3%83%97%E3%83%86%E3%83%B3%E3%83%90%E3%83%BC/1456623332?i=1456623340&uo=4",
+      discIndex: 1,
+      isRoot: true,
+      note: "一音目のギターカッティングとホーン隊の炸裂だけで、その場の空気を一瞬で祝福へ塗り替えてしまうディスコファンクの金字塔。緻密なアンサンブルと理屈抜きの多幸感が両立した完璧なグルーヴだ。",
+      createdAt: "2026-12-21T00:07:00.000Z",
     },
     {
       id: "n5",
@@ -132,7 +148,23 @@ export const SAMPLE_DISC: LacquerDisc = {
       discIndex: 1,
       isRoot: false,
       note: "フェンダーローズの艶やかな和音と、地面を這うようにうねる生ベースの腰の強さ。華やかなポップスの裏側に、生演奏ならではの圧倒的な快楽が凝縮されている名演だ。",
-      createdAt: "2026-12-20T00:07:00.000Z",
+      createdAt: "2026-12-21T00:08:00.000Z",
+    },
+    {
+      id: "n12",
+      sourceType: "itunes",
+      sourceId: "1877219401",
+      title: "Dean Town",
+      artist: "Vulfpeck",
+      year: "2016",
+      artworkUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b4/55/b8/b455b8df-9e92-96c8-84be-71091ff1892c/859718394082.jpg/600x600bb.jpg",
+      externalUrl:
+        "https://music.apple.com/jp/album/dean-town/1877219390?i=1877219401&uo=4",
+      discIndex: 1,
+      isRoot: false,
+      note: "ジョー・ダートの休符まで歌う16分音符のベースラインが、少ない編成だけで強烈な推進力を生み出す現代ミニマルファンクの傑作。70年代の職人技をユーモアごと令和へ蘇らせた一曲だ。",
+      createdAt: "2026-12-21T00:09:00.000Z",
     },
     {
       id: "n7",
@@ -148,7 +180,7 @@ export const SAMPLE_DISC: LacquerDisc = {
       discIndex: 1,
       isRoot: false,
       note: "複雑なテンションコードを何気ない顔で鳴らしながら、冬の郊外の夜空へすっと溶けていく日本語ポップスの奇跡。何度聴き返しても新しい発見がある、言葉とコード進行の最高到達点。",
-      createdAt: "2026-12-20T00:08:00.000Z",
+      createdAt: "2026-12-21T00:10:00.000Z",
     },
     {
       id: "n10",
@@ -164,7 +196,104 @@ export const SAMPLE_DISC: LacquerDisc = {
       discIndex: 1,
       isRoot: false,
       note: "J Dilla以降の微妙にヨレたビート感覚と、日本語ポップスが積み重ねてきた都市の叙情が無理なく溶け合った現代の結晶。今の自分の耳と美意識の中心に静かに座っている一曲。",
-      createdAt: "2026-12-20T00:09:00.000Z",
+      createdAt: "2026-12-21T00:11:00.000Z",
+    },
+    // DISC 3: サンプリングとビートの余韻 (6 tracks)
+    {
+      id: "n14",
+      sourceType: "itunes",
+      sourceId: "108232756",
+      title: "Don't Cry",
+      artist: "J Dilla",
+      year: "2006",
+      artworkUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/63/d3/c5/63d3c537-ac30-86e7-8e69-8a03a5346209/792.jpg/600x600bb.jpg",
+      externalUrl:
+        "https://music.apple.com/jp/album/dont-cry/108233171?i=108232756&uo=4",
+      discIndex: 2,
+      isRoot: true,
+      note: "ソウルレコードの歌声を細かく刻み直すだけで、胸を締め付ける祈りのような旋律を生み出したサンプリング芸術の到達点。ビートのヨレに込められた切実な体温が、聴くたびに時間を止めてしまう。",
+      createdAt: "2026-12-21T00:12:00.000Z",
+    },
+    {
+      id: "n9",
+      sourceType: "itunes",
+      sourceId: "1361503704",
+      title: "Luv (sic) pt2",
+      artist: "Nujabes",
+      year: "2006",
+      artworkUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/cf/cb/2b/cfcb2b72-c7a5-b4af-e227-46d341a3e3f2/Luv_sic_Hexjaket.jpg/600x600bb.jpg",
+      externalUrl:
+        "https://music.apple.com/jp/album/luv-sic-pt2/1361503700?i=1361503704&uo=4",
+      discIndex: 2,
+      isRoot: false,
+      note: "乾いたスネアの鳴りと、古いジャズレコードから切り出されたピアノループの哀愁。曲が始まった瞬間に針音ごと部屋の空気と温度が変わり、せわしない日常の時間がゆっくりほどけていく。",
+      createdAt: "2026-12-21T00:13:00.000Z",
+    },
+    {
+      id: "n18",
+      sourceType: "itunes",
+      sourceId: "1451063894",
+      title: "Sit At The Piano",
+      artist: "Kan Sano",
+      year: "2019",
+      artworkUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/ff/c4/bc/ffc4bc2d-a595-b46e-7c41-df146676ecda/KanSano_SitAtThePiano_JKT.jpg/600x600bb.jpg",
+      externalUrl:
+        "https://music.apple.com/jp/album/sit-at-the-piano/1451063892?i=1451063894&uo=4",
+      discIndex: 2,
+      isRoot: false,
+      note: "ミュートをかけた生ピアノの柔らかな打鍵と、ローファイなビートが静かに寄り添う現代ジャズビート。鍵盤とサンプラーの距離がごく自然に溶け合っていて、深夜の作業机にずっと流しておきたくなる。",
+      createdAt: "2026-12-21T00:14:00.000Z",
+    },
+    {
+      id: "n15",
+      sourceType: "itunes",
+      sourceId: "1078905966",
+      title: "Waltz for Life Will Born",
+      artist: "Uyama Hiroto",
+      year: "2007",
+      artworkUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/6d/d5/8d/6dd58db6-6073-8151-2664-0e7e25cd5174/HPD9.jpg/600x600bb.jpg",
+      externalUrl:
+        "https://music.apple.com/jp/album/waltz-for-life-will-born/1078905956?i=1078905966&uo=4",
+      discIndex: 2,
+      isRoot: false,
+      note: "三拍子の柔らかなビートの上で、サックスとピアノが夕焼け空のように広がっていく極上のインストゥルメンタル。Nujabesと響き合いながら生まれた、日本のジャジービートの透明な美しさが宿る。",
+      createdAt: "2026-12-21T00:15:00.000Z",
+    },
+    {
+      id: "n16",
+      sourceType: "itunes",
+      sourceId: "538272934",
+      title: "ゆれる feat. 田我流",
+      artist: "EVISBEATS",
+      year: "2012",
+      artworkUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/ff/a7/b4/ffa7b4c8-d555-e688-e2a3-fb9e49d01b8b/AMRAM-002_EVISBEATS.jpg/600x600bb.jpg",
+      externalUrl:
+        "https://music.apple.com/jp/album/%E3%82%86%E3%82%8C%E3%82%8B-feat-%E7%94%B0%E6%88%91%E6%B5%81/538272770?i=538272934&uo=4",
+      discIndex: 2,
+      isRoot: false,
+      note: "温かいピアノループと朴訥な言葉が、肩の力をすっと抜いてくれる日本語ヒップホップの名曲。都会のスピードから一歩離れた場所で鳴るビートの心地よさに、何度救われたか分からない。",
+      createdAt: "2026-12-21T00:16:00.000Z",
+    },
+    {
+      id: "n17",
+      sourceType: "itunes",
+      sourceId: "1095881176",
+      title: "夜を使いはたして feat. PUNPEE",
+      artist: "STUTS",
+      year: "2016",
+      artworkUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/d8/72/bb/d872bb80-abe5-9440-09e3-5a47c52d5da5/4538182611630_cov.jpg/600x600bb.jpg",
+      externalUrl:
+        "https://music.apple.com/jp/album/%E5%A4%9C%E3%82%92%E4%BD%BF%E3%81%84%E3%81%AF%E3%81%9F%E3%81%97%E3%81%A6-feat-punpee/1095880891?i=1095881176&uo=4",
+      discIndex: 2,
+      isRoot: false,
+      note: "MPCで叩き出す煌びやかなサンプリングビートと、明け方の街を歩くような等身大のラップ。ヒップホップのサンプリング美学が日本の新しいスタンダードへ結晶した、忘れられない夜の一曲だ。",
+      createdAt: "2026-12-21T00:17:00.000Z",
     },
   ],
   edges: [
@@ -194,17 +323,17 @@ export const SAMPLE_DISC: LacquerDisc = {
       note: "",
     },
     {
-      id: "e8",
-      fromNodeId: "n4",
-      toNodeId: "n8",
+      id: "e6",
+      fromNodeId: "n3",
+      toNodeId: "n11",
       category: "structural",
       icon: "roots",
       note: "",
     },
     {
-      id: "e10",
-      fromNodeId: "n6",
-      toNodeId: "n9",
+      id: "e8",
+      fromNodeId: "n4",
+      toNodeId: "n8",
       category: "structural",
       icon: "roots",
       note: "",
@@ -230,6 +359,55 @@ export const SAMPLE_DISC: LacquerDisc = {
       id: "e11",
       fromNodeId: "n7",
       toNodeId: "n10",
+      category: "structural",
+      icon: "roots",
+      note: "",
+    },
+    {
+      id: "e12",
+      fromNodeId: "n13",
+      toNodeId: "n12",
+      category: "structural",
+      icon: "roots",
+      note: "",
+    },
+    // DISC 3 edges
+    {
+      id: "e13",
+      fromNodeId: "n14",
+      toNodeId: "n9",
+      category: "structural",
+      icon: "roots",
+      note: "",
+    },
+    {
+      id: "e14",
+      fromNodeId: "n14",
+      toNodeId: "n18",
+      category: "structural",
+      icon: "roots",
+      note: "",
+    },
+    {
+      id: "e15",
+      fromNodeId: "n9",
+      toNodeId: "n15",
+      category: "structural",
+      icon: "roots",
+      note: "",
+    },
+    {
+      id: "e16",
+      fromNodeId: "n9",
+      toNodeId: "n16",
+      category: "structural",
+      icon: "roots",
+      note: "",
+    },
+    {
+      id: "e17",
+      fromNodeId: "n16",
+      toNodeId: "n17",
       category: "structural",
       icon: "roots",
       note: "",

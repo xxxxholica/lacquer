@@ -48,6 +48,22 @@ export function getUsedDiscPlateIndices(
 }
 
 /**
+ * Return plate indices visible in DISC switchers: used plates only in read-only
+ * mode, plus the active empty plate while authoring.
+ */
+export function getVisibleDiscPlateIndices(
+  nodes: readonly Pick<TrackNode, "discIndex">[],
+  activePlateIndex: DiscPlateIndex,
+  readOnly: boolean
+): DiscPlateIndex[] {
+  const used = getUsedDiscPlateIndices(nodes);
+  if (readOnly) return used;
+  return DISC_PLATE_INDICES.filter(
+    (idx) => used.includes(idx) || idx === activePlateIndex
+  );
+}
+
+/**
  * Count how many disc plates (1..3) are active in this disc set.
  */
 export function getDiscPlateCount(

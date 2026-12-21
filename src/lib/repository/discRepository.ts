@@ -33,7 +33,7 @@ export function createDefaultStarterSavedDiscs(): StoredSavedDisc[] {
   }));
 }
 
-export const PROFILE_STORAGE_KEY = "lacquer:profile:v1";
+const PROFILE_STORAGE_KEY = "lacquer:profile:v1";
 export const CREATED_DISCS_STORAGE_KEY = "lacquer:created-discs:v1";
 export const SAVED_DISCS_STORAGE_KEY = "lacquer:saved-discs:v1";
 const LEGACY_V1_STORAGE_KEY = "lacquer:my-disc:v1";
@@ -87,7 +87,7 @@ function isDefaultLegacySample(rawParsed: unknown): boolean {
   );
 }
 
-export function hasSubstantiveDisc(disc: LacquerDisc | null): boolean {
+function hasSubstantiveDisc(disc: LacquerDisc | null): boolean {
   if (!disc) return false;
   return (
     disc.nodes.length > 0 ||
@@ -228,6 +228,7 @@ export interface DiscRepository {
   findCreatedDiscById(id: string): StoredCreatedDisc | null;
   saveCreatedDisc(id: string, disc: LacquerDisc): StoredCreatedDisc;
   deleteCreatedDisc(id: string): boolean;
+  restoreCreatedDisc(entry: StoredCreatedDisc, insertIndex?: number): boolean;
   createDraftDisc(id?: string): StoredCreatedDisc;
   listSavedDiscs(): StoredSavedDisc[];
   findSavedDiscById(id: string): StoredSavedDisc | null;
@@ -239,6 +240,7 @@ export interface DiscRepository {
   }): StoredSavedDisc;
   saveSampleDisc(disc: LacquerDisc): StoredSavedDisc;
   removeSavedDisc(id: string): boolean;
+  restoreSavedDisc(entry: StoredSavedDisc, insertIndex?: number): boolean;
   removeSavedDiscByPayload(encodedPayload: string): boolean;
   listCatalogEntries(): CatalogDiscEntry[];
   loadMyDisc(): LacquerDisc | null;
@@ -460,6 +462,39 @@ export class LocalStorageDiscRepository implements DiscRepository {
     return true;
   }
 
+  restoreCreatedDisc(entry: StoredCreatedDisc, insertIndex = 0): boolean {
+    if (!isValidLocalDiscId(entry.id.trim())) return false;
+    const validated = validateDiscObject(entry.disc);
+    if (!validated.success) return false;
+    const storage = this.getStorage();
+    if (!storage) return false;
+
+    const existing = this.ensureMigrated(storage).filter(
+      (item) => item.id !== entry.id
+    );
+    const clampedIndex = Math.max(0, Math.min(insertIndex, existing.length));
+    const restored: StoredCreatedDisc = {
+      id: entry.id.trim(),
+      disc: {
+        ...validated.data,
+        avatarUrl: sanitizeAvatarUrl(validated.data.avatarUrl),
+      },
+    };
+    const next = [...existing];
+    next.splice(clampedIndex, 0, restored);
+
+    try {
+      storage.setItem(
+        CREATED_DISCS_STORAGE_KEY,
+        JSON.stringify(next.slice(0, MAX_CREATED_DISCS))
+      );
+      this.notify();
+    } catch {
+      return false;
+    }
+    return true;
+  }
+
   createDraftDisc(id?: string): StoredCreatedDisc {
     const profile = this.loadProfile();
     const draftId =
@@ -606,6 +641,64 @@ export class LocalStorageDiscRepository implements DiscRepository {
 
     try {
       storage.setItem(SAVED_DISCS_STORAGE_KEY, JSON.stringify(next));
+      this.notify();
+    } catch {
+      return false;
+    }
+    return true;
+  }
+
+  restoreSavedDisc(entry: StoredSavedDisc, insertIndex = 0): boolean {
+    const safeId = entry.id.trim();
+    if (!isValidLocalDiscId(safeId)) return false;
+
+    const safePayload =
+      typeof entry.encodedPayload === "string" &&
+      isValidEncodedPayloadSyntax(entry.encodedPayload)
+        ? entry.encodedPayload
+        : undefined;
+    const safeSample =
+      typeof entry.sampleUsername === "string" &&
+      isValidHandle(entry.sampleUsername.trim())
+        ? entry.sampleUsername.trim()
+        : undefined;
+    if (!safePayload && !safeSample) return false;
+
+    const validated = validateDiscObject(entry.disc);
+    if (!validated.success) return false;
+    const storage = this.getStorage();
+    if (!storage) return false;
+
+    const existing = this.listSavedDiscs().filter(
+      (item) =>
+        item.id !== safeId &&
+        (!safePayload || item.encodedPayload !== safePayload) &&
+        (!safeSample ||
+          item.sampleUsername?.toLowerCase() !== safeSample.toLowerCase())
+    );
+    const clampedIndex = Math.max(0, Math.min(insertIndex, existing.length));
+    const safeSavedAt =
+      typeof entry.savedAt === "string" && entry.savedAt.trim()
+        ? entry.savedAt.trim().slice(0, 64)
+        : validated.data.updatedAt;
+    const restored: StoredSavedDisc = {
+      id: safeId,
+      savedAt: safeSavedAt,
+      ...(safePayload ? { encodedPayload: safePayload } : {}),
+      ...(safeSample ? { sampleUsername: safeSample } : {}),
+      disc: {
+        ...validated.data,
+        avatarUrl: sanitizeAvatarUrl(validated.data.avatarUrl),
+      },
+    };
+    const next = [...existing];
+    next.splice(clampedIndex, 0, restored);
+
+    try {
+      storage.setItem(
+        SAVED_DISCS_STORAGE_KEY,
+        JSON.stringify(next.slice(0, MAX_SAVED_DISCS))
+      );
       this.notify();
     } catch {
       return false;

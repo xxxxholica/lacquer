@@ -30,6 +30,7 @@ import { HeaderBar } from "@/components/layout/HeaderBar";
 import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import { markSkipDiscIntro, setActiveQrUsername } from "@/lib/discIntroState";
 import { formatDiscSpineCountLabel } from "@/lib/discPlates";
 import {
@@ -508,7 +509,10 @@ function ShareCdShowcase({
           sharedPayload ?? (await encodePortableDiscPayload(portableDisc));
         targetUrl = `${window.location.origin}${formatSharedDiscPath(encoded)}`;
       }
-      await navigator.clipboard.writeText(targetUrl);
+      const copied = await copyTextToClipboard(targetUrl);
+      if (!copied) {
+        throw new Error("Clipboard copy unavailable");
+      }
       setCopyState("copied");
       announceStatus("コピーしました");
     } catch {
@@ -552,7 +556,7 @@ function ShareCdShowcase({
       window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 5000);
 
       showTemporaryNotice(
-        "PNGを保存しました ・ トップから画像を開いて復元できます"
+        "PNGを保存しました ・ トップの「PNGを読み込む」から復元できます"
       );
     } catch (err) {
       showTemporaryNotice(
@@ -647,7 +651,7 @@ function ShareCdShowcase({
                 : "共有URLをコピー"
             }
             title={shortUrl ? `${shortUrl} ・ 90日間有効` : "共有URLをコピー"}
-            className={`w-full h-8 px-2.5 border shadow-[2px_2px_0px_#111111] inline-flex items-center justify-center gap-1.5 font-mono text-[10.5px] sm:text-[11px] font-bold tracking-wide whitespace-nowrap cursor-pointer transition-colors active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+            className={`w-full min-w-[96px] h-8 px-2.5 border shadow-[2px_2px_0px_#111111] inline-flex items-center justify-center gap-1.5 font-mono text-[10.5px] sm:text-[11px] font-bold tracking-wide whitespace-nowrap cursor-pointer transition-colors active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
               copyState === "error"
                 ? "border-[#DC2626] bg-white text-[#DC2626]"
                 : copyState === "copied"
@@ -894,11 +898,11 @@ function ShareCdShowcase({
                         </>
                       ) : (
                         <>
-                          <span className="font-mono text-[9px] font-bold tracking-wider text-[#111111]">
-                            SHORT URL OFFLINE
+                          <span className="text-[9.5px] font-bold tracking-wide text-[#111111]">
+                            QRはサーバー接続時に表示
                           </span>
                           <span className="text-[9px] leading-snug text-[#666666]">
-                            PNG保存から共有できます
+                            URLコピー・PNG保存で共有できます
                           </span>
                         </>
                       )}
@@ -975,7 +979,7 @@ function ShareCdShowcase({
           className="relative z-20 mt-4 sm:mt-5 [@media(max-height:480px)]:mt-1 max-w-full flex flex-col items-center cursor-auto"
         >
           {exportNotice ? (
-            <p className="px-2.5 py-1 bg-[#111111] text-white font-mono text-[10px] tracking-wider">
+            <p className="lacquer-chip-enter px-2.5 py-1 bg-[#111111] text-white font-mono text-[10px] tracking-wider">
               {exportNotice}
             </p>
           ) : (

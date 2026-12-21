@@ -199,7 +199,7 @@ export function YouTubePlayerBox({
   return (
     <div
       ref={hostRef}
-      className={`w-full h-full bg-[#111111] ${className}`}
+      className={`relative w-full h-full bg-[#111111] [&>iframe]:absolute [&>iframe]:inset-0 [&>iframe]:block [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:border-0 ${className}`}
       aria-label="YouTube 埋め込みプレイヤー"
     />
   );

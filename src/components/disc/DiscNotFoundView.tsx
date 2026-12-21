@@ -71,7 +71,7 @@ export function DiscNotFoundView({
             {description}
           </p>
 
-          <DiscImageImportTrigger variant="dropzone" />
+          <DiscImageImportTrigger />
 
           <div className="mt-5 flex flex-wrap gap-2">
             <Link

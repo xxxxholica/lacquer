@@ -34,7 +34,7 @@ import {
 } from "@/lib/repository/discRepository";
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
-import type { LacquerDisc } from "@/types/lacquer";
+import type { DiscPlateIndex, LacquerDisc } from "@/types/lacquer";
 
 const DISC_INTRO_DWELL_MS = 650;
 const DISC_INTRO_FADE_MS = 260;
@@ -79,6 +79,7 @@ export function DiscWorkspace({
   const loadDiscForView = useDiscStore((s) => s.loadDiscForView);
   const forkDiscAsMine = useDiscStore((s) => s.forkDiscAsMine);
   const selectNode = useDiscStore((s) => s.selectNode);
+  const setActivePlate = useDiscStore((s) => s.setActivePlate);
   const startNodePlayback = usePlayerStore((s) => s.startNodePlayback);
   const stopPlayback = usePlayerStore((s) => s.stopPlayback);
 
@@ -379,7 +380,8 @@ export function DiscWorkspace({
     sharedPayload,
   ]);
 
-  // Sync resolved disc into editor store (avoid clobbering in-progress edits on the same created disc)
+  // Sync resolved disc into editor store (avoid clobbering in-progress edits on the same created disc,
+  // and keep active plate/track when toggling save/unsave on the same read-only disc)
   useEffect(() => {
     if (!resolvedDisc) return;
     const current = useDiscStore.getState();
@@ -390,10 +392,21 @@ export function DiscWorkspace({
       current.activeDiscId === resolvedDiscId;
 
     if (!alreadyLoadedCreated) {
+      const sameReadOnlyDisc =
+        resolvedReadOnly &&
+        current.isReadOnly &&
+        current.disc.username.toLowerCase() ===
+          resolvedDisc.username.toLowerCase() &&
+        current.disc.nodes.length === resolvedDisc.nodes.length &&
+        current.disc.nodes.every(
+          (node, idx) => node.id === resolvedDisc.nodes[idx]?.id
+        );
+
       loadDiscForView(resolvedDisc, {
         readOnly: resolvedReadOnly,
         discId: resolvedDiscId,
         isDraft: resolvedIsDraft,
+        preservePosition: sameReadOnlyDisc,
       });
     }
   }, [resolvedDisc, resolvedReadOnly, resolvedDiscId, resolvedIsDraft, loadDiscForView]);
@@ -405,12 +418,20 @@ export function DiscWorkspace({
     };
   }, [stopPlayback]);
 
-  // Upgrade `/disc?new=1` to `/disc?id=<id>` once the user makes their first edit
+  // Upgrade `/disc?new=1` to `/disc?id=<id>` only after THIS draft has been saved
   useEffect(() => {
-    if (!isNewDraft || isReadOnly || isDraftUnsaved || !activeDiscId) return;
+    if (
+      !isNewDraft ||
+      isReadOnly ||
+      isDraftUnsaved ||
+      !activeDiscId ||
+      activeDiscId !== draftId
+    ) {
+      return;
+    }
     markSkipDiscIntro(activeDiscId);
     router.replace(formatCreatedDiscPath(activeDiscId), { scroll: false });
-  }, [isNewDraft, isReadOnly, isDraftUnsaved, activeDiscId, router]);
+  }, [isNewDraft, isReadOnly, isDraftUnsaved, activeDiscId, draftId, router]);
 
   const handleSelectTrack = useCallback(
     (nodeId: string) => {
@@ -455,6 +476,20 @@ export function DiscWorkspace({
       setSearchOpen(true);
     },
     [isReadOnly, selectNode]
+  );
+
+  const handleAddTrackFromProfile = useCallback(
+    (plateIndex: DiscPlateIndex) => {
+      if (isReadOnly) return;
+      if (useDiscStore.getState().activePlateIndex !== plateIndex) {
+        stopPlayback();
+        setActivePlate(plateIndex);
+      }
+      setProfileOpen(false);
+      setAddTargetParentId(null);
+      setSearchOpen(true);
+    },
+    [isReadOnly, setActivePlate, stopPlayback]
   );
 
   const handleOpenProfile = useCallback(() => {
@@ -679,6 +714,7 @@ export function DiscWorkspace({
               setProfileOpen(false);
               handleSelectTrack(nodeId);
             }}
+            onAddTrack={!isReadOnly ? handleAddTrackFromProfile : undefined}
             onForkDisc={isReadOnly ? handleForkDisc : undefined}
             onUsernameChanged={handleUsernameChanged}
           />

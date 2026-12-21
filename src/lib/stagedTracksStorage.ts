@@ -1,6 +1,7 @@
 import { MAX_DISC_GROOVES, MAX_NOTE_LENGTH } from "../constants/presets.ts";
 import { DISC_PLATE_INDICES } from "./discPlates.ts";
 import { isValidLocalDiscId } from "./handle.ts";
+import { PLACEHOLDER_YEAR } from "./trackYear.ts";
 import { isValidItunesTrackId, sanitizeHttpsUrl } from "./urlSafety.ts";
 import { YOUTUBE_ID_REGEX } from "./youtube.ts";
 import type {
@@ -87,7 +88,7 @@ function sanitizeStagedItem(raw: unknown): StagedTrackItem | null {
   const year =
     typeof cand.year === "string" && cand.year.trim()
       ? cand.year.trim().slice(0, 12)
-      : "----";
+      : PLACEHOLDER_YEAR;
   const artworkUrl =
     typeof cand.artworkUrl === "string"
       ? (sanitizeHttpsUrl(cand.artworkUrl) ?? "")

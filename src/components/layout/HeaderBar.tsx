@@ -154,7 +154,7 @@ export function HeaderBar({
               className={`w-7 h-7 aspect-square shrink-0 border border-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
                 isSaved
                   ? "bg-[#111111] text-white hover:bg-[#333333]"
-                  : "bg-white text-[#111111] hover:bg-[#111111] hover:text-white"
+                  : "bg-white text-[#111111] hover:bg-[#F0F0F0]"
               }`}
             >
               {isSaved ? (

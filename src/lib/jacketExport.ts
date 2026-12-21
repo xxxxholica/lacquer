@@ -16,7 +16,7 @@ import { encodeQrMatrix, QR_QUIET_ZONE } from "./qrSvg";
 import { isAvatarPresetValue, isSafeAvatarDataUrl, sanitizeHttpsUrl } from "./urlSafety";
 import { isYoutubeLetterboxedThumbnail } from "./youtube";
 
-export const JACKET_EXPORT_SIZE = 1200;
+const JACKET_EXPORT_SIZE = 1200;
 
 export interface JacketExportResult {
   blob: Blob;

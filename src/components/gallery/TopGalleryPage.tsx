@@ -12,9 +12,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  ArrowRight,
   Check,
+  Disc3,
   ImageUp,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   X,
@@ -32,7 +35,25 @@ import {
   MAX_SAVED_DISCS,
   subscribeToMyDiscStorage,
 } from "@/lib/repository/discRepository";
-import type { CatalogDiscEntry } from "@/types/lacquer";
+import type {
+  CatalogDiscEntry,
+  StoredCreatedDisc,
+  StoredSavedDisc,
+} from "@/types/lacquer";
+
+type DeletedShelfUndoState =
+  | {
+      kind: "created";
+      record: StoredCreatedDisc;
+      index: number;
+      username: string;
+    }
+  | {
+      kind: "saved";
+      record: StoredSavedDisc;
+      index: number;
+      username: string;
+    };
 
 const INITIAL_SAVED_ENTRIES: CatalogDiscEntry[] =
   createDefaultStarterSavedDiscs().map(
@@ -87,11 +108,58 @@ export function TopGalleryPage() {
   const [deleteShelf, setDeleteShelf] = useState<"created" | "saved" | null>(
     null
   );
+  const [undoDeleted, setUndoDeleted] = useState<DeletedShelfUndoState | null>(
+    null
+  );
   const [shelfStatusMessage, setShelfStatusMessage] = useState("");
   const [dropActive, setDropActive] = useState(false);
   const [dropError, setDropError] = useState<string | null>(null);
   const searchId = useId();
   const savedImportInputRef = useRef<HTMLInputElement | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleUndoToast = (nextUndo: DeletedShelfUndoState) => {
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+    }
+    setUndoDeleted(nextUndo);
+    undoTimerRef.current = window.setTimeout(() => {
+      undoTimerRef.current = null;
+      setUndoDeleted(null);
+    }, 6000);
+  };
+
+  const handleUndoDelete = () => {
+    if (!undoDeleted) return;
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    if (undoDeleted.kind === "created") {
+      localStorageDiscRepository.restoreCreatedDisc(
+        undoDeleted.record,
+        undoDeleted.index
+      );
+      setShelfStatusMessage(`@${undoDeleted.username} の原盤を元に戻しました`);
+    } else {
+      localStorageDiscRepository.restoreSavedDisc(
+        undoDeleted.record,
+        undoDeleted.index
+      );
+      setShelfStatusMessage(
+        `@${undoDeleted.username} の原盤をSAVEDに戻しました`
+      );
+    }
+    setUndoDeleted(null);
+  };
 
   const handleImportedImage = async (file: File | undefined) => {
     if (!file) return;
@@ -175,7 +243,18 @@ export function TopGalleryPage() {
 
   const handleDeleteEntry = (entry: CatalogDiscEntry) => {
     if (entry.kind === "created") {
+      const createdList = localStorageDiscRepository.listCreatedDiscs();
+      const originalIndex = createdList.findIndex((item) => item.id === entry.id);
+      const record = originalIndex >= 0 ? createdList[originalIndex] : null;
       localStorageDiscRepository.deleteCreatedDisc(entry.id);
+      if (record) {
+        scheduleUndoToast({
+          kind: "created",
+          record,
+          index: originalIndex,
+          username: entry.disc.username,
+        });
+      }
       if (filteredCreated.length <= 1) {
         setDeleteShelf(null);
       }
@@ -183,7 +262,18 @@ export function TopGalleryPage() {
       return;
     }
     if (entry.kind === "saved") {
+      const savedList = localStorageDiscRepository.listSavedDiscs();
+      const originalIndex = savedList.findIndex((item) => item.id === entry.id);
+      const record = originalIndex >= 0 ? savedList[originalIndex] : null;
       localStorageDiscRepository.removeSavedDisc(entry.id);
+      if (record) {
+        scheduleUndoToast({
+          kind: "saved",
+          record,
+          index: originalIndex,
+          username: entry.disc.username,
+        });
+      }
       if (filteredSaved.length <= 1) {
         setDeleteShelf(null);
       }
@@ -217,12 +307,12 @@ export function TopGalleryPage() {
       {dropActive ? (
         <div
           aria-live="polite"
-          className="fixed inset-0 z-50 bg-[#111111]/80 flex items-center justify-center p-6 pointer-events-none"
+          className="lacquer-backdrop-enter fixed inset-0 z-50 bg-[#111111]/80 backdrop-blur-[1.5px] flex items-center justify-center p-6 pointer-events-none"
         >
-          <div className="bg-white border-2 border-[#111111] shadow-[6px_6px_0px_#111111] px-8 py-6 text-center">
+          <div className="lacquer-palette-enter bg-white border-2 border-[#111111] shadow-[6px_6px_0px_#111111] px-8 py-6 text-center">
             <ImageUp className="w-8 h-8 mx-auto text-[#111111]" aria-hidden="true" />
             <p className="mt-2 font-mono text-sm font-bold tracking-wider text-[#111111]">
-              ジャケット画像をドロップして開く
+              PNGカードをドロップして読み込む
             </p>
           </div>
         </div>
@@ -296,11 +386,11 @@ export function TopGalleryPage() {
                 <button
                   type="button"
                   onClick={() => savedImportInputRef.current?.click()}
-                  title="ジャケット画像を開く"
+                  title="LACQUERで保存したPNGカードからCDを読み込む"
                   className="w-full h-10 px-4 border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-bold tracking-wider inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
                 >
                   <ImageUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>画像を開く</span>
+                  <span>PNGを読み込む</span>
                 </button>
               </div>
 
@@ -323,7 +413,7 @@ export function TopGalleryPage() {
                     autoCorrect="off"
                     autoCapitalize="none"
                     spellCheck={false}
-                    className="w-full h-10 pl-8 pr-8 border border-[#111111] bg-white text-xs placeholder:text-[#767676]"
+                    className="w-full h-10 pl-8 pr-8 border border-[#111111] bg-white text-xs placeholder:text-[#767676] appearance-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
                   />
                   {query ? (
                     <button
@@ -380,8 +470,8 @@ export function TopGalleryPage() {
             {/* Shelf 1: CREATED */}
             {!isSearching || filteredCreated.length > 0 ? (
               <section>
-                <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-8 sm:pb-10">
-                  <div className="flex items-center justify-between gap-3 mb-4">
+                <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-6 sm:pb-8">
+                  <div className="flex items-center justify-between gap-3 mb-3.5">
                     <h2 className="font-mono text-xs font-bold tracking-widest text-[#111111] uppercase">
                       CREATED
                     </h2>
@@ -439,35 +529,62 @@ export function TopGalleryPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-x-5 lg:gap-x-7 gap-y-6 lg:gap-y-8">
-                    {filteredCreated.map((entry, index) => (
-                      <CdJewelCaseCard
-                        key={`created_${entry.id}`}
-                        entry={entry}
-                        priority={index < 2}
-                        deleteMode={isDeletingCreated}
-                        onDelete={handleDeleteEntry}
+                  {filteredCreated.length === 0 && !isSearching ? (
+                    <Link
+                      href={formatNewDiscPath()}
+                      className="group w-full border border-dashed border-[#999999] hover:border-solid hover:border-[#111111] bg-white/80 hover:bg-white hover:shadow-[3px_3px_0px_#111111] px-4 py-3.5 flex items-center justify-between gap-3 transition-[border-color,background-color,box-shadow] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className="w-9 h-9 shrink-0 border border-[#CCCCCC] group-hover:border-[#111111] bg-[#FAFAFA] flex items-center justify-center text-[#666666] group-hover:text-[#111111] transition-colors"
+                        >
+                          <Disc3 className="w-4 h-4" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-bold text-[#111111]">
+                            まだ自分のCDがありません
+                          </span>
+                          <span className="block text-[11px] text-[#666666] mt-0.5 truncate">
+                            好きな曲を選んで最初の1枚を作成する
+                          </span>
+                        </span>
+                      </span>
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="w-4 h-4 shrink-0 text-[#666666] group-hover:text-[#111111] group-hover:translate-x-0.5 transition-all"
                       />
-                    ))}
+                    </Link>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-x-5 lg:gap-x-7 gap-y-6 lg:gap-y-8">
+                      {filteredCreated.map((entry, index) => (
+                        <CdJewelCaseCard
+                          key={`created_${entry.id}`}
+                          entry={entry}
+                          priority={index < 2}
+                          deleteMode={isDeletingCreated}
+                          onDelete={handleDeleteEntry}
+                        />
+                      ))}
 
-                    {createdEmptySlots.map((slotNumber, idx) => (
-                      <EmptyDiscSlotCard
-                        key={`created-empty-${slotNumber}`}
-                        slotNumber={slotNumber}
-                        showOnMobile={filteredCreated.length === 0 && idx === 0}
-                        href={
-                          canCreateMore && !isDeletingCreated
-                            ? formatNewDiscPath()
-                            : undefined
-                        }
-                        actionLabel={
-                          canCreateMore && !isDeletingCreated
-                            ? createActionLabel
-                            : undefined
-                        }
-                      />
-                    ))}
-                  </div>
+                      {createdEmptySlots.map((slotNumber) => (
+                        <EmptyDiscSlotCard
+                          key={`created-empty-${slotNumber}`}
+                          slotNumber={slotNumber}
+                          href={
+                            canCreateMore && !isDeletingCreated
+                              ? formatNewDiscPath()
+                              : undefined
+                          }
+                          actionLabel={
+                            canCreateMore && !isDeletingCreated
+                              ? createActionLabel
+                              : undefined
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
               </section>
             ) : null}
@@ -477,9 +594,17 @@ export function TopGalleryPage() {
               <section>
                 <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-10 sm:pb-12">
                   <div className="flex items-center justify-between gap-3 mb-4">
-                    <h2 className="font-mono text-xs font-bold tracking-widest text-[#111111] uppercase">
-                      SAVED
-                    </h2>
+                    <div className="flex items-baseline gap-2 min-w-0">
+                      <h2 className="font-mono text-xs font-bold tracking-widest text-[#111111] uppercase">
+                        SAVED
+                      </h2>
+                      {savedEntries.length > 0 &&
+                      savedEntries.every((entry) => entry.isCurated) ? (
+                        <span className="font-mono text-[10px] tracking-wider text-[#767676] uppercase">
+                          SAMPLE
+                        </span>
+                      ) : null}
+                    </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {isDeletingSaved ? (
                         <span className="text-[11px] font-bold text-[#DC2626] mr-1">
@@ -490,8 +615,8 @@ export function TopGalleryPage() {
                         <button
                           type="button"
                           onClick={() => savedImportInputRef.current?.click()}
-                          aria-label="SAVEDへ画像を開く"
-                          title="画像を開く"
+                          aria-label="SAVEDへPNGを読み込む"
+                          title="PNGを読み込む"
                           className={SHELF_ICON_PRIMARY_CLASS}
                         >
                           <ImageUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -558,7 +683,7 @@ export function TopGalleryPage() {
                         }
                         actionLabel={
                           canSaveMore && !isDeletingSaved
-                            ? "画像を開く"
+                            ? "PNGを読み込む"
                             : undefined
                         }
                       />
@@ -570,6 +695,52 @@ export function TopGalleryPage() {
           </>
         )}
       </main>
+
+      {/* Floating Bottom Controls: Delete-Mode Done Pill & Undo Delete Toast */}
+      {isDeletingCreated || isDeletingSaved || undoDeleted ? (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[min(calc(100vw-1.5rem),28rem)] flex flex-col items-center gap-2 pointer-events-none pb-[env(safe-area-inset-bottom)]">
+          {undoDeleted ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="lacquer-chip-enter pointer-events-auto w-full bg-[#111111] text-white border border-[#111111] shadow-[4px_4px_0px_rgba(17,24,39,0.28)] px-3.5 py-2 flex items-center justify-between gap-2.5"
+            >
+              <span className="text-xs font-medium truncate min-w-0">
+                @{undoDeleted.username} を削除しました
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleUndoDelete}
+                  className="h-7 px-2.5 border border-white/80 bg-white text-[#111111] hover:bg-[#EFEFEF] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>元に戻す</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUndoDeleted(null)}
+                  aria-label="通知を閉じる"
+                  className="w-6 h-6 inline-flex items-center justify-center text-white/75 hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {isDeletingCreated || isDeletingSaved ? (
+            <button
+              type="button"
+              onClick={() => setDeleteShelf(null)}
+              className="lacquer-chip-enter pointer-events-auto h-9 px-4 border-2 border-[#111111] bg-white hover:bg-[#111111] text-[#111111] hover:text-white shadow-[3px_3px_0px_#111111] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>削除モードを終了</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

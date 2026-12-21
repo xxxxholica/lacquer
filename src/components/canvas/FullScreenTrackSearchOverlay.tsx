@@ -14,8 +14,10 @@ import {
 } from "lucide-react";
 import { TrackArtwork } from "@/components/ui/TrackArtwork";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
+import { useAnimatedPresence } from "@/hooks/useAnimatedPresence";
 import { fetchYoutubeTrack, searchItunesTracks } from "@/lib/catalogClient";
 import type { StagedTrackItem } from "@/lib/stagedTracksStorage";
+import { formatDisplayYear } from "@/lib/trackYear";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { getYoutubeSquareCropClass, isYouTubeUrlInput } from "@/lib/youtube";
 import { usePlayerStore } from "@/store/usePlayerStore";
@@ -26,7 +28,7 @@ import type {
 } from "@/types/lacquer";
 
 const RESULT_PLACEHOLDER_INDICES = [0, 1, 2, 3] as const;
-const ITUNES_DEBOUNCE_MS = 420;
+const ITUNES_DEBOUNCE_MS = 650;
 const YOUTUBE_DEBOUNCE_MS = 180;
 
 interface FullScreenTrackSearchOverlayProps {
@@ -52,10 +54,14 @@ function CommandTrackSearchBody({
   onAddTrack,
   onRemoveStagedTrack,
   onClose,
-}: Omit<FullScreenTrackSearchOverlayProps, "open">) {
+  isExiting,
+}: Omit<FullScreenTrackSearchOverlayProps, "open"> & {
+  isExiting: boolean;
+}) {
   const pauseMainPlayback = usePlayerStore((s) => s.pausePlayback);
 
   const [searchTerm, setSearchTerm] = useState("");
+  const [isComposing, setIsComposing] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchNotice, setSearchNotice] = useState<string | null>(null);
@@ -65,6 +71,7 @@ function CommandTrackSearchBody({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const resultsScrollRef = useRef<HTMLDivElement | null>(null);
   const searchSeqRef = useRef(0);
+  const searchAbortRef = useRef<AbortController | null>(null);
   const lastQueriedRef = useRef("");
   const debounceTimerRef = useRef<number | null>(null);
   const auditionAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -80,10 +87,16 @@ function CommandTrackSearchBody({
     }
   };
 
+  const abortActiveSearch = () => {
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
+  };
+
   useEffect(() => {
     const audioEl = auditionAudioRef.current;
     return () => {
       clearDebounceTimer();
+      abortActiveSearch();
       if (audioEl) {
         audioEl.pause();
         audioEl.removeAttribute("src");
@@ -92,6 +105,15 @@ function CommandTrackSearchBody({
   }, []);
 
   useEffect(() => {
+    if (isExiting) {
+      clearDebounceTimer();
+      abortActiveSearch();
+      auditionAudioRef.current?.pause();
+    }
+  }, [isExiting]);
+
+  useEffect(() => {
+    if (isExiting) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         onClose();
@@ -99,7 +121,7 @@ function CommandTrackSearchBody({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [isExiting, onClose]);
 
   const visibleCandidates = useMemo(
     () =>
@@ -174,6 +196,10 @@ function CommandTrackSearchBody({
     const term = rawTerm.trim();
     if (!term) return;
 
+    abortActiveSearch();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+
     lastQueriedRef.current = term;
     const seq = searchSeqRef.current + 1;
     searchSeqRef.current = seq;
@@ -186,7 +212,9 @@ function CommandTrackSearchBody({
       setSearchError(null);
       setSearchNotice(null);
       try {
-        const candidate = await fetchYoutubeTrack(term);
+        const candidate = await fetchYoutubeTrack(term, {
+          signal: controller.signal,
+        });
         if (searchSeqRef.current !== seq) return;
         const sourceKey = `${candidate.sourceType}:${candidate.sourceId}`;
         if (existingSourceKeys.has(sourceKey)) {
@@ -197,7 +225,12 @@ function CommandTrackSearchBody({
         setCandidates([candidate]);
         setSearchResultKey((k) => k + 1);
       } catch (err) {
-        if (searchSeqRef.current !== seq) return;
+        if (
+          searchSeqRef.current !== seq ||
+          (err instanceof DOMException && err.name === "AbortError")
+        ) {
+          return;
+        }
         setSearchError(
           err instanceof Error ? err.message : "動画情報の取得に失敗しました。"
         );
@@ -214,7 +247,7 @@ function CommandTrackSearchBody({
     setSearchError(null);
     setSearchNotice(null);
     try {
-      const results = await searchItunesTracks(term);
+      const results = await searchItunesTracks(term, controller.signal);
       if (searchSeqRef.current !== seq) return;
       setCandidates(results);
       setSearchResultKey((k) => k + 1);
@@ -222,7 +255,12 @@ function CommandTrackSearchBody({
         setSearchError("該当する楽曲が見つかりませんでした。");
       }
     } catch (err) {
-      if (searchSeqRef.current !== seq) return;
+      if (
+        searchSeqRef.current !== seq ||
+        (err instanceof DOMException && err.name === "AbortError")
+      ) {
+        return;
+      }
       setSearchError(
         err instanceof Error ? err.message : "検索に失敗しました。"
       );
@@ -239,10 +277,10 @@ function CommandTrackSearchBody({
     latestRunSearchRef.current = runTrackSearch;
   });
 
-  // Auto-search shortly after the user pauses typing (or pastes a YouTube URL)
+  // Auto-search shortly after the user pauses typing (skipping IME composition)
   useEffect(() => {
     clearDebounceTimer();
-    if (atTrackLimit) return;
+    if (atTrackLimit || isComposing || isExiting) return;
     const trimmed = searchTerm.trim();
     if (!trimmed || trimmed === lastQueriedRef.current) return;
 
@@ -258,13 +296,14 @@ function CommandTrackSearchBody({
     return () => {
       clearDebounceTimer();
     };
-  }, [searchTerm, atTrackLimit]);
+  }, [searchTerm, atTrackLimit, isComposing, isExiting]);
 
   const handleInputChange = (nextValue: string) => {
     setSearchTerm(nextValue);
     if (searchNotice) setSearchNotice(null);
     if (!nextValue.trim()) {
       clearDebounceTimer();
+      abortActiveSearch();
       searchSeqRef.current += 1;
       lastQueriedRef.current = "";
       setSearchLoading(false);
@@ -317,12 +356,18 @@ function CommandTrackSearchBody({
       role="dialog"
       aria-modal="true"
       aria-label={`DISC ${plateIndex + 1} 楽曲検索`}
+      aria-hidden={isExiting ? true : undefined}
+      inert={isExiting}
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) {
+        if (!isExiting && e.target === e.currentTarget) {
           onClose();
         }
       }}
-      className="lacquer-backdrop-enter fixed inset-0 z-50 bg-[#111111]/40 backdrop-blur-[1.5px] flex items-start justify-center px-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pt-[10vh] sm:pb-8"
+      className={`${
+        isExiting
+          ? "lacquer-backdrop-exit pointer-events-none"
+          : "lacquer-backdrop-enter"
+      } fixed inset-0 z-50 bg-[#111111]/40 backdrop-blur-[1.5px] flex items-start justify-center px-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pt-[10vh] sm:pb-8`}
     >
       <audio
         ref={auditionAudioRef}
@@ -331,7 +376,11 @@ function CommandTrackSearchBody({
       />
 
       {/* Spotlight / Command Palette Card */}
-      <div className="lacquer-palette-enter w-full max-w-xl bg-white border-2 border-[#111111] shadow-[6px_6px_0px_#111111] flex flex-col max-h-[calc(100dvh-1.5rem)] sm:max-h-[78dvh] overflow-hidden">
+      <div
+        className={`${
+          isExiting ? "lacquer-palette-exit" : "lacquer-palette-enter"
+        } w-full max-w-xl bg-white border-2 border-[#111111] shadow-[6px_6px_0px_#111111] flex flex-col max-h-[calc(100dvh-1.5rem)] sm:max-h-[78dvh] overflow-hidden`}
+      >
         {/* Optional NEXT Context Strip (only when branching directly from a specific track) */}
         {targetParentNode ? (
           <div className="shrink-0 h-8 px-3 border-b border-[#E5E5E5] bg-[#FAFAFA] flex items-center justify-between gap-2">
@@ -382,6 +431,11 @@ function CommandTrackSearchBody({
             spellCheck={false}
             enterKeyHint="search"
             value={atTrackLimit ? "" : searchTerm}
+            onCompositionStart={() => {
+              clearDebounceTimer();
+              setIsComposing(true);
+            }}
+            onCompositionEnd={() => setIsComposing(false)}
             onChange={(e) => handleInputChange(e.target.value)}
             placeholder={
               atTrackLimit
@@ -483,9 +537,7 @@ function CommandTrackSearchBody({
                   const metaSuffix =
                     cand.sourceType === "youtube"
                       ? "YouTube"
-                      : cand.year && cand.year !== "----"
-                        ? cand.year
-                        : "";
+                      : formatDisplayYear(cand.year);
 
                   return (
                     <li
@@ -621,6 +673,10 @@ function CommandTrackSearchBody({
 export function FullScreenTrackSearchOverlay(
   props: FullScreenTrackSearchOverlayProps
 ) {
-  if (!props.open || typeof document === "undefined") return null;
-  return createPortal(<CommandTrackSearchBody {...props} />, document.body);
+  const { rendered, isExiting } = useAnimatedPresence(props.open, 140);
+  if (!rendered || typeof document === "undefined") return null;
+  return createPortal(
+    <CommandTrackSearchBody {...props} isExiting={isExiting} />,
+    document.body
+  );
 }

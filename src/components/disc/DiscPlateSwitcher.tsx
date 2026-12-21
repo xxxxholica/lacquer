@@ -5,7 +5,7 @@ import {
   DISC_PLATE_INDICES,
   getNodesForPlate,
   getPlateOriginTrack,
-  getUsedDiscPlateIndices,
+  getVisibleDiscPlateIndices,
 } from "@/lib/discPlates";
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
@@ -36,9 +36,10 @@ export function DiscPlateSwitcher({
     setActivePlate(plateIndex);
   };
 
-  const usedPlates = getUsedDiscPlateIndices(nodes);
-  const visiblePlates = DISC_PLATE_INDICES.filter(
-    (idx) => usedPlates.includes(idx) || idx === activePlateIndex
+  const visiblePlates = getVisibleDiscPlateIndices(
+    nodes,
+    activePlateIndex,
+    readOnly
   );
 
   // Next empty disc slot the author can open (up to 3 discs)

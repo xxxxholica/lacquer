@@ -1,17 +1,149 @@
 import type { LacquerEdge, TrackNode } from "@/types/lacquer";
 
-export const MINI_NODE_WIDTH = 136;
-export const MINI_NODE_HEIGHT = 44;
-export const MINI_ROOT_SLOT_WIDTH = MINI_NODE_WIDTH;
-export const MINI_ROOT_SLOT_HEIGHT = MINI_NODE_HEIGHT;
+const MINI_NODE_WIDTH = 136;
+const MINI_NODE_HEIGHT = 44;
 
 const CONNECT_SLOT_PREFIX = "__lacquer_connect_slot__:";
 const CONNECT_EDGE_PREFIX = "__lacquer_connect_edge__:";
 
 const COL_GAP = 20;
 const ROW_GAP = 46;
-const CANVAS_PAD_X = 20;
-const CANVAS_PAD_Y = 24;
+const CANVAS_PAD_X = 12;
+const CANVAS_PAD_Y = 20;
+const CORRIDOR_TOP_CLEARANCE = 10;
+const CORRIDOR_BOTTOM_CLEARANCE = 14;
+const CORRIDOR_LANE_PITCH = 12;
+const STRAIGHT_EPSILON = 1.5;
+const INTERVAL_EPSILON = 1.0;
+
+interface ParentBusGroup {
+  parentId: string;
+  startX: number;
+  childXs: number[];
+  minX: number;
+  maxX: number;
+  hasHorizontal: boolean;
+}
+
+/**
+ * Assign non-crossing horizontal corridor lanes to parent bus groups between
+ * adjacent layers. For any monotone single-parent tree, the vertical-stem and
+ * drop-line avoidance constraints form a DAG, guaranteeing zero edge crossings
+ * and zero overlapping horizontal segments without widening the layout.
+ */
+function assignCorridorLanes(groups: ParentBusGroup[]): {
+  laneByParent: Map<string, number>;
+  laneCount: number;
+} {
+  const horizontalGroups = groups.filter((g) => g.hasHorizontal);
+  const laneByParent = new Map<string, number>();
+
+  if (horizontalGroups.length === 0) {
+    return { laneByParent, laneCount: 0 };
+  }
+  if (horizontalGroups.length === 1) {
+    laneByParent.set(horizontalGroups[0].parentId, 0);
+    return { laneByParent, laneCount: 1 };
+  }
+
+  const adj = new Map<string, Set<string>>(
+    horizontalGroups.map((g) => [g.parentId, new Set<string>()])
+  );
+  const inDeg = new Map<string, number>(
+    horizontalGroups.map((g) => [g.parentId, 0])
+  );
+
+  const addOrder = (aboveId: string, belowId: string) => {
+    if (aboveId === belowId) return;
+    const set = adj.get(aboveId);
+    if (!set || set.has(belowId)) return;
+    set.add(belowId);
+    inDeg.set(belowId, (inDeg.get(belowId) ?? 0) + 1);
+  };
+
+  for (let i = 0; i < horizontalGroups.length; i += 1) {
+    for (let j = i + 1; j < horizontalGroups.length; j += 1) {
+      const a = horizontalGroups[i];
+      const b = horizontalGroups[j];
+
+      const aStemInB =
+        a.startX >= b.minX - INTERVAL_EPSILON &&
+        a.startX <= b.maxX + INTERVAL_EPSILON;
+      const bStemInA =
+        b.startX >= a.minX - INTERVAL_EPSILON &&
+        b.startX <= a.maxX + INTERVAL_EPSILON;
+
+      const bDropInA = b.childXs.some(
+        (cx) =>
+          cx >= a.minX - INTERVAL_EPSILON && cx <= a.maxX + INTERVAL_EPSILON
+      );
+      const aDropInB = a.childXs.some(
+        (cx) =>
+          cx >= b.minX - INTERVAL_EPSILON && cx <= b.maxX + INTERVAL_EPSILON
+      );
+
+      const aAboveB = aStemInB || bDropInA;
+      const bAboveA = bStemInA || aDropInB;
+
+      if (aAboveB && !bAboveA) {
+        addOrder(a.parentId, b.parentId);
+      } else if (bAboveA && !aAboveB) {
+        addOrder(b.parentId, a.parentId);
+      } else {
+        // Fallback for legacy multi-parent DAGs where two horizontal spans overlap
+        const spansOverlap =
+          Math.max(a.minX, b.minX) <=
+          Math.min(a.maxX, b.maxX) + INTERVAL_EPSILON;
+        if (spansOverlap) {
+          if (a.startX <= b.startX) {
+            addOrder(a.parentId, b.parentId);
+          } else {
+            addOrder(b.parentId, a.parentId);
+          }
+        }
+      }
+    }
+  }
+
+  // Kahn longest-path topological lane assignment
+  const queue: string[] = [];
+  for (const g of horizontalGroups) {
+    if ((inDeg.get(g.parentId) ?? 0) === 0) {
+      queue.push(g.parentId);
+      laneByParent.set(g.parentId, 0);
+    }
+  }
+
+  let cursor = 0;
+  let maxLane = 0;
+  while (cursor < queue.length) {
+    const u = queue[cursor++];
+    const uLane = laneByParent.get(u) ?? 0;
+    if (uLane > maxLane) maxLane = uLane;
+    for (const v of adj.get(u) ?? []) {
+      const nextLane = Math.max(laneByParent.get(v) ?? 0, uLane + 1);
+      laneByParent.set(v, nextLane);
+      const nextDeg = (inDeg.get(v) ?? 1) - 1;
+      inDeg.set(v, nextDeg);
+      if (nextDeg === 0) {
+        queue.push(v);
+      }
+    }
+  }
+
+  // Safety fallback if a legacy multi-parent DAG creates a constraint cycle
+  for (const g of horizontalGroups) {
+    if (!laneByParent.has(g.parentId)) {
+      maxLane += 1;
+      laneByParent.set(g.parentId, maxLane);
+    } else {
+      const assigned = laneByParent.get(g.parentId) ?? 0;
+      if (assigned > maxLane) maxLane = assigned;
+    }
+  }
+
+  return { laneByParent, laneCount: maxLane + 1 };
+}
 
 export interface MiniGraphNodeLayout {
   id: string;
@@ -67,6 +199,8 @@ export interface MiniGraphLayoutOptions {
   rootSlotHeight?: number;
   colGap?: number;
   rowGap?: number;
+  padX?: number;
+  padY?: number;
 }
 
 /**
@@ -86,6 +220,8 @@ export function computeMiniGraphLayout(
   const rootSlotHeight = options?.rootSlotHeight ?? nodeHeight;
   const colGap = options?.colGap ?? COL_GAP;
   const rowGap = options?.rowGap ?? ROW_GAP;
+  const padX = options?.padX ?? CANVAS_PAD_X;
+  const padY = options?.padY ?? CANVAS_PAD_Y;
 
   if (placedNodes.length === 0) {
     return {
@@ -230,16 +366,16 @@ export function computeMiniGraphLayout(
     if (w > maxRowWidth) maxRowWidth = w;
   }
 
-  const totalWidth = Math.max(320, maxRowWidth + CANVAS_PAD_X * 2);
+  const totalWidth = maxRowWidth + padX * 2;
   const centerX = totalWidth / 2;
 
   const nodeLayoutMap = new Map<string, MiniGraphNodeLayout>();
   const layoutNodes: MiniGraphNodeLayout[] = [];
   let rootSlot: MiniGraphRootSlotLayout | null = null;
 
+  // Assign X coordinates first (Y coordinates depend on dynamic corridor lane counts)
   for (let layer = 0; layer <= maxLayer; layer += 1) {
     const ids = layers.get(layer) ?? [];
-    const y = CANVAS_PAD_Y + layer * (nodeHeight + rowGap);
 
     if (layer === 0) {
       const startX = centerX - layer0Width / 2;
@@ -248,7 +384,7 @@ export function computeMiniGraphLayout(
         const item: MiniGraphNodeLayout = {
           id,
           x,
-          y,
+          y: padY,
           width: nodeWidth,
           height: nodeHeight,
           layer: 0,
@@ -263,7 +399,7 @@ export function computeMiniGraphLayout(
             startX +
             ids.length * nodeWidth +
             (ids.length > 0 ? ids.length * colGap : 0),
-          y,
+          y: padY,
           width: rootSlotWidth,
           height: rootSlotHeight,
         };
@@ -277,7 +413,7 @@ export function computeMiniGraphLayout(
         const item: MiniGraphNodeLayout = {
           id,
           x,
-          y,
+          y: padY,
           width: nodeWidth,
           height: nodeHeight,
           layer,
@@ -289,31 +425,17 @@ export function computeMiniGraphLayout(
     }
   }
 
-  // Spread outgoing / incoming attachment points across card bottom/top edges
-  const outgoingOrder = new Map<string, string[]>();
+  // Spread incoming arrows only for legacy multi-parent nodes; single-parent
+  // trees always connect cleanly to the top center of each card.
   const incomingOrder = new Map<string, string[]>();
   for (const edge of validEdges) {
-    const outList = outgoingOrder.get(edge.fromNodeId) ?? [];
-    outList.push(edge.id);
-    outgoingOrder.set(edge.fromNodeId, outList);
-
     const inList = incomingOrder.get(edge.toNodeId) ?? [];
     inList.push(edge.id);
     incomingOrder.set(edge.toNodeId, inList);
   }
 
-  for (const [nodeId, edgeIds] of outgoingOrder) {
-    edgeIds.sort((aId, bId) => {
-      const aEdge = validEdges.find((e) => e.id === aId);
-      const bEdge = validEdges.find((e) => e.id === bId);
-      const ax = aEdge ? (nodeLayoutMap.get(aEdge.toNodeId)?.x ?? 0) : 0;
-      const bx = bEdge ? (nodeLayoutMap.get(bEdge.toNodeId)?.x ?? 0) : 0;
-      return ax - bx;
-    });
-    outgoingOrder.set(nodeId, edgeIds);
-  }
-
   for (const [nodeId, edgeIds] of incomingOrder) {
+    if (edgeIds.length <= 1) continue;
     edgeIds.sort((aId, bId) => {
       const aEdge = validEdges.find((e) => e.id === aId);
       const bEdge = validEdges.find((e) => e.id === bId);
@@ -324,8 +446,84 @@ export function computeMiniGraphLayout(
     incomingOrder.set(nodeId, edgeIds);
   }
 
-  // Track horizontal corridor lanes per source layer to avoid overlapping lines
-  const corridorCounts = new Map<number, number>();
+  const getEdgeEndX = (edge: { id: string; toNodeId: string }): number => {
+    const to = nodeLayoutMap.get(edge.toNodeId);
+    if (!to) return 0;
+    const inList = incomingOrder.get(edge.toNodeId) ?? [edge.id];
+    if (inList.length <= 1) {
+      return to.x + to.width / 2;
+    }
+    const inIdx = Math.max(0, inList.indexOf(edge.id));
+    const inSpread = Math.min(28, (to.width - 28) / inList.length);
+    return to.x + to.width / 2 + (inIdx - (inList.length - 1) / 2) * inSpread;
+  };
+
+  // Group adjacent-layer edges by parent so sibling branches share a clean
+  // central trunk and distinct parents receive non-crossing corridor lanes.
+  const groupsByLayer = new Map<number, Map<string, ParentBusGroup>>();
+  for (const edge of validEdges) {
+    const from = nodeLayoutMap.get(edge.fromNodeId);
+    const to = nodeLayoutMap.get(edge.toNodeId);
+    if (!from || !to || to.layer !== from.layer + 1) continue;
+
+    const startX = from.x + from.width / 2;
+    const endX = getEdgeEndX(edge);
+
+    let layerGroups = groupsByLayer.get(from.layer);
+    if (!layerGroups) {
+      layerGroups = new Map<string, ParentBusGroup>();
+      groupsByLayer.set(from.layer, layerGroups);
+    }
+
+    const existing = layerGroups.get(edge.fromNodeId);
+    if (existing) {
+      existing.childXs.push(endX);
+      existing.minX = Math.min(existing.minX, endX);
+      existing.maxX = Math.max(existing.maxX, endX);
+      existing.hasHorizontal =
+        existing.maxX - existing.minX >= STRAIGHT_EPSILON;
+    } else {
+      const minX = Math.min(startX, endX);
+      const maxX = Math.max(startX, endX);
+      layerGroups.set(edge.fromNodeId, {
+        parentId: edge.fromNodeId,
+        startX,
+        childXs: [endX],
+        minX,
+        maxX,
+        hasHorizontal: maxX - minX >= STRAIGHT_EPSILON,
+      });
+    }
+  }
+
+  const corridorByLayer = new Map<
+    number,
+    { laneByParent: Map<string, number>; laneCount: number; gap: number }
+  >();
+  const layerY: number[] = new Array(maxLayer + 1).fill(padY);
+
+  for (let layer = 0; layer < maxLayer; layer += 1) {
+    const layerGroups = Array.from(groupsByLayer.get(layer)?.values() ?? []);
+    const { laneByParent, laneCount } = assignCorridorLanes(layerGroups);
+    const minCorridorGap =
+      laneCount <= 1
+        ? rowGap
+        : CORRIDOR_TOP_CLEARANCE +
+          (laneCount - 1) * CORRIDOR_LANE_PITCH +
+          CORRIDOR_BOTTOM_CLEARANCE;
+    const gap = Math.max(rowGap, minCorridorGap);
+    corridorByLayer.set(layer, { laneByParent, laneCount, gap });
+    layerY[layer + 1] = layerY[layer] + nodeHeight + gap;
+  }
+
+  // Apply finalized Y coordinates to every node and the optional root slot
+  for (const node of layoutNodes) {
+    node.y = layerY[node.layer] ?? padY;
+  }
+  if (rootSlot) {
+    rootSlot.y = layerY[0] ?? padY;
+  }
+
   const layoutEdges: MiniGraphEdgeLayout[] = [];
 
   for (const edge of validEdges) {
@@ -333,35 +531,40 @@ export function computeMiniGraphLayout(
     const to = nodeLayoutMap.get(edge.toNodeId);
     if (!from || !to) continue;
 
-    const outList = outgoingOrder.get(edge.fromNodeId) ?? [edge.id];
-    const outIdx = Math.max(0, outList.indexOf(edge.id));
-    const outSpread = Math.min(28, (from.width - 28) / Math.max(1, outList.length));
-    const startX =
-      from.x +
-      from.width / 2 +
-      (outIdx - (outList.length - 1) / 2) * outSpread;
+    const startX = from.x + from.width / 2;
     const startY = from.y + from.height;
-
-    const inList = incomingOrder.get(edge.toNodeId) ?? [edge.id];
-    const inIdx = Math.max(0, inList.indexOf(edge.id));
-    const inSpread = Math.min(28, (to.width - 28) / Math.max(1, inList.length));
-    const endX =
-      to.x + to.width / 2 + (inIdx - (inList.length - 1) / 2) * inSpread;
+    const endX = getEdgeEndX(edge);
     const endY = to.y;
 
-    const laneIdx = corridorCounts.get(from.layer) ?? 0;
-    corridorCounts.set(from.layer, laneIdx + 1);
-    const laneOffset = ((laneIdx % 3) - 1) * 5;
+    const isStraight = Math.abs(startX - endX) < STRAIGHT_EPSILON;
+    let midY: number;
 
-    const isStraight = Math.abs(startX - endX) < 1.5;
-    const baseMidY =
-      to.layer === from.layer + 1
-        ? startY + (endY - startY) * 0.5 + laneOffset
-        : startY + rowGap * 0.5 + laneOffset;
+    if (to.layer === from.layer + 1) {
+      const corridor = corridorByLayer.get(from.layer);
+      const gap = corridor?.gap ?? rowGap;
+      const laneCount = corridor?.laneCount ?? 1;
+      const laneIdx = corridor?.laneByParent.get(edge.fromNodeId) ?? 0;
+
+      if (laneCount <= 1) {
+        midY = startY + gap * 0.5;
+      } else {
+        const laneSpan = (laneCount - 1) * CORRIDOR_LANE_PITCH;
+        const usableCenter =
+          (CORRIDOR_TOP_CLEARANCE + (gap - CORRIDOR_BOTTOM_CLEARANCE)) / 2;
+        const firstLaneOffset = Math.max(
+          CORRIDOR_TOP_CLEARANCE,
+          usableCenter - laneSpan / 2
+        );
+        midY = startY + firstLaneOffset + laneIdx * CORRIDOR_LANE_PITCH;
+      }
+    } else {
+      const gap = corridorByLayer.get(from.layer)?.gap ?? rowGap;
+      midY = startY + gap * 0.5;
+    }
 
     const path = isStraight
       ? `M ${startX} ${startY} L ${endX} ${endY}`
-      : `M ${startX} ${startY} L ${startX} ${baseMidY} L ${endX} ${baseMidY} L ${endX} ${endY}`;
+      : `M ${startX} ${startY} L ${startX} ${midY} L ${endX} ${midY} L ${endX} ${endY}`;
 
     layoutEdges.push({
       id: edge.id,
@@ -373,8 +576,7 @@ export function computeMiniGraphLayout(
     });
   }
 
-  const totalHeight =
-    CANVAS_PAD_Y * 2 + (maxLayer + 1) * nodeHeight + maxLayer * rowGap;
+  const totalHeight = (layerY[maxLayer] ?? padY) + nodeHeight + padY;
 
   const connectEdgeMap = new Map<string, MiniGraphEdgeLayout>();
   for (const edge of layoutEdges) {
@@ -405,6 +607,6 @@ export function computeMiniGraphLayout(
     rootSlot,
     connectSlots,
     width: totalWidth,
-    height: Math.max(180, totalHeight),
+    height: totalHeight,
   };
 }

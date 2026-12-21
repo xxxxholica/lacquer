@@ -7,19 +7,12 @@ import { HASH_NAVIGATED_EVENT } from "@/components/disc/StaticDiscRouteView";
 import { importDiscFromImageFile } from "@/lib/discImageImport";
 import { formatSharedDiscPath } from "@/lib/handle";
 
-interface DiscImageImportTriggerProps {
-  variant: "button" | "dropzone";
-  label?: string;
-}
-
 /**
- * Allows restoring a Lacquer disc from an exported jacket PNG (lossless iTXt chunk)
- * or from an SNS-re-encoded image containing a same-origin short URL QR code.
+ * Dropzone allowing users to restore a Lacquer disc from an exported jacket PNG
+ * (lossless iTXt chunk) or from an SNS-re-encoded image containing a same-origin
+ * short URL QR code.
  */
-export function DiscImageImportTrigger({
-  variant,
-  label = "画像を開く",
-}: DiscImageImportTriggerProps) {
+export function DiscImageImportTrigger() {
   const router = useRouter();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -50,68 +43,8 @@ export function DiscImageImportTrigger({
     }
   };
 
-  if (variant === "dropzone") {
-    return (
-      <div className="mt-4">
-        <input
-          ref={inputRef}
-          id={inputId}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="sr-only"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            void handleFile(file);
-          }}
-        />
-        <label
-          htmlFor={inputId}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            const file = e.dataTransfer.files?.[0];
-            void handleFile(file);
-          }}
-          className={`block w-full border border-dashed border-[#111111] px-4 py-5 text-center cursor-pointer transition-colors ${
-            dragging
-              ? "bg-[#111111] text-white"
-              : "bg-[#FAFAFA] hover:bg-white text-[#111111]"
-          }`}
-        >
-          <span className="inline-flex items-center justify-center gap-2 font-mono text-xs font-bold tracking-wider">
-            {busy ? (
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <ImageUp className="w-4 h-4" aria-hidden="true" />
-            )}
-            <span>
-              {busy ? "解析中" : "ジャケット画像を選択またはドロップ"}
-            </span>
-          </span>
-        </label>
-
-        {error ? (
-          <p
-            role="status"
-            aria-live="polite"
-            className="mt-2.5 px-3 py-2 bg-[#111111] text-white text-xs flex items-start gap-2"
-          >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-            <span>{error}</span>
-          </p>
-        ) : null}
-      </div>
-    );
-  }
-
   return (
-    <div className="flex flex-col items-start gap-2 shrink-0">
+    <div className="mt-4">
       <input
         ref={inputRef}
         id={inputId}
@@ -124,25 +57,40 @@ export function DiscImageImportTrigger({
           void handleFile(file);
         }}
       />
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => inputRef.current?.click()}
-        className="px-4 py-2.5 border border-[#111111] bg-white text-[#111111] text-xs font-bold tracking-wider inline-flex items-center justify-center gap-2 hover:bg-[#111111] hover:text-white disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
+      <label
+        htmlFor={inputId}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          const file = e.dataTransfer.files?.[0];
+          void handleFile(file);
+        }}
+        className={`block w-full border border-dashed border-[#111111] px-4 py-5 text-center cursor-pointer transition-colors ${
+          dragging
+            ? "bg-[#111111] text-white"
+            : "bg-[#FAFAFA] hover:bg-white text-[#111111]"
+        }`}
       >
-        {busy ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
-        ) : (
-          <ImageUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        )}
-        <span>{busy ? "解析中..." : label}</span>
-      </button>
+        <span className="inline-flex items-center justify-center gap-2 font-mono text-xs font-bold tracking-wider">
+          {busy ? (
+            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <ImageUp className="w-4 h-4" aria-hidden="true" />
+          )}
+          <span>{busy ? "解析中" : "PNGカードを選択またはドロップ"}</span>
+        </span>
+      </label>
 
       {error ? (
         <p
           role="status"
           aria-live="polite"
-          className="max-w-md px-3 py-2 bg-[#111111] text-white text-xs flex items-start gap-2"
+          className="mt-2.5 px-3 py-2 bg-[#111111] text-white text-xs flex items-start gap-2"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{error}</span>

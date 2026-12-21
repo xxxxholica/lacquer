@@ -168,4 +168,166 @@ describe("computeMiniGraphLayout", () => {
       }
     }
   });
+
+  it("曲があるときの幅は実ノード幅と最小余白に一致し不要な空白を作らない", () => {
+    const res = layoutMod.computeMiniGraphLayout([makeNode("solo")], [], {
+      showRootSlot: false,
+      nodeWidth: 104,
+      nodeHeight: 136,
+      padX: 10,
+      padY: 18,
+    });
+    assert.equal(res.width, 104 + 20);
+    assert.equal(res.height, 136 + 36);
+    assert.equal(res.nodes[0].x, 10);
+    assert.equal(res.nodes[0].y, 18);
+  });
+
+  it("単一親ツリーで横ズレする複数親の線が幅を広げず交差ゼロで配線される", () => {
+    type Segment = { x1: number; y1: number; x2: number; y2: number };
+    const parseOrthogonalSegments = (path: string): Segment[] => {
+      const tokens = path.trim().split(/\s+/);
+      const pts: Array<{ x: number; y: number }> = [];
+      for (let i = 0; i < tokens.length; i += 3) {
+        pts.push({ x: Number(tokens[i + 1]), y: Number(tokens[i + 2]) });
+      }
+      const segs: Segment[] = [];
+      for (let i = 0; i < pts.length - 1; i += 1) {
+        segs.push({
+          x1: pts[i].x,
+          y1: pts[i].y,
+          x2: pts[i + 1].x,
+          y2: pts[i + 1].y,
+        });
+      }
+      return segs;
+    };
+
+    const segmentsIntersect = (a: Segment, b: Segment): boolean => {
+      const eps = 0.5;
+      const aHoriz = Math.abs(a.y1 - a.y2) < eps;
+      const bHoriz = Math.abs(b.y1 - b.y2) < eps;
+      const aMinX = Math.min(a.x1, a.x2);
+      const aMaxX = Math.max(a.x1, a.x2);
+      const aMinY = Math.min(a.y1, a.y2);
+      const aMaxY = Math.max(a.y1, a.y2);
+      const bMinX = Math.min(b.x1, b.x2);
+      const bMaxX = Math.max(b.x1, b.x2);
+      const bMinY = Math.min(b.y1, b.y2);
+      const bMaxY = Math.max(b.y1, b.y2);
+
+      if (aHoriz && bHoriz) {
+        return (
+          Math.abs(a.y1 - b.y1) < eps &&
+          Math.max(aMinX, bMinX) <= Math.min(aMaxX, bMaxX) + eps
+        );
+      }
+      if (!aHoriz && !bHoriz) {
+        return (
+          Math.abs(a.x1 - b.x1) < eps &&
+          Math.max(aMinY, bMinY) <= Math.min(aMaxY, bMaxY) + eps
+        );
+      }
+      const h = aHoriz ? { minX: aMinX, maxX: aMaxX, y: a.y1 } : { minX: bMinX, maxX: bMaxX, y: b.y1 };
+      const v = aHoriz ? { x: b.x1, minY: bMinY, maxY: bMaxY } : { x: a.x1, minY: aMinY, maxY: aMaxY };
+      return (
+        v.x >= h.minX - eps &&
+        v.x <= h.maxX + eps &&
+        h.y >= v.minY - eps &&
+        h.y <= v.maxY + eps
+      );
+    };
+
+    const assertZeroCrossingsBetweenParents = (
+      edges: Array<{ fromNodeId: string; path: string }>
+    ) => {
+      for (let i = 0; i < edges.length; i += 1) {
+        for (let j = i + 1; j < edges.length; j += 1) {
+          if (edges[i].fromNodeId === edges[j].fromNodeId) continue;
+          const segsA = parseOrthogonalSegments(edges[i].path);
+          const segsB = parseOrthogonalSegments(edges[j].path);
+          for (const sa of segsA) {
+            for (const sb of segsB) {
+              assert.equal(
+                segmentsIntersect(sa, sb),
+                false,
+                `Edge from ${edges[i].fromNodeId} crossed edge from ${edges[j].fromNodeId}`
+              );
+            }
+          }
+        }
+      }
+    };
+
+    // Case 1: 3-column right-shift branching (reproduces overlapping corridor case)
+    const nodes1 = [
+      "root",
+      "nyankobrq",
+      "hibari",
+      "wish",
+      "overnight",
+      "valis",
+      "21g",
+      "searchlight",
+      "midjourney",
+    ].map(makeNode);
+    const edges1 = [
+      makeEdge("e1", "root", "nyankobrq"),
+      makeEdge("e2", "root", "hibari"),
+      makeEdge("e3", "nyankobrq", "wish"),
+      makeEdge("e4", "hibari", "overnight"),
+      makeEdge("e5", "hibari", "valis"),
+      makeEdge("e6", "wish", "21g"),
+      makeEdge("e7", "wish", "searchlight"),
+      makeEdge("e8", "overnight", "midjourney"),
+    ];
+
+    const res1 = layoutMod.computeMiniGraphLayout(nodes1, edges1, {
+      showRootSlot: false,
+      nodeWidth: 104,
+      nodeHeight: 136,
+      colGap: 14,
+      rowGap: 34,
+      padX: 10,
+      padY: 18,
+    });
+    // Width stays compact at 3 columns
+    assert.equal(res1.width, 104 * 3 + 14 * 2 + 20);
+    assertZeroCrossingsBetweenParents(res1.edges);
+
+    // Case 2: 3-parent cascading shift (both right-leaning and left-leaning) + connect slots
+    const nodes2 = [
+      "r1",
+      "r2",
+      "r3",
+      "a1",
+      "a2",
+      "b1",
+      "c1",
+      "c2",
+      "c3",
+    ].map(makeNode);
+    const edges2 = [
+      makeEdge("f1", "r1", "a1"),
+      makeEdge("f2", "r1", "a2"),
+      makeEdge("f3", "r2", "b1"),
+      makeEdge("f4", "r3", "c1"),
+      makeEdge("f5", "r3", "c2"),
+      makeEdge("f6", "r3", "c3"),
+    ];
+    const res2 = layoutMod.computeMiniGraphLayout(nodes2, edges2, {
+      showRootSlot: false,
+      connectParentIds: ["a1", "b1", "c3"],
+      nodeWidth: 104,
+      nodeHeight: 136,
+      colGap: 14,
+      rowGap: 34,
+      padX: 10,
+      padY: 18,
+    });
+    assertZeroCrossingsBetweenParents([
+      ...res2.edges,
+      ...res2.connectSlots.map((s) => s.edge),
+    ]);
+  });
 });

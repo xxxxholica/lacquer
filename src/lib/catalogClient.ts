@@ -2,6 +2,7 @@ import { MAX_TOTAL_GROOVES } from "../constants/presets.ts";
 import type { CatalogCandidate, LacquerDisc, LacquerEdge, TrackNode } from "../types/lacquer";
 import { createTimeoutSignal } from "./abortTimeout.ts";
 import type { PortableDiscV1 } from "./portableDisc.ts";
+import { formatDisplayYear, PLACEHOLDER_YEAR } from "./trackYear.ts";
 import { isValidItunesTrackId, sanitizeHttpsUrl } from "./urlSafety.ts";
 import { extractYouTubeVideoId, YOUTUBE_ID_REGEX } from "./youtube.ts";
 
@@ -27,10 +28,83 @@ interface YouTubeOEmbedResponse {
 }
 
 const REQUEST_TIMEOUT_MS = 8000;
+const MAX_ITUNES_RESPONSE_CHARS = 512_000;
+const SEARCH_CACHE_MAX_ENTRIES = 60;
+const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
+const ITUNES_RATE_LIMIT_MESSAGE =
+  "iTunes APIのアクセス制限に達しました。1分ほどおいて再度お試しください。";
 
 // Session-only metadata caches (never persisted to localStorage)
 const itunesTrackCache = new Map<string, CatalogCandidate>();
+const itunesSearchCache = new Map<
+  string,
+  { results: CatalogCandidate[]; cachedAt: number }
+>();
 const youtubeTrackCache = new Map<string, CatalogCandidate>();
+
+function normalizeSearchCacheKey(term: string): string {
+  return term.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function getCachedSearchResults(key: string): CatalogCandidate[] | null {
+  const entry = itunesSearchCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.cachedAt > SEARCH_CACHE_TTL_MS) {
+    itunesSearchCache.delete(key);
+    return null;
+  }
+  // Refresh LRU order
+  itunesSearchCache.delete(key);
+  itunesSearchCache.set(key, entry);
+  return entry.results;
+}
+
+function setCachedSearchResults(key: string, results: CatalogCandidate[]): void {
+  itunesSearchCache.delete(key);
+  itunesSearchCache.set(key, { results, cachedAt: Date.now() });
+  while (itunesSearchCache.size > SEARCH_CACHE_MAX_ENTRIES) {
+    const oldestKey = itunesSearchCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    itunesSearchCache.delete(oldestKey);
+  }
+}
+
+async function parseItunesJsonResponse(
+  res: Response,
+  apiLabel: "Search" | "Lookup"
+): Promise<ITunesLookupResponse> {
+  if (res.status === 403 || res.status === 429) {
+    throw new Error(ITUNES_RATE_LIMIT_MESSAGE);
+  }
+  if (!res.ok) {
+    throw new Error(`iTunes ${apiLabel} API エラー (${res.status})`);
+  }
+  const rawText = await res.text();
+  if (rawText.length > MAX_ITUNES_RESPONSE_CHARS) {
+    throw new Error(`iTunes ${apiLabel} API 応答サイズが上限を超えました。`);
+  }
+  if (/rate\s*limit/i.test(rawText)) {
+    throw new Error(ITUNES_RATE_LIMIT_MESSAGE);
+  }
+  try {
+    const parsed = JSON.parse(rawText) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Invalid JSON shape");
+    }
+    return parsed as ITunesLookupResponse;
+  } catch {
+    throw new Error(
+      "iTunes APIの応答を解析できませんでした。時間をおいて再度お試しください。"
+    );
+  }
+}
+
+/** Clear in-memory catalog caches (primarily for unit tests). */
+export function clearCatalogCaches(): void {
+  itunesTrackCache.clear();
+  itunesSearchCache.clear();
+  youtubeTrackCache.clear();
+}
 
 function mapITunesItem(item: ITunesLookupItem): CatalogCandidate | null {
   if (
@@ -52,7 +126,7 @@ function mapITunesItem(item: ITunesLookupItem): CatalogCandidate | null {
     sourceId: String(item.trackId),
     title: item.trackName.trim().slice(0, 200),
     artist: item.artistName.trim().slice(0, 200),
-    year: /^\d{4}$/.test(rawYear) ? rawYear : "----",
+    year: /^\d{4}$/.test(rawYear) ? rawYear : PLACEHOLDER_YEAR,
     artworkUrl:
       sanitizeHttpsUrl(
         item.artworkUrl100?.replace("100x100bb", "600x600bb")
@@ -63,7 +137,8 @@ function mapITunesItem(item: ITunesLookupItem): CatalogCandidate | null {
 }
 
 /**
- * Search songs directly via the CORS-enabled iTunes Search API.
+ * Search songs directly via the CORS-enabled iTunes Search API with session
+ * LRU caching and explicit rate-limit handling.
  */
 export async function searchItunesTracks(
   rawTerm: string,
@@ -75,6 +150,12 @@ export async function searchItunesTracks(
   }
   if (term.length > 120) {
     throw new Error("検索キーワードが長すぎます。");
+  }
+
+  const cacheKey = normalizeSearchCacheKey(term);
+  const cachedResults = getCachedSearchResults(cacheKey);
+  if (cachedResults) {
+    return cachedResults;
   }
 
   const endpoint = `https://itunes.apple.com/search?term=${encodeURIComponent(
@@ -90,16 +171,14 @@ export async function searchItunesTracks(
       headers: { Accept: "application/json" },
       signal,
     });
-    if (!res.ok) {
-      throw new Error(`iTunes Search API エラー (${res.status})`);
-    }
-    const json = (await res.json()) as ITunesLookupResponse;
+    const json = await parseItunesJsonResponse(res, "Search");
     const results = (json.results ?? [])
       .map(mapITunesItem)
       .filter((item): item is CatalogCandidate => item !== null);
     for (const item of results) {
       itunesTrackCache.set(item.sourceId, item);
     }
+    setCachedSearchResults(cacheKey, results);
     return results;
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
@@ -164,10 +243,7 @@ export async function lookupItunesTracks(
       headers: { Accept: "application/json" },
       signal,
     });
-    if (!res.ok) {
-      throw new Error(`iTunes Lookup API エラー (${res.status})`);
-    }
-    const json = (await res.json()) as ITunesLookupResponse;
+    const json = await parseItunesJsonResponse(res, "Lookup");
     for (const item of json.results ?? []) {
       const mapped = mapITunesItem(item);
       if (mapped) {
@@ -181,19 +257,6 @@ export async function lookupItunesTracks(
   } finally {
     cleanup();
   }
-}
-
-/**
- * Look up a fresh 30-second preview URL for a single iTunes track ID.
- */
-export async function lookupItunesPreviewUrl(
-  trackId: string,
-  options?: { force?: boolean; signal?: AbortSignal }
-): Promise<string | null> {
-  if (!isValidItunesTrackId(trackId)) return null;
-  const map = await lookupItunesTracks([trackId], options);
-  const track = map.get(trackId);
-  return sanitizeHttpsUrl(track?.previewUrl) ?? null;
 }
 
 /**
@@ -249,7 +312,7 @@ export async function fetchYoutubeTrack(
       sourceId: videoId,
       title: (data.title?.trim() || `YouTube Video (${videoId})`).slice(0, 200),
       artist: (data.author_name?.trim() || "YouTube").slice(0, 200),
-      year: "----",
+      year: PLACEHOLDER_YEAR,
       artworkUrl:
         sanitizeHttpsUrl(data.thumbnail_url) ??
         `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
@@ -336,7 +399,7 @@ export async function hydratePortableDisc(
         sourceId: item.id,
         title: meta?.title ?? `Track #${item.id}`,
         artist: meta?.artist ?? "iTunes (情報取得不可)",
-        year: meta?.year ?? "----",
+        year: meta?.year ?? PLACEHOLDER_YEAR,
         artworkUrl: meta?.artworkUrl ?? "",
         previewUrl: meta?.previewUrl,
         externalUrl: meta?.externalUrl,
@@ -356,7 +419,10 @@ export async function hydratePortableDisc(
       sourceId: item.id,
       title: meta?.title ?? `YouTube (${item.id})`,
       artist: meta?.artist ?? "YouTube (非公開または取得不可)",
-      year: artworkMeta?.year && artworkMeta.year !== "----" ? artworkMeta.year : (meta?.year ?? "----"),
+      year:
+        formatDisplayYear(artworkMeta?.year) ||
+        formatDisplayYear(meta?.year) ||
+        PLACEHOLDER_YEAR,
       artworkUrl:
         artworkMeta?.artworkUrl ||
         meta?.artworkUrl ||

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -8,30 +9,33 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   AlertCircle,
   Bookmark,
   BookmarkCheck,
   Check,
+  CopyPlus,
   Disc3,
-  GitFork,
   Link2,
   Pencil,
+  Plus,
   QrCode,
   X,
 } from "lucide-react";
+import { DiscPlateSwitcher } from "@/components/disc/DiscPlateSwitcher";
 import {
   CdCoverArtwork,
   extractDiscArtworks,
 } from "@/components/gallery/CdCoverArtwork";
-import { ModalDialog } from "@/components/modals/ModalDialog";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
+import { useAnimatedPresence } from "@/hooks/useAnimatedPresence";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import {
-  formatDiscSpineCountLabel,
   getNodesForPlate,
-  getUsedDiscPlateIndices,
+  getVisibleDiscPlateIndices,
 } from "@/lib/discPlates";
 import {
   CASE_COLOR_IDS,
@@ -45,8 +49,6 @@ import {
 } from "@/lib/discTheme";
 import { getFeaturedTrack } from "@/lib/featuredTrack";
 import {
-  formatDiscHref,
-  formatProfilePath,
   formatProfileQrPath,
   formatQrHref,
   formatSharedDiscPath,
@@ -56,10 +58,11 @@ import {
 } from "@/lib/handle";
 import { encodePortableDiscPayload, toPortableDisc } from "@/lib/portableDisc";
 import { createShortShareUrl } from "@/lib/shareApi";
+import { formatDisplayYear } from "@/lib/trackYear";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { getYoutubeSquareCropClass } from "@/lib/youtube";
 import { useDiscStore } from "@/store/useDiscStore";
-import type { LacquerDisc } from "@/types/lacquer";
+import type { DiscPlateIndex } from "@/types/lacquer";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
 interface ProfileModalProps {
@@ -67,41 +70,37 @@ interface ProfileModalProps {
   onClose: () => void;
   readOnly?: boolean;
   onSelectTrack: (nodeId: string) => void;
+  onAddTrack?: (plateIndex: DiscPlateIndex) => void;
   onForkDisc?: () => void;
   onUsernameChanged?: (nextUsername: string) => void;
-  /** Explicit route target for Open / QR links */
+  /** Explicit route target for QR links */
   routeRef?: DiscRouteRef;
   /** Save / unsave control for shared or saved external discs */
   isSaved?: boolean;
   onToggleSave?: () => void;
-  /** Show this disc (view-only) instead of the editor store disc, e.g. on the home gallery */
-  discOverride?: LacquerDisc;
   /** Optional encoded payload when viewing a shared portable disc */
   sharedPayload?: string;
-  /** Show the black "開く" link to the CD page (used outside the CD view) */
-  showOpenLink?: boolean;
 }
 
-const SLOT_INDICES = Array.from({ length: MAX_DISC_GROOVES }, (_, idx) => idx);
 const HOLD_ACTION_MS = 900;
 
 interface HoldActionButtonProps {
   icon: ReactNode;
-  label: string;
   ariaLabel: string;
   title: string;
   durationMs?: number;
+  onHoldStart?: () => void;
   onConfirm: () => void;
   onShortCancel?: () => void;
 }
 
-/** Width-stable press-and-hold confirmation button with progress fill. */
+/** Square 1:1 press-and-hold icon button with horizontal progress fill. */
 function HoldActionButton({
   icon,
-  label,
   ariaLabel,
   title,
   durationMs = HOLD_ACTION_MS,
+  onHoldStart,
   onConfirm,
   onShortCancel,
 }: HoldActionButtonProps) {
@@ -132,6 +131,7 @@ function HoldActionButton({
     if (holdTimerRef.current !== null) {
       window.clearTimeout(holdTimerRef.current);
     }
+    onHoldStart?.();
     setIsHolding(true);
     holdTimerRef.current = window.setTimeout(() => {
       holdTimerRef.current = null;
@@ -165,7 +165,7 @@ function HoldActionButton({
       }}
       onBlur={() => cancelHold(false)}
       onContextMenu={(e) => e.preventDefault()}
-      className="relative isolate overflow-hidden touch-none select-none h-7 px-1.5 sm:px-2.5 border border-[#111111] bg-white hover:bg-[#F5F5F5] text-[10px] sm:text-[11px] font-medium tracking-wider whitespace-nowrap shrink-0 inline-flex items-center justify-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+      className="relative isolate overflow-hidden touch-none select-none w-7 h-7 border border-[#111111] bg-white hover:bg-[#F5F5F5] shrink-0 inline-flex items-center justify-center cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
     >
       <span
         aria-hidden="true"
@@ -177,9 +177,8 @@ function HoldActionButton({
             : "transform 150ms ease-out",
         }}
       />
-      <span className="relative z-10 inline-flex items-center justify-center gap-1 sm:gap-1.5 text-white mix-blend-difference pointer-events-none">
+      <span className="relative z-10 inline-flex items-center justify-center text-white mix-blend-difference pointer-events-none">
         {icon}
-        <span>{label}</span>
       </span>
     </button>
   );
@@ -195,7 +194,9 @@ function SelectedTileBadge() {
 
 function ProfileModalContent({
   readOnly,
+  isExiting,
   onSelectTrack,
+  onAddTrack,
   onForkDisc,
   onUsernameChanged,
   onBeforeNavigate,
@@ -204,25 +205,21 @@ function ProfileModalContent({
   routeRef,
   isSaved = false,
   onToggleSave,
-  discOverride,
   sharedPayload,
-  showOpenLink,
 }: Omit<ProfileModalProps, "open" | "onClose"> & {
+  isExiting: boolean;
   onBeforeNavigate: () => void;
   onRequestClose: () => void;
   commitBeforeCloseRef: RefObject<(() => void) | null>;
 }) {
-  const storeDisc = useDiscStore((s) => s.disc);
-  const storeSelectedNodeId = useDiscStore((s) => s.selectedNodeId);
-  const disc = discOverride ?? storeDisc;
-  const selectedNodeId = discOverride ? null : storeSelectedNodeId;
+  const disc = useDiscStore((s) => s.disc);
+  const activePlateIndex = useDiscStore((s) => s.activePlateIndex);
+  const selectedNodeId = useDiscStore((s) => s.selectedNodeId);
   const updateDiscMeta = useDiscStore((s) => s.updateDiscMeta);
   const setFeaturedTrack = useDiscStore((s) => s.setFeaturedTrack);
 
-  const storePlayingNodeId = usePlayerStore((s) => s.playingNodeId);
-  const storeIsPlaying = usePlayerStore((s) => s.isPlaying);
-  const playingNodeId = discOverride ? null : storePlayingNodeId;
-  const isPlaying = discOverride ? false : storeIsPlaying;
+  const playingNodeId = usePlayerStore((s) => s.playingNodeId);
+  const isPlaying = usePlayerStore((s) => s.isPlaying);
 
   const [activeTab, setActiveTab] = useState<"track" | "design">("track");
   const [isEditingUsername, setIsEditingUsername] = useState(false);
@@ -252,6 +249,7 @@ function ProfileModalContent({
   }, []);
 
   const showForkHoldHint = () => {
+    setCopyError(null);
     setForkHint(true);
     if (forkHintTimerRef.current !== null) {
       window.clearTimeout(forkHintTimerRef.current);
@@ -301,11 +299,6 @@ function ProfileModalContent({
 
   const featuredTrack = getFeaturedTrack(disc);
 
-  const openHref = routeRef
-    ? formatDiscHref(routeRef)
-    : sharedPayload
-      ? formatSharedDiscPath(sharedPayload)
-      : formatProfilePath(disc.username);
   const qrHref = routeRef
     ? formatQrHref(routeRef)
     : sharedPayload
@@ -316,6 +309,7 @@ function ProfileModalContent({
 
   const handleCopyUrl = async () => {
     setCopyError(null);
+    setForkHint(false);
     try {
       const portable = toPortableDisc(disc);
       let shareUrl: string;
@@ -327,7 +321,10 @@ function ProfileModalContent({
           sharedPayload ?? (await encodePortableDiscPayload(portable));
         shareUrl = `${window.location.origin}${formatSharedDiscPath(payload)}`;
       }
-      await navigator.clipboard.writeText(shareUrl);
+      const copied = await copyTextToClipboard(shareUrl);
+      if (!copied) {
+        throw new Error("Clipboard copy unavailable");
+      }
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
@@ -419,15 +416,27 @@ function ProfileModalContent({
     disc.featuredNodeId
   );
 
+  useEffect(() => {
+    if (isExiting) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        onRequestClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isExiting, onRequestClose]);
+
   const handleSubmitMeta = (e: React.FormEvent) => {
     e.preventDefault();
     handleFinishEditUsername(true);
   };
 
   return (
-    <div>
-      {/* Top Profile Band */}
-      <div className="p-3 sm:p-3.5 border-b border-[#E5E5E5] bg-white">
+    <div className="flex flex-col flex-1 min-h-0">
+      {/* Top Profile Band (sticky header above scrollable TRACK / DESIGN body) */}
+      <div className="relative z-20 shrink-0 p-3 sm:p-3.5 border-b border-[#E5E5E5] bg-white">
         {/* Compact Avatar (64px) aligned 1:1 with Username (28px) + Action Row (28px) */}
         <div className="flex gap-3 sm:gap-3.5 items-start">
           <UserAvatar
@@ -463,6 +472,7 @@ function ProfileModalContent({
                       id={usernameId}
                       name="username"
                       type="text"
+                      aria-label="ユーザー名"
                       maxLength={32}
                       required
                       aria-invalid={metaError ? "true" : undefined}
@@ -535,16 +545,6 @@ function ProfileModalContent({
             </div>
 
             <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
-              {showOpenLink ? (
-                <Link
-                  href={openHref}
-                  onClick={onBeforeNavigate}
-                  aria-label={`@${disc.username} の原盤を開く`}
-                  className="h-7 px-3 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] inline-flex items-center justify-center shrink-0 text-[11px] font-bold tracking-wider transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
-                >
-                  開く
-                </Link>
-              ) : null}
               <button
                 type="button"
                 onClick={handleCopyUrl}
@@ -585,43 +585,61 @@ function ProfileModalContent({
                 <button
                   type="button"
                   onClick={onToggleSave}
+                  aria-label={isSaved ? "保存済み・SAVEDから外す" : "SAVEDに保存"}
                   title={
                     isSaved
                       ? "SAVEDから外す"
                       : "このCDをSAVEDにローカル保存"
                   }
-                  className={`h-7 px-2 sm:px-2.5 border border-[#111111] text-[10px] sm:text-[11px] font-medium tracking-wider whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+                  className={`w-7 h-7 border border-[#111111] shrink-0 inline-flex items-center justify-center cursor-pointer transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
                     isSaved
                       ? "bg-[#111111] text-white hover:bg-[#333333]"
-                      : "bg-white text-[#111111] hover:bg-[#111111] hover:text-white"
+                      : "bg-white text-[#111111] hover:bg-[#F0F0F0]"
                   }`}
                 >
                   {isSaved ? (
                     <BookmarkCheck
-                      className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0"
+                      className="w-3.5 h-3.5 shrink-0"
                       aria-hidden="true"
                     />
                   ) : (
                     <Bookmark
-                      className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0"
+                      className="w-3.5 h-3.5 shrink-0"
                       aria-hidden="true"
                     />
                   )}
-                  <span>{isSaved ? "保存済み" : "保存"}</span>
                 </button>
               ) : null}
 
               {readOnly && onForkDisc ? (
-                <HoldActionButton
-                  icon={
-                    <GitFork className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                  }
-                  label="フォークする"
-                  ariaLabel="長押しでこの盤を新しいCDとしてフォーク"
-                  title="長押しでCREATEDに新しいCDとしてコピー"
-                  onConfirm={onForkDisc}
-                  onShortCancel={showForkHoldHint}
-                />
+                <span className="relative inline-flex shrink-0">
+                  <HoldActionButton
+                    icon={<CopyPlus className="w-3.5 h-3.5 shrink-0" />}
+                    ariaLabel="長押しで自分のCDとしてコピー"
+                    title="長押しで自分のCDとしてコピー"
+                    onHoldStart={() => {
+                      setCopyError(null);
+                      setForkHint(false);
+                    }}
+                    onConfirm={onForkDisc}
+                    onShortCancel={showForkHoldHint}
+                  />
+                  {forkHint ? (
+                    <span
+                      role="status"
+                      aria-live="polite"
+                      className="lacquer-popover-enter pointer-events-none absolute top-[calc(100%+7px)] left-1/2 -translate-x-1/2 z-30 whitespace-nowrap bg-[#111111] text-white border border-white/80 px-2.5 py-1 text-[10.5px] font-medium tracking-wide shadow-[2px_2px_0px_rgba(17,17,17,0.25)]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-[#111111]"
+                      />
+                      <span className="relative z-10">
+                        長押しで自分のCDにコピー
+                      </span>
+                    </span>
+                  ) : null}
+                </span>
               ) : null}
             </div>
           </div>
@@ -635,384 +653,380 @@ function ProfileModalContent({
           <p
             role="status"
             aria-live="polite"
-            className="mt-2.5 px-2.5 py-1.5 bg-[#111111] text-white text-xs flex items-center gap-1.5"
+            className="lacquer-popover-enter mt-2.5 px-2.5 py-1.5 bg-[#111111] text-white text-xs flex items-center gap-1.5"
           >
             <AlertCircle className="w-3.5 h-3.5 shrink-0" />
             <span>{metaError ?? copyError}</span>
           </p>
-        ) : forkHint ? (
-          <p
-            role="status"
-            aria-live="polite"
-            className="mt-2 px-2.5 py-1.5 border border-[#111111] bg-[#FAFAFA] text-[#111111] text-[11px] font-bold"
-          >
-            長押しで自分のCDとしてコピーできます
-          </p>
         ) : null}
       </div>
 
-      {/* Middle Area: Unified TRACK / DESIGN Tabbed Stage */}
-      <div className="p-3.5 sm:p-4 bg-[#FAFAFA]">
-        <div className="h-7 mb-2.5 flex items-center justify-between gap-2">
-          {!readOnly ? (
-            <>
-              <div
-                role="tablist"
-                aria-label="DISC表示切替"
-                className="h-7 inline-grid grid-cols-2 border border-[#111111] bg-white font-mono text-[10px] font-bold tracking-wider shrink-0"
-              >
-                {(
-                  [
-                    { id: "track", label: "TRACK" },
-                    { id: "design", label: "DESIGN" },
-                  ] as const
-                ).map((tab, idx) => (
-                  <button
-                    key={tab.id}
-                    id={`${tabBaseId}-tab-${tab.id}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={effectiveTab === tab.id}
-                    aria-controls={`${tabBaseId}-panel-${tab.id}`}
-                    onClick={() => handleSelectTab(tab.id)}
-                    className={`w-full px-3 sm:px-3.5 h-full inline-flex items-center justify-center transition-colors cursor-pointer ${
-                      idx > 0 ? "border-l border-[#111111]" : ""
-                    } ${
-                      effectiveTab === tab.id
-                        ? "bg-[#111111] text-white"
-                        : "text-[#111111] hover:bg-[#F0F0F0]"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-              {effectiveTab === "track" ? (
-                <span className="font-mono text-[10px] text-[#666666] tabular-nums truncate">
-                  {formatDiscSpineCountLabel(disc.nodes, MAX_DISC_GROOVES)}
-                </span>
-              ) : null}
-            </>
-          ) : (
-            <h3 className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#666666] whitespace-nowrap shrink-0">
-              TRACKS — {formatDiscSpineCountLabel(disc.nodes, MAX_DISC_GROOVES)}
-            </h3>
-          )}
-        </div>
-
-        <div className="lacquer-panel-stage">
-          {!readOnly ? (
+      {/* Middle Area: Scrollable TRACK / DESIGN Tabbed Stage */}
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain lacquer-thin-scroll p-3.5 sm:p-4 bg-[#FAFAFA]">
+        {!readOnly ? (
+          <div className="pb-3 mb-3 border-b border-[#E5E5E5] flex items-center justify-between gap-2">
             <div
-              id={`${tabBaseId}-panel-design`}
-              role="tabpanel"
-              aria-labelledby={`${tabBaseId}-tab-design`}
-              data-side="editor"
-              data-active={effectiveTab === "design"}
-              aria-hidden={effectiveTab !== "design" ? true : undefined}
-              inert={effectiveTab !== "design"}
-              className="lacquer-panel-pane"
+              role="tablist"
+              aria-label="DISC表示切替"
+              className="h-7 inline-grid grid-cols-2 border border-[#111111] bg-white font-mono text-[10px] font-bold tracking-wider shrink-0"
             >
-              <div className="flex flex-col gap-3.5 sm:gap-2.5 min-w-0">
-                {/* 1. Cover Style Previews (unified 1:1 module size) */}
-                <div
-                  role="group"
-                  aria-label="カバーデザインを選択"
-                  data-case-color={activeCaseColor}
-                  className="min-w-0"
+              {(
+                [
+                  { id: "track", label: "TRACK" },
+                  { id: "design", label: "DESIGN" },
+                ] as const
+              ).map((tab, idx) => (
+                <button
+                  key={tab.id}
+                  id={`${tabBaseId}-tab-${tab.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={effectiveTab === tab.id}
+                  aria-controls={`${tabBaseId}-panel-${tab.id}`}
+                  onClick={() => handleSelectTab(tab.id)}
+                  className={`w-full px-3 sm:px-3.5 h-full inline-flex items-center justify-center transition-colors cursor-pointer ${
+                    idx > 0 ? "border-l border-[#111111]" : ""
+                  } ${
+                    effectiveTab === tab.id
+                      ? "bg-[#111111] text-white"
+                      : "text-[#111111] hover:bg-[#F0F0F0]"
+                  }`}
                 >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-[10.5px] font-bold text-[#666666] shrink-0">
-                      カバー
-                    </span>
-                    <span className="text-[10.5px] font-bold text-[#111111] truncate">
-                      {COVER_STYLE_SPECS[activeCoverStyle].label}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-6 sm:grid-cols-7 gap-1.5">
-                    {COVER_STYLE_IDS.map((styleId) => {
-                      const spec = COVER_STYLE_SPECS[styleId];
-                      const selected = activeCoverStyle === styleId;
-                      return (
-                        <button
-                          key={styleId}
-                          type="button"
-                          aria-pressed={selected}
-                          aria-label={`カバー: ${spec.label}`}
-                          title={`${spec.label} — ${spec.description}`}
-                          onClick={() =>
-                            applyCaseTheme({ coverStyle: styleId })
-                          }
-                          className={`group relative aspect-square w-full p-[2px] lacquer-jewel-shell flex overflow-hidden cursor-pointer transition-[border-color,transform] duration-150 active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
-                            selected
-                              ? "border-2 border-[#111111]"
-                              : "border border-[#CCCCCC] hover:border-[#111111]"
-                          }`}
-                        >
-                          <div
-                            aria-hidden="true"
-                            className="w-[15%] shrink-0 lacquer-jewel-spine border-r border-[#111111]/35 flex flex-col items-center justify-between py-1 px-[1px]"
-                          >
-                            <span className="w-full h-1 lacquer-jewel-hinge" />
-                            <span className="w-full h-1 lacquer-jewel-hinge" />
-                          </div>
-                          <div className="relative flex-1 min-w-0 lacquer-jewel-cavity overflow-hidden bg-[#14161a]">
-                            <CdCoverArtwork
-                              artworks={discArtworks}
-                              coverStyle={styleId}
-                              nodes={disc.nodes}
-                              username={previewUsername}
-                              grayscaleHover={false}
-                              compact={true}
-                              showThumbnailObi={true}
-                            />
-                            <div className="pointer-events-none absolute inset-0 z-20 lacquer-jewel-glare" />
-                          </div>
-                          {selected ? <SelectedTileBadge /> : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
-                {/* 2. Case Color Swatch Tiles (unified 1:1 module size) */}
+        {!readOnly && effectiveTab === "design" ? (
+          <div
+            key="panel-design"
+            id={`${tabBaseId}-panel-design`}
+            role="tabpanel"
+            aria-labelledby={`${tabBaseId}-tab-design`}
+            className="lacquer-fade-enter"
+          >
+            <div className="flex flex-col gap-3.5 sm:gap-2.5 min-w-0">
+              {/* 1. Cover Style Previews (unified 1:1 module size) */}
+              <div
+                role="group"
+                aria-label="カバーデザインを選択"
+                data-case-color={activeCaseColor}
+                className="min-w-0"
+              >
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[10.5px] font-bold text-[#666666] shrink-0">
+                    カバー
+                  </span>
+                  <span className="text-[10.5px] font-bold text-[#111111] truncate">
+                    {COVER_STYLE_SPECS[activeCoverStyle].label}
+                  </span>
+                </div>
+                <div className="grid grid-cols-7 gap-1.5">
+                  {COVER_STYLE_IDS.map((styleId) => {
+                    const spec = COVER_STYLE_SPECS[styleId];
+                    const selected = activeCoverStyle === styleId;
+                    return (
+                      <button
+                        key={styleId}
+                        type="button"
+                        aria-pressed={selected}
+                        aria-label={`カバー: ${spec.label}`}
+                        title={`${spec.label} — ${spec.description}`}
+                        onClick={() => applyCaseTheme({ coverStyle: styleId })}
+                        className={`group relative aspect-square w-full p-[2px] lacquer-jewel-shell flex overflow-hidden cursor-pointer transition-[border-color,transform] duration-150 active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+                          selected
+                            ? "border-2 border-[#111111]"
+                            : "border border-[#CCCCCC] hover:border-[#111111]"
+                        }`}
+                      >
+                        <div
+                          aria-hidden="true"
+                          className="w-[15%] shrink-0 lacquer-jewel-spine border-r border-[#111111]/35 flex flex-col items-center justify-between py-1 px-[1px]"
+                        >
+                          <span className="w-full h-1 lacquer-jewel-hinge" />
+                          <span className="w-full h-1 lacquer-jewel-hinge" />
+                        </div>
+                        <div className="relative flex-1 min-w-0 lacquer-jewel-cavity overflow-hidden bg-[#14161a]">
+                          <CdCoverArtwork
+                            artworks={discArtworks}
+                            coverStyle={styleId}
+                            nodes={disc.nodes}
+                            username={previewUsername}
+                            grayscaleHover={false}
+                            compact={true}
+                            showThumbnailObi={true}
+                          />
+                          <div className="pointer-events-none absolute inset-0 z-20 lacquer-jewel-glare" />
+                        </div>
+                        {selected ? <SelectedTileBadge /> : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Case Color Swatch Tiles (unified 1:1 module size) */}
+              <div
+                role="group"
+                aria-label="ケースカラーを選択"
+                className="border-t border-[#E5E5E5] pt-3 sm:pt-2 min-w-0"
+              >
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[10.5px] font-bold text-[#666666] shrink-0">
+                    ケースカラー
+                  </span>
+                  <span className="text-[10.5px] font-bold text-[#111111] truncate">
+                    {CASE_COLOR_SPECS[activeCaseColor].label}
+                  </span>
+                </div>
+                <div className="grid grid-cols-7 gap-1.5">
+                  {CASE_COLOR_IDS.map((colorId) => {
+                    const spec = CASE_COLOR_SPECS[colorId];
+                    const selected = activeCaseColor === colorId;
+                    return (
+                      <button
+                        key={colorId}
+                        type="button"
+                        data-case-color={colorId}
+                        aria-pressed={selected}
+                        aria-label={`ケースカラー: ${spec.label}`}
+                        title={`${spec.label}ケース`}
+                        onClick={() => applyCaseTheme({ caseColor: colorId })}
+                        className={`group relative aspect-square w-full p-[2px] lacquer-jewel-shell flex overflow-hidden cursor-pointer transition-[border-color,transform] duration-150 active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+                          selected
+                            ? "border-2 border-[#111111]"
+                            : "border border-[#CCCCCC] hover:border-[#111111]"
+                        }`}
+                      >
+                        <div
+                          aria-hidden="true"
+                          className="w-[22%] shrink-0 lacquer-jewel-spine border-r border-[#111111]/30 flex flex-col items-center justify-between py-1 px-[1px]"
+                        >
+                          <span className="w-full h-1 lacquer-jewel-hinge" />
+                          <span className="w-full h-1 lacquer-jewel-hinge" />
+                        </div>
+                        <div
+                          className="relative flex-1 min-w-0 overflow-hidden"
+                          style={{ backgroundColor: spec.swatch }}
+                        >
+                          <div className="pointer-events-none absolute inset-0 lacquer-jewel-glare" />
+                        </div>
+                        {selected ? <SelectedTileBadge /> : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Lead Cover Jacket Picker (unified 1:1 module size) */}
+              {disc.nodes.length > 0 ? (
                 <div
                   role="group"
-                  aria-label="ケースカラーを選択"
+                  aria-label="表紙のジャケットを選択"
                   className="border-t border-[#E5E5E5] pt-3 sm:pt-2 min-w-0"
                 >
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <span className="text-[10.5px] font-bold text-[#666666] shrink-0">
-                      ケースカラー
+                      表紙のジャケット
                     </span>
-                    <span className="text-[10.5px] font-bold text-[#111111] truncate">
-                      {CASE_COLOR_SPECS[activeCaseColor].label}
-                    </span>
+                    {featuredTrack ? (
+                      <span className="text-[10.5px] font-bold text-[#111111] truncate">
+                        {featuredTrack.title}
+                      </span>
+                    ) : null}
                   </div>
-                  <div className="grid grid-cols-6 sm:grid-cols-7 gap-1.5">
-                    {CASE_COLOR_IDS.map((colorId) => {
-                      const spec = CASE_COLOR_SPECS[colorId];
-                      const selected = activeCaseColor === colorId;
+                  <div className="grid grid-cols-7 gap-1.5">
+                    {disc.nodes.map((node) => {
+                      const safeArtworkUrl = sanitizeHttpsUrl(node.artworkUrl);
+                      const selected = featuredTrack?.id === node.id;
                       return (
                         <button
-                          key={colorId}
+                          key={node.id}
                           type="button"
-                          data-case-color={colorId}
                           aria-pressed={selected}
-                          aria-label={`ケースカラー: ${spec.label}`}
-                          title={`${spec.label}ケース`}
-                          onClick={() => applyCaseTheme({ caseColor: colorId })}
-                          className={`group relative aspect-square w-full p-[2px] lacquer-jewel-shell flex overflow-hidden cursor-pointer transition-[border-color,transform] duration-150 active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+                          aria-label={`表紙のジャケット: ${node.title} — ${node.artist}`}
+                          title={`${node.title} — ${node.artist}`}
+                          onClick={() => setFeaturedTrack(node.id)}
+                          className={`relative aspect-square w-full bg-[#111111] overflow-hidden cursor-pointer transition-[border-color,transform] duration-150 active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white ${
                             selected
                               ? "border-2 border-[#111111]"
                               : "border border-[#CCCCCC] hover:border-[#111111]"
                           }`}
                         >
-                          <div
-                            aria-hidden="true"
-                            className="w-[22%] shrink-0 lacquer-jewel-spine border-r border-[#111111]/30 flex flex-col items-center justify-between py-1 px-[1px]"
-                          >
-                            <span className="w-full h-1 lacquer-jewel-hinge" />
-                            <span className="w-full h-1 lacquer-jewel-hinge" />
-                          </div>
-                          <div
-                            className="relative flex-1 min-w-0 overflow-hidden"
-                            style={{ backgroundColor: spec.swatch }}
-                          >
-                            <div className="pointer-events-none absolute inset-0 lacquer-jewel-glare" />
-                          </div>
+                          {safeArtworkUrl ? (
+                            <img
+                              src={safeArtworkUrl}
+                              alt=""
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                              className={`w-full h-full object-cover ${getYoutubeSquareCropClass(safeArtworkUrl)}`.trim()}
+                            />
+                          ) : (
+                            <span className="w-full h-full flex items-center justify-center text-white/60">
+                              <Disc3 aria-hidden="true" className="w-4 h-4" />
+                            </span>
+                          )}
                           {selected ? <SelectedTileBadge /> : null}
                         </button>
                       );
                     })}
                   </div>
                 </div>
-
-                {/* 3. Lead Cover Jacket Picker (unified 1:1 module size) */}
-                {disc.nodes.length > 0 ? (
-                  <div
-                    role="group"
-                    aria-label="表紙のジャケットを選択"
-                    className="border-t border-[#E5E5E5] pt-3 sm:pt-2 min-w-0"
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="text-[10.5px] font-bold text-[#666666] shrink-0">
-                        表紙のジャケット
-                      </span>
-                      {featuredTrack ? (
-                        <span className="text-[10.5px] font-bold text-[#111111] truncate">
-                          {featuredTrack.title}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="grid grid-cols-6 sm:grid-cols-7 gap-1.5">
-                      {disc.nodes.map((node) => {
-                        const safeArtworkUrl = sanitizeHttpsUrl(
-                          node.artworkUrl
-                        );
-                        const selected = featuredTrack?.id === node.id;
-                        return (
-                          <button
-                            key={node.id}
-                            type="button"
-                            aria-pressed={selected}
-                            aria-label={`表紙のジャケット: ${node.title} — ${node.artist}`}
-                            title={`${node.title} — ${node.artist}`}
-                            onClick={() => setFeaturedTrack(node.id)}
-                            className={`relative aspect-square w-full bg-[#111111] overflow-hidden cursor-pointer transition-[border-color,transform] duration-150 active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white ${
-                              selected
-                                ? "border-2 border-[#111111]"
-                                : "border border-[#CCCCCC] hover:border-[#111111]"
-                            }`}
-                          >
-                            {safeArtworkUrl ? (
-                              <img
-                                src={safeArtworkUrl}
-                                alt=""
-                                loading="lazy"
-                                decoding="async"
-                                referrerPolicy="no-referrer"
-                                className={`w-full h-full object-cover ${getYoutubeSquareCropClass(safeArtworkUrl)}`.trim()}
-                              />
-                            ) : (
-                              <span className="w-full h-full flex items-center justify-center text-white/60">
-                                <Disc3
-                                  aria-hidden="true"
-                                  className="w-4 h-4"
-                                />
-                              </span>
-                            )}
-                            {selected ? <SelectedTileBadge /> : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : null}
-              </div>
+              ) : null}
             </div>
-          ) : null}
-
+          </div>
+        ) : (
           <div
+            key="panel-track"
             id={!readOnly ? `${tabBaseId}-panel-track` : undefined}
             role={!readOnly ? "tabpanel" : undefined}
             aria-labelledby={!readOnly ? `${tabBaseId}-tab-track` : undefined}
-            data-side="tracks"
-            data-active={effectiveTab === "track"}
-            aria-hidden={effectiveTab !== "track" ? true : undefined}
-            inert={effectiveTab !== "track"}
-            className="lacquer-panel-pane"
+            className="lacquer-fade-enter"
           >
             {(() => {
-              const usedPlates = getUsedDiscPlateIndices(disc.nodes);
-              const showPlateHeaders = usedPlates.length > 1;
+              const visiblePlates = getVisibleDiscPlateIndices(
+                disc.nodes,
+                activePlateIndex,
+                Boolean(readOnly)
+              );
+              const currentPlateIndex: DiscPlateIndex = visiblePlates.includes(
+                activePlateIndex
+              )
+                ? activePlateIndex
+                : (visiblePlates[0] ?? 0);
+              const plateNodes = getNodesForPlate(
+                disc.nodes,
+                currentPlateIndex
+              );
+              const plateCountFormatted = String(plateNodes.length).padStart(
+                2,
+                "0"
+              );
+              const canAddTrack =
+                !readOnly &&
+                Boolean(onAddTrack) &&
+                plateNodes.length < MAX_DISC_GROOVES;
+              const showPlateSwitcher = readOnly
+                ? visiblePlates.length > 1
+                : disc.nodes.length > 0 || activePlateIndex > 0;
+
               return (
-                <div className="flex flex-col gap-3.5">
-                  {usedPlates.map((plateIndex) => {
-                    const plateNodes = getNodesForPlate(disc.nodes, plateIndex);
-                    const plateCountFormatted = String(
-                      plateNodes.length
-                    ).padStart(2, "0");
-                    return (
-                      <div key={plateIndex}>
-                        {showPlateHeaders ? (
-                          <div className="flex items-center justify-between gap-2 mb-1.5">
-                            <span className="font-mono text-[10px] font-bold tracking-widest uppercase text-[#111111]">
-                              DISC {plateIndex + 1}
-                            </span>
-                            <span className="font-mono text-[10px] text-[#666666] tabular-nums">
-                              {plateCountFormatted} / {MAX_DISC_GROOVES}
-                            </span>
-                          </div>
-                        ) : null}
-                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">
-                          {SLOT_INDICES.map((slotIndex) => {
-                            const node = plateNodes[slotIndex];
-                            const slotNumber = String(slotIndex + 1).padStart(
-                              2,
-                              "0"
-                            );
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-3 min-h-7">
+                    {showPlateSwitcher ? (
+                      <DiscPlateSwitcher readOnly={readOnly} />
+                    ) : (
+                      <span className="font-mono text-[10px] font-bold tracking-widest uppercase text-[#111111]">
+                        DISC {currentPlateIndex + 1}
+                      </span>
+                    )}
+                    <span className="font-mono text-[10px] text-[#666666] tabular-nums shrink-0">
+                      {plateCountFormatted} / {MAX_DISC_GROOVES}
+                    </span>
+                  </div>
 
-                            if (!node) {
-                              return (
-                                <div
-                                  key={`empty-${plateIndex}-${slotNumber}`}
-                                  aria-hidden="true"
-                                  className="aspect-square w-full border border-dashed border-[#CCCCCC] bg-[#FAFAFA] flex items-center justify-center select-none"
-                                >
-                                  <span className="font-mono text-[10px] text-[#BBBBBB] tabular-nums">
-                                    {slotNumber}
-                                  </span>
+                  <div
+                    key={`profile-plate-${currentPlateIndex}`}
+                    className="lacquer-view-enter"
+                  >
+                    {plateNodes.length === 0 && !canAddTrack ? (
+                      <div className="border border-dashed border-[#CCCCCC] bg-white/70 py-5 text-center">
+                        <p className="text-[11px] text-[#888888]">
+                          まだ曲がありません
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 sm:gap-2">
+                        {plateNodes.map((node, slotIndex) => {
+                          const slotNumber = String(slotIndex + 1).padStart(
+                            2,
+                            "0"
+                          );
+                          const safeArtworkUrl = sanitizeHttpsUrl(
+                            node.artworkUrl
+                          );
+                          const displayYear = formatDisplayYear(node.year);
+                          const isActive =
+                            selectedNodeId === node.id ||
+                            (isPlaying && playingNodeId === node.id);
+
+                          return (
+                            <button
+                              key={node.id}
+                              type="button"
+                              onClick={() => onSelectTrack(node.id)}
+                              aria-label={`DISC ${currentPlateIndex + 1} ${slotNumber}: ${node.title} — ${node.artist}`}
+                              title={
+                                displayYear
+                                  ? `${node.title} — ${node.artist} · ${displayYear}`
+                                  : `${node.title} — ${node.artist}`
+                              }
+                              className={`group relative aspect-square w-full bg-[#111111] text-left overflow-hidden cursor-pointer active:scale-[0.98] transition-[border-color,transform] duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white ${
+                                isActive
+                                  ? "border-2 border-[#111111]"
+                                  : "border border-[#CCCCCC] hover:border-[#111111]"
+                              }`}
+                            >
+                              {safeArtworkUrl ? (
+                                <img
+                                  src={safeArtworkUrl}
+                                  alt=""
+                                  loading="lazy"
+                                  decoding="async"
+                                  referrerPolicy="no-referrer"
+                                  className={`w-full h-full object-cover ${getYoutubeSquareCropClass(safeArtworkUrl)}`.trim()}
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-white/60">
+                                  <Disc3 className="w-5 h-5" />
                                 </div>
-                              );
-                            }
+                              )}
 
-                            const safeArtworkUrl = sanitizeHttpsUrl(
-                              node.artworkUrl
-                            );
-                            const isActive =
-                              selectedNodeId === node.id ||
-                              (isPlaying && playingNodeId === node.id);
-
-                            return (
-                              <button
-                                key={node.id}
-                                type="button"
-                                onClick={() => onSelectTrack(node.id)}
-                                aria-label={`DISC ${plateIndex + 1} ${slotNumber}: ${node.title} — ${node.artist}`}
-                                title={`${node.title} — ${node.artist} · ${node.year}`}
-                                className={`group relative aspect-square w-full bg-[#111111] text-left overflow-hidden cursor-pointer active:scale-[0.98] transition-[border-color,transform] duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white ${
+                              {/* Slot Number Badge */}
+                              <span
+                                className={`absolute top-1 left-1 px-1 py-0.5 font-mono text-[8.5px] sm:text-[9px] leading-none tabular-nums border border-[#111111] ${
                                   isActive
-                                    ? "border-2 border-[#111111]"
-                                    : "border border-[#CCCCCC] hover:border-[#111111]"
+                                    ? "bg-[#111111] text-white"
+                                    : "bg-white/90 text-[#111111]"
                                 }`}
                               >
-                                {safeArtworkUrl ? (
-                                  <img
-                                    src={safeArtworkUrl}
-                                    alt=""
-                                    loading="lazy"
-                                    decoding="async"
-                                    referrerPolicy="no-referrer"
-                                    className={`w-full h-full object-cover ${getYoutubeSquareCropClass(safeArtworkUrl)}`.trim()}
-                                  />
-                                ) : (
-                                  <div className="w-full h-full flex items-center justify-center text-white/60">
-                                    <Disc3 className="w-6 h-6" />
-                                  </div>
-                                )}
+                                {slotNumber}
+                              </span>
 
-                                {/* Slot Number Badge */}
-                                <span
-                                  className={`absolute top-1 left-1 px-1 py-0.5 font-mono text-[9px] leading-none tabular-nums border border-[#111111] ${
-                                    isActive
-                                      ? "bg-[#111111] text-white"
-                                      : "bg-white/90 text-[#111111]"
-                                  }`}
-                                >
-                                  {slotNumber}
-                                </span>
-
-                                {/* Bottom Gradient Caption */}
-                                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent px-1.5 pt-4 pb-1.5">
-                                  <p className="text-[10px] font-bold text-white leading-tight truncate">
-                                    {node.title}
-                                  </p>
-                                  <p className="text-[9px] text-white/80 leading-tight truncate mt-0.5">
-                                    {node.artist}
-                                  </p>
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
+                              {/* Bottom Gradient Caption */}
+                              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent px-1 sm:px-1.5 pt-3 pb-1">
+                                <p className="text-[9.5px] sm:text-[10px] font-bold text-white leading-tight truncate">
+                                  {node.title}
+                                </p>
+                                <p className="text-[8.5px] sm:text-[9px] text-white/80 leading-tight truncate mt-[1px]">
+                                  {node.artist}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                        {canAddTrack && onAddTrack ? (
+                          <button
+                            type="button"
+                            onClick={() => onAddTrack(currentPlateIndex)}
+                            aria-label={`DISC ${currentPlateIndex + 1} に曲を追加`}
+                            title={`DISC ${currentPlateIndex + 1} に曲を追加`}
+                            className="aspect-square w-full border border-dashed border-[#999999] hover:border-solid hover:border-[#111111] bg-white hover:bg-[#111111] text-[#666666] hover:text-white flex items-center justify-center cursor-pointer transition-colors active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111]"
+                          >
+                            <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
+                          </button>
+                        ) : null}
                       </div>
-                    );
-                  })}
+                    )}
+                  </div>
                 </div>
               );
             })()}
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -1023,47 +1037,74 @@ export function ProfileModal({
   onClose,
   readOnly = false,
   onSelectTrack,
+  onAddTrack,
   onForkDisc,
   onUsernameChanged,
   routeRef,
   isSaved,
   onToggleSave,
-  discOverride,
   sharedPayload,
-  showOpenLink,
 }: ProfileModalProps) {
   const commitBeforeCloseRef = useRef<(() => void) | null>(null);
+  const { rendered, isExiting } = useAnimatedPresence(open, 140);
 
-  const handleDialogClose = () => {
+  const handleClose = useCallback(() => {
     commitBeforeCloseRef.current?.();
     onClose();
-  };
+  }, [onClose]);
 
-  return (
-    <ModalDialog
-      open={open}
-      onClose={handleDialogClose}
-      title="DISC"
-      hideHeader={true}
-      maxWidthClass="max-w-xl"
+  const handleAddTrack = useCallback(
+    (plateIndex: DiscPlateIndex) => {
+      commitBeforeCloseRef.current?.();
+      onAddTrack?.(plateIndex);
+    },
+    [onAddTrack]
+  );
+
+  if (!rendered || typeof document === "undefined") {
+    return null;
+  }
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="プロフィールとDISC"
+      aria-hidden={isExiting ? true : undefined}
+      inert={isExiting}
+      onPointerDown={(e) => {
+        if (!isExiting && e.target === e.currentTarget) {
+          handleClose();
+        }
+      }}
+      className={`${
+        isExiting
+          ? "lacquer-backdrop-exit pointer-events-none"
+          : "lacquer-backdrop-enter"
+      } fixed inset-0 z-50 bg-[#111111]/40 backdrop-blur-[1.5px] overscroll-contain flex items-start justify-center px-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pt-[10vh] sm:pb-8`}
     >
-      {open ? (
+      <div
+        className={`${
+          isExiting ? "lacquer-palette-exit" : "lacquer-palette-enter"
+        } w-full max-w-xl bg-white border-2 border-[#111111] shadow-[6px_6px_0px_#111111] flex flex-col max-h-[calc(100dvh-1.5rem)] sm:max-h-[80dvh] overflow-hidden`}
+      >
         <ProfileModalContent
-          readOnly={discOverride ? true : readOnly}
-          discOverride={discOverride}
+          readOnly={readOnly}
+          isExiting={isExiting}
           routeRef={routeRef}
           isSaved={isSaved}
           onToggleSave={onToggleSave}
           sharedPayload={sharedPayload}
-          showOpenLink={showOpenLink}
           onSelectTrack={onSelectTrack}
+          onAddTrack={onAddTrack ? handleAddTrack : undefined}
           onForkDisc={onForkDisc}
           onUsernameChanged={onUsernameChanged}
-          onBeforeNavigate={handleDialogClose}
-          onRequestClose={handleDialogClose}
+          onBeforeNavigate={handleClose}
+          onRequestClose={handleClose}
           commitBeforeCloseRef={commitBeforeCloseRef}
         />
-      ) : null}
-    </ModalDialog>
+      </div>
+    </div>,
+    document.body
   );
 }

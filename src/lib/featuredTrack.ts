@@ -13,7 +13,7 @@ export type FeaturedLabelId = (typeof FEATURED_LABEL_IDS)[number];
 
 export const DEFAULT_FEATURED_LABEL: FeaturedLabelId = "favorite";
 
-export const FEATURED_LABEL_TEXT: Record<FeaturedLabelId, string> = {
+const FEATURED_LABEL_TEXT: Record<FeaturedLabelId, string> = {
   favorite: "お気に入りの1曲",
   moved: "私を動かした1曲",
   origin: "原点の1曲",
@@ -28,7 +28,7 @@ export function isFeaturedLabelId(value: unknown): value is FeaturedLabelId {
   return typeof value === "string" && FEATURED_LABEL_SET.has(value);
 }
 
-export function resolveFeaturedLabel(
+function resolveFeaturedLabel(
   value: unknown
 ): FeaturedLabelId {
   return isFeaturedLabelId(value) ? value : DEFAULT_FEATURED_LABEL;

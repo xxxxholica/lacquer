@@ -247,6 +247,61 @@ describe("discRepository (CREATED / SAVED)", () => {
     assert.equal(created[0].id, "disc_ok");
     assert.equal(repo.listSavedDiscs().length, 0);
   });
+
+  it("restoreCreatedDisc / restoreSavedDisc は削除した原盤を元の並び順へ復元できる", () => {
+    const storage = createMemoryStorage();
+    const repo = new repoMod.LocalStorageDiscRepository({
+      storage,
+      onUpdate: () => undefined,
+    });
+
+    const a = repo.saveCreatedDisc("disc_a", makeDisc({ username: "user_a" }));
+    const b = repo.saveCreatedDisc("disc_b", makeDisc({ username: "user_b" }));
+    const c = repo.saveCreatedDisc("disc_c", makeDisc({ username: "user_c" }));
+    // Most recently added is first: [c, b, a]
+    assert.deepEqual(
+      repo.listCreatedDiscs().map((e) => e.id),
+      [c.id, b.id, a.id]
+    );
+
+    assert.equal(repo.deleteCreatedDisc(b.id), true);
+    assert.deepEqual(
+      repo.listCreatedDiscs().map((e) => e.id),
+      [c.id, a.id]
+    );
+
+    assert.equal(repo.restoreCreatedDisc(b, 1), true);
+    assert.deepEqual(
+      repo.listCreatedDiscs().map((e) => e.id),
+      [c.id, b.id, a.id]
+    );
+
+    const saved = repo.listSavedDiscs();
+    const secondSaved = saved[1];
+    assert.equal(repo.removeSavedDisc(secondSaved.id), true);
+    assert.equal(repo.listSavedDiscs().length, saved.length - 1);
+    assert.equal(repo.restoreSavedDisc(secondSaved, 1), true);
+    assert.equal(repo.listSavedDiscs()[1].id, secondSaved.id);
+
+    // Malformed payloads or missing source metadata must be rejected on restore
+    assert.equal(
+      repo.restoreSavedDisc({
+        id: "saved_bad",
+        savedAt: "2026-12-21T00:00:00.000Z",
+        encodedPayload: "javascript:alert(1)",
+        disc: makeDisc({ username: "bad_restore" }),
+      }),
+      false
+    );
+    assert.equal(
+      repo.restoreSavedDisc({
+        id: "saved_missing_src",
+        savedAt: "2026-12-21T00:00:00.000Z",
+        disc: makeDisc({ username: "no_src" }),
+      }),
+      false
+    );
+  });
 });
 
 describe("DiscRouteRef helpers", () => {

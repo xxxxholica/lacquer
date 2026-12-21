@@ -29,6 +29,7 @@ import {
   normalizeUsernameHandle,
 } from "@/lib/handle";
 import { localStorageDiscRepository } from "@/lib/repository/discRepository";
+import { PLACEHOLDER_YEAR } from "@/lib/trackYear";
 import {
   isValidItunesTrackId,
   pickRandomAvatarPreset,
@@ -81,7 +82,12 @@ interface DiscStoreState {
 
   loadDiscForView: (
     disc: LacquerDisc,
-    options: { readOnly: boolean; discId?: string | null; isDraft?: boolean }
+    options: {
+      readOnly: boolean;
+      discId?: string | null;
+      isDraft?: boolean;
+      preservePosition?: boolean;
+    }
   ) => void;
   forkDiscAsMine: (sourceDisc: LacquerDisc) => { id: string; disc: LacquerDisc };
   setActivePlate: (plateIndex: DiscPlateIndex) => void;
@@ -151,7 +157,7 @@ function createTrackNode(
     sourceId: candidate.sourceId,
     title: candidate.title.trim().slice(0, 200),
     artist: candidate.artist.trim().slice(0, 200),
-    year: (candidate.year.trim() || "----").slice(0, 12),
+    year: (candidate.year.trim() || PLACEHOLDER_YEAR).slice(0, 12),
     artworkUrl: sanitizeHttpsUrl(candidate.artworkUrl) ?? "",
     ...(artworkSourceId ? { artworkSourceId } : {}),
     previewUrl: sanitizeHttpsUrl(candidate.previewUrl),
@@ -172,15 +178,44 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
   selectedNodeId: null,
   isReadOnly: false,
 
-  loadDiscForView: (disc, { readOnly, discId = null, isDraft = false }) => {
+  loadDiscForView: (
+    disc,
+    { readOnly, discId = null, isDraft = false, preservePosition = false }
+  ) => {
+    const prev = get();
     const firstNode =
       getNodesForPlate(disc.nodes, 0)[0] ?? disc.nodes[0] ?? null;
-    const initialPlate = firstNode ? resolveNodeDiscIndex(firstNode) : 0;
+    const defaultPlate = firstNode ? resolveNodeDiscIndex(firstNode) : 0;
+
+    if (preservePosition) {
+      const keptPlate = prev.activePlateIndex;
+      const plateNodes = getNodesForPlate(disc.nodes, keptPlate);
+      const nextPlate = plateNodes.length > 0 ? keptPlate : defaultPlate;
+      const nextPlateNodes =
+        nextPlate === keptPlate
+          ? plateNodes
+          : getNodesForPlate(disc.nodes, nextPlate);
+      const keptSelected =
+        prev.selectedNodeId &&
+        nextPlateNodes.some((n) => n.id === prev.selectedNodeId)
+          ? prev.selectedNodeId
+          : (nextPlateNodes[0]?.id ?? null);
+      set({
+        disc,
+        activeDiscId: readOnly ? null : discId,
+        isDraftUnsaved: Boolean(!readOnly && isDraft),
+        activePlateIndex: nextPlate,
+        selectedNodeId: keptSelected,
+        isReadOnly: readOnly,
+      });
+      return;
+    }
+
     set({
       disc,
       activeDiscId: readOnly ? null : discId,
       isDraftUnsaved: Boolean(!readOnly && isDraft),
-      activePlateIndex: initialPlate,
+      activePlateIndex: defaultPlate,
       selectedNodeId: firstNode?.id ?? null,
       isReadOnly: readOnly,
     });
