@@ -15,15 +15,28 @@ const notoSansJp = Noto_Sans_JP({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://lacquer.hinata.works"),
   title: "LACQUER｜辿ってきた音の系譜をCDに刻む",
   description:
     "曲だけでなく、ルーツと辿ってきた過程ごと共有し、誰かの軌跡に触れるための音楽系譜CDアプリ。登録不要・ブラウザ完結。",
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
     type: "website",
     siteName: "LACQUER",
+    url: "https://lacquer.hinata.works/",
     title: "LACQUER｜辿ってきた音の系譜をCDに刻む",
     description:
       "曲だけでなく、ルーツと辿ってきた過程ごと共有し、誰かの軌跡に触れるための音楽系譜CDアプリ。登録不要・ブラウザ完結。",
+    images: [
+      {
+        url: "/introduce/shelf.png",
+        width: 1280,
+        height: 720,
+        alt: "LACQUER の CD ジュエルケース棚",
+      },
+    ],
   },
 };
 
@@ -31,6 +44,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
+  themeColor: "#fafafa",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -17,12 +17,12 @@ map $remote_addr $lacquer_rate_key {
 
 limit_req_zone $lacquer_rate_key zone=lacquer_share_write:2m rate=20r/m;
 limit_req_zone $lacquer_rate_key zone=lacquer_share_read:2m rate=120r/m;
-limit_req_status 429;
 
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
     server_name lacquer.example.com;
+    limit_req_status 429;
 
     # Optional: enable host-specific probe blocking / geo rules
     # include snippets/geo-jp-only.conf;
@@ -47,13 +47,13 @@ server {
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
     add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https:; connect-src 'self' https://itunes.apple.com https://www.youtube.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https://itunes.apple.com https://www.youtube.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 
     # Compatibility redirects for legacy /@username paths
-    location ~ ^/@([A-Za-z0-9_-]{1,32})/qr/?$ {
+    location ~ "^/@([A-Za-z0-9_-]{1,32})/qr/?$" {
         return 302 /qr?u=$1;
     }
-    location ~ ^/@([A-Za-z0-9_-]{1,32})/?$ {
+    location ~ "^/@([A-Za-z0-9_-]{1,32})/?$" {
         return 302 /disc?u=$1;
     }
 
@@ -67,7 +67,7 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
     }
 
-    location ~ ^/api/share/[A-Za-z0-9]{8}/?$ {
+    location ~ "^/api/share/[A-Za-z0-9]{8}/?$" {
         limit_req zone=lacquer_share_read burst=30 nodelay;
         proxy_pass http://127.0.0.1:8790;
         proxy_http_version 1.1;
@@ -76,7 +76,7 @@ server {
     }
 
     # Short URL redirect endpoint (/s/<8-char Base62> -> 302 /disc#<payload>)
-    location ~ ^/s/[A-Za-z0-9]{8}/?$ {
+    location ~ "^/s/[A-Za-z0-9]{8}/?$" {
         limit_req zone=lacquer_share_read burst=30 nodelay;
         proxy_pass http://127.0.0.1:8790;
         proxy_http_version 1.1;
@@ -105,5 +105,8 @@ server {
     listen 80;
     listen [::]:80;
     server_name lacquer.example.com;
-    return 301 https://$host$request_uri;
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
 }
