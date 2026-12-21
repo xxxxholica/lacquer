@@ -6,6 +6,8 @@ type SourceType = "itunes" | "youtube";
 
 export type RouteCategory = "structural" | "serendipity";
 export type DiscPlateIndex = 0 | 1 | 2;
+export type TrackPhraseRow = [string, string, string];
+export type TrackPhraseRows = [TrackPhraseRow, TrackPhraseRow, TrackPhraseRow];
 
 export interface TrackNode {
   id: string;
@@ -23,6 +25,8 @@ export interface TrackNode {
   /** Optional 0-based disc plate index (0 = DISC 1, 1 = DISC 2, 2 = DISC 3; omitted means 0) */
   discIndex?: DiscPlateIndex;
   isRoot: boolean;
+  /** Optional 3x3 structured liner-notes phrases (`[encounter, scene, highlight]`) */
+  phrase?: TrackPhraseRows;
   note: string;
   createdAt: string;
 }
@@ -51,7 +55,7 @@ export interface LacquerDisc {
   updatedAt: string;
 }
 
-export type DiscShelfKind = "created" | "saved" | "sample";
+type DiscShelfKind = "created" | "saved" | "sample";
 
 export interface UserProfile {
   username: string;

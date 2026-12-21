@@ -1,6 +1,7 @@
 import { MAX_DISC_GROOVES, MAX_NOTE_LENGTH } from "../constants/presets.ts";
 import { DISC_PLATE_INDICES } from "./discPlates.ts";
 import { isValidLocalDiscId } from "./handle.ts";
+import { normalizeTrackPhrase } from "./trackPhrase.ts";
 import { PLACEHOLDER_YEAR } from "./trackYear.ts";
 import { isValidItunesTrackId, sanitizeHttpsUrl } from "./urlSafety.ts";
 import { YOUTUBE_ID_REGEX } from "./youtube.ts";
@@ -8,11 +9,13 @@ import type {
   CatalogCandidate,
   DiscPlateIndex,
   TrackNode,
+  TrackPhraseRows,
 } from "../types/lacquer.ts";
 
 export interface StagedTrackItem {
   key: string;
   candidate: CatalogCandidate;
+  phrase?: TrackPhraseRows;
   note: string;
 }
 
@@ -51,6 +54,7 @@ export function trackNodeToStagedItem(node: TrackNode): StagedTrackItem {
       ? node.artworkSourceId.trim()
       : undefined;
 
+  const normalizedPhrase = normalizeTrackPhrase(node.phrase);
   return {
     key: makeStagedTrackKey(node.sourceType, node.sourceId),
     candidate: {
@@ -65,15 +69,16 @@ export function trackNodeToStagedItem(node: TrackNode): StagedTrackItem {
       youtubeUrl: sanitizeHttpsUrl(node.youtubeUrl),
       externalUrl: sanitizeHttpsUrl(node.externalUrl),
     },
+    ...(normalizedPhrase ? { phrase: normalizedPhrase } : {}),
     note: node.note.slice(0, MAX_NOTE_LENGTH),
   };
 }
 
 function sanitizeStagedItem(raw: unknown): StagedTrackItem | null {
-  if (!raw || typeof raw !== "object") return null;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
   const cand = obj.candidate as Record<string, unknown> | undefined;
-  if (!cand || typeof cand !== "object") return null;
+  if (!cand || typeof cand !== "object" || Array.isArray(cand)) return null;
 
   const sourceType = cand.sourceType;
   if (sourceType !== "itunes" && sourceType !== "youtube") return null;
@@ -113,6 +118,7 @@ function sanitizeStagedItem(raw: unknown): StagedTrackItem | null {
       : undefined;
   const note =
     typeof obj.note === "string" ? obj.note.slice(0, MAX_NOTE_LENGTH) : "";
+  const phrase = normalizeTrackPhrase(obj.phrase);
 
   return {
     key: makeStagedTrackKey(sourceType, sourceId),
@@ -128,6 +134,7 @@ function sanitizeStagedItem(raw: unknown): StagedTrackItem | null {
       ...(youtubeUrl ? { youtubeUrl } : {}),
       ...(externalUrl ? { externalUrl } : {}),
     },
+    ...(phrase ? { phrase } : {}),
     note,
   };
 }
@@ -146,7 +153,7 @@ export function loadStagedByPlate(scopeId: string | null): StagedByPlate {
       return createEmptyStagedByPlate();
     }
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== "object") {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return createEmptyStagedByPlate();
     }
 

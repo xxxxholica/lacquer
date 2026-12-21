@@ -405,6 +405,7 @@ export async function hydratePortableDisc(
         externalUrl: meta?.externalUrl,
         ...(item.d ? { discIndex: item.d } : {}),
         isRoot,
+        ...(item.p ? { phrase: item.p } : {}),
         note,
         createdAt: nowIso,
       };
@@ -432,6 +433,7 @@ export async function hydratePortableDisc(
       externalUrl: canonicalUrl,
       ...(item.d ? { discIndex: item.d } : {}),
       isRoot,
+      ...(item.p ? { phrase: item.p } : {}),
       note,
       createdAt: nowIso,
     };

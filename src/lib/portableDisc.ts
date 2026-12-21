@@ -1,4 +1,4 @@
-import type { LacquerDisc } from "../types/lacquer";
+import type { LacquerDisc, TrackPhraseRows } from "../types/lacquer";
 import {
   DEFAULT_CASE_COLOR,
   DEFAULT_COVER_STYLE,
@@ -20,6 +20,11 @@ import {
   type FeaturedLabelId,
 } from "./featuredTrack.ts";
 import { isValidHandle } from "./handle.ts";
+import {
+  isValidRawTrackPhrase,
+  MAX_PHRASE_SLOT_LENGTH,
+  normalizeTrackPhrase,
+} from "./trackPhrase.ts";
 import { AVATAR_PRESET_IDS, isValidItunesTrackId, type AvatarPresetId } from "./urlSafety.ts";
 import { YOUTUBE_ID_REGEX } from "./youtube.ts";
 
@@ -32,6 +37,7 @@ export const MAX_PORTABLE_ROOTS = 3;
 export const MAX_PORTABLE_EDGES = 96;
 export const MAX_PORTABLE_BIO_LENGTH = 160;
 export const MAX_PORTABLE_NOTE_LENGTH = 360;
+export const MAX_PORTABLE_PHRASE_SLOT_LENGTH = MAX_PHRASE_SLOT_LENGTH;
 export const MAX_PORTABLE_EDGE_NOTE_LENGTH = 60;
 export const MAX_PORTABLE_JSON_BYTES = 32_768;
 export const MAX_PORTABLE_HASH_LENGTH = 32_768;
@@ -41,6 +47,8 @@ export interface PortableTrackNode {
   id: string;
   r?: 1;
   m?: string;
+  /** Optional 3x3 structured fill-in liner-notes matrix (`[encounter, scene, highlight]`) */
+  p?: TrackPhraseRows;
   /** Optional iTunes track ID providing official square artwork for a YouTube track (`s === "y"`) */
   a?: string;
   /** Optional 0-based disc plate index (`1` = DISC 2, `2` = DISC 3; omitted for DISC 1) */
@@ -76,7 +84,7 @@ export type PortableValidationResult =
 
 const AVATAR_PRESET_SET = new Set<string>(AVATAR_PRESET_IDS);
 const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "cc", "cv", "ft", "fl", "n", "e"]);
-const ALLOWED_TRACK_KEYS = new Set(["s", "id", "r", "m", "a", "d"]);
+const ALLOWED_TRACK_KEYS = new Set(["s", "id", "r", "m", "p", "a", "d"]);
 const ALLOWED_EDGE_KEYS = new Set(["f", "t", "c", "ic", "m"]);
 const HASH_PAYLOAD_REGEX = /^v1\.([A-Za-z0-9_-]{1,32764})$/;
 
@@ -251,6 +259,14 @@ export function validatePortableDisc(input: unknown): PortableValidationResult {
       }
     }
 
+    let phrase: TrackPhraseRows | undefined;
+    if (item.p !== undefined) {
+      if (!isValidRawTrackPhrase(item.p)) {
+        return { success: false, error: `n[${i}]: フレーズ指定の形式が不正です` };
+      }
+      phrase = normalizeTrackPhrase(item.p);
+    }
+
     let artworkSourceId: string | undefined;
     if (item.a !== undefined) {
       if (item.s !== "y") {
@@ -287,6 +303,7 @@ export function validatePortableDisc(input: unknown): PortableValidationResult {
     };
     if (item.r === 1) track.r = 1;
     if (note) track.m = note;
+    if (phrase) track.p = phrase;
     if (artworkSourceId) track.a = artworkSourceId;
     if (discPlate) track.d = discPlate;
     rawTracks.push(track);
@@ -394,6 +411,7 @@ export function validatePortableDisc(input: unknown): PortableValidationResult {
     };
     if (isRoot) next.r = 1;
     if (track.m) next.m = track.m;
+    if (track.p) next.p = track.p;
     if (track.a) next.a = track.a;
     if (track.d) next.d = track.d;
     return next;
@@ -447,6 +465,7 @@ export function toPortableDisc(disc: LacquerDisc): PortableDiscV1 {
     indexById.set(node.id, idx);
 
     const trimmedNote = node.note.trim().slice(0, MAX_PORTABLE_NOTE_LENGTH);
+    const normalizedPhrase = normalizeTrackPhrase(node.phrase);
     const trimmedArtworkSourceId =
       sourceType === "y" && node.artworkSourceId
         ? node.artworkSourceId.trim()
@@ -459,6 +478,7 @@ export function toPortableDisc(disc: LacquerDisc): PortableDiscV1 {
     };
     if (node.isRoot) track.r = 1;
     if (trimmedNote) track.m = trimmedNote;
+    if (normalizedPhrase) track.p = normalizedPhrase;
     if (trimmedArtworkSourceId && isValidItunesTrackId(trimmedArtworkSourceId)) {
       track.a = trimmedArtworkSourceId;
     }

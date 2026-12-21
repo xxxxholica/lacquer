@@ -29,6 +29,7 @@ import {
   normalizeUsernameHandle,
 } from "@/lib/handle";
 import { localStorageDiscRepository } from "@/lib/repository/discRepository";
+import { normalizeTrackPhrase } from "@/lib/trackPhrase";
 import { PLACEHOLDER_YEAR } from "@/lib/trackYear";
 import {
   isValidItunesTrackId,
@@ -43,10 +44,12 @@ import type {
   LacquerEdge,
   ParentConnectionDraft,
   TrackNode,
+  TrackPhraseRows,
 } from "@/types/lacquer";
 
 interface CutTrackPayload {
   candidate: CatalogCandidate;
+  phrase?: TrackPhraseRows;
   note: string;
 }
 
@@ -55,6 +58,8 @@ interface NodeEditPatch {
   artist: string;
   year: string;
   note: string;
+  /** Set a 3x3 structured phrase matrix, pass null to clear, or omit to preserve existing */
+  phrase?: TrackPhraseRows | null;
   artworkUrl?: string;
   /** Set a valid iTunes track ID to attach official artwork on a YouTube node, or null to clear */
   artworkSourceId?: string | null;
@@ -142,7 +147,10 @@ function createTrackNode(
   candidate: CatalogCandidate,
   note: string,
   isRoot: boolean,
-  plateIndex: DiscPlateIndex
+  plateIndex: DiscPlateIndex,
+  extras?: {
+    phrase?: TrackPhraseRows;
+  }
 ): TrackNode {
   const artworkSourceId =
     candidate.sourceType === "youtube" &&
@@ -150,6 +158,7 @@ function createTrackNode(
     isValidItunesTrackId(candidate.artworkSourceId.trim())
       ? candidate.artworkSourceId.trim()
       : undefined;
+  const normalizedPhrase = normalizeTrackPhrase(extras?.phrase);
 
   return {
     id,
@@ -165,6 +174,7 @@ function createTrackNode(
     externalUrl: sanitizeHttpsUrl(candidate.externalUrl),
     ...(plateIndex > 0 ? { discIndex: plateIndex } : {}),
     isRoot,
+    ...(normalizedPhrase ? { phrase: normalizedPhrase } : {}),
     note: note.trim().slice(0, MAX_NOTE_LENGTH),
     createdAt: new Date().toISOString(),
   };
@@ -350,7 +360,7 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
     });
   },
 
-  addRootNode: ({ candidate, note }, explicitPlateIndex) => {
+  addRootNode: ({ candidate, phrase, note }, explicitPlateIndex) => {
     const { disc, activeDiscId, activePlateIndex, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
@@ -376,7 +386,8 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       candidate,
       note,
       true,
-      targetPlate
+      targetPlate,
+      { phrase }
     );
 
     const saved = persistDisc(activeDiscId, {
@@ -393,7 +404,7 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
     return { ok: true, nodeId: newNode.id };
   },
 
-  addDerivedNode: ({ candidate, note }, connection) => {
+  addDerivedNode: ({ candidate, phrase, note }, connection) => {
     const { disc, activeDiscId, isReadOnly } = get();
     if (isReadOnly) return { ok: false, error: READ_ONLY_ERROR };
 
@@ -448,7 +459,8 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
       candidate,
       note,
       false,
-      targetPlate
+      targetPlate,
+      { phrase }
     );
 
     const saved = persistDisc(activeDiscId, {
@@ -494,7 +506,14 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
         }
       }
 
-      return {
+      const nextPhrase =
+        patch.phrase === undefined
+          ? n.phrase
+          : patch.phrase === null
+            ? undefined
+            : normalizeTrackPhrase(patch.phrase);
+
+      const updated: TrackNode = {
         ...n,
         title: (patch.title.trim() || n.title).slice(0, 200),
         artist: (patch.artist.trim() || n.artist).slice(0, 200),
@@ -503,6 +522,12 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
         artworkSourceId: nextArtworkSourceId,
         note: patch.note.trim().slice(0, MAX_NOTE_LENGTH),
       };
+      if (nextPhrase) {
+        updated.phrase = nextPhrase;
+      } else {
+        delete updated.phrase;
+      }
+      return updated;
     });
 
     const saved = persistDisc(activeDiscId, {

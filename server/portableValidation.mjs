@@ -9,6 +9,7 @@ export const MAX_PORTABLE_ROOTS = 3;
 export const MAX_PORTABLE_EDGES = 96;
 export const MAX_PORTABLE_BIO_LENGTH = 160;
 export const MAX_PORTABLE_NOTE_LENGTH = 360;
+export const MAX_PORTABLE_PHRASE_SLOT_LENGTH = 16;
 export const MAX_PORTABLE_EDGE_NOTE_LENGTH = 60;
 export const MAX_PORTABLE_JSON_BYTES = 32_768;
 export const MAX_PORTABLE_HASH_LENGTH = 32_768;
@@ -16,6 +17,8 @@ export const MAX_PORTABLE_HASH_LENGTH = 32_768;
 const HANDLE_REGEX = /^[A-Za-z0-9_-]{1,32}$/;
 const ITUNES_TRACK_ID_REGEX = /^\d{1,20}$/;
 const YOUTUBE_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
+const UNSAFE_PHRASE_CHARS_REGEX =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 
 const RESERVED_HANDLES = new Set([
   "api",
@@ -82,7 +85,7 @@ const EDGE_ICON_SET = new Set([
 ]);
 
 const ALLOWED_DISC_KEYS = new Set(["v", "u", "b", "a", "cc", "cv", "ft", "fl", "n", "e"]);
-const ALLOWED_TRACK_KEYS = new Set(["s", "id", "r", "m", "a", "d"]);
+const ALLOWED_TRACK_KEYS = new Set(["s", "id", "r", "m", "p", "a", "d"]);
 const ALLOWED_EDGE_KEYS = new Set(["f", "t", "c", "ic", "m"]);
 
 function isPlainObject(value) {
@@ -262,6 +265,48 @@ export function validatePortableDisc(input) {
       }
     }
 
+    let phrase;
+    if (item.p !== undefined) {
+      if (!Array.isArray(item.p) || item.p.length !== 3) {
+        return { success: false, error: `n[${i}]: フレーズ指定の形式が不正です` };
+      }
+      const cleaned = [];
+      let hasAnySlot = false;
+      for (let r = 0; r < 3; r += 1) {
+        if (!Object.prototype.hasOwnProperty.call(item.p, r)) {
+          return { success: false, error: `n[${i}]: フレーズ指定の形式が不正です` };
+        }
+        const row = item.p[r];
+        if (!Array.isArray(row) || row.length !== 3) {
+          return { success: false, error: `n[${i}]: フレーズ指定の形式が不正です` };
+        }
+        const cleanedRow = [];
+        for (let c = 0; c < 3; c += 1) {
+          if (!Object.prototype.hasOwnProperty.call(row, c)) {
+            return { success: false, error: `n[${i}]: フレーズ指定の形式が不正です` };
+          }
+          const slot = row[c];
+          if (
+            typeof slot !== "string" ||
+            slot.length > MAX_PORTABLE_PHRASE_SLOT_LENGTH
+          ) {
+            return { success: false, error: `n[${i}]: フレーズ指定の形式が不正です` };
+          }
+          const normalizedSlot = slot
+            .replace(/[\r\n]+/g, " ")
+            .replace(UNSAFE_PHRASE_CHARS_REGEX, "")
+            .trim()
+            .slice(0, MAX_PORTABLE_PHRASE_SLOT_LENGTH);
+          if (normalizedSlot.length > 0) hasAnySlot = true;
+          cleanedRow.push(normalizedSlot);
+        }
+        cleaned.push(cleanedRow);
+      }
+      if (hasAnySlot) {
+        phrase = cleaned;
+      }
+    }
+
     let artworkSourceId;
     if (item.a !== undefined) {
       if (item.s !== "y") {
@@ -295,6 +340,7 @@ export function validatePortableDisc(input) {
     const track = { s: item.s, id: sourceId };
     if (item.r === 1) track.r = 1;
     if (note) track.m = note;
+    if (phrase) track.p = phrase;
     if (artworkSourceId) track.a = artworkSourceId;
     if (discPlate) track.d = discPlate;
     rawTracks.push(track);
@@ -393,6 +439,7 @@ export function validatePortableDisc(input) {
     const next = { s: track.s, id: track.id };
     if (isRoot) next.r = 1;
     if (track.m) next.m = track.m;
+    if (track.p) next.p = track.p;
     if (track.a) next.a = track.a;
     if (track.d) next.d = track.d;
     return next;

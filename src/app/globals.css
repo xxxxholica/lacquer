@@ -537,20 +537,6 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   }
 }
 
-/* Ruled letter sheet background lines */
-.lacquer-letter-ruled {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    transparent 31px,
-    rgba(24, 24, 24, 0.14) 31px,
-    rgba(24, 24, 24, 0.14) 32px
-  );
-  background-size: 100% 32px;
-  background-position: left top;
-  background-attachment: local;
-}
-
 /* 3D CD Jewel Case Share Showcase */
 .lacquer-cd3d-scene {
   perspective: 1500px;
@@ -849,6 +835,11 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
 
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+.lacquer-paper-scroll {
+  --scrollbar-thumb: rgba(24, 24, 24, 0.22);
+  --scrollbar-track: transparent;
 }
 
 @supports not (scrollbar-color: auto) {

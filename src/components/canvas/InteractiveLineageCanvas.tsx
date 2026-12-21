@@ -41,6 +41,7 @@ import {
   saveStagedByPlate,
   trackNodeToStagedItem,
   type StagedByPlate,
+  type StagedTrackItem,
 } from "@/lib/stagedTracksStorage";
 import { formatDisplayYear } from "@/lib/trackYear";
 import { sanitizeHttpsUrl } from "@/lib/urlSafety";
@@ -586,6 +587,26 @@ export function InteractiveLineageCanvas({
     };
   };
 
+  const placeStagedTrack = (staged: StagedTrackItem, parentNodeId?: string) => {
+    const payload = {
+      candidate: staged.candidate,
+      phrase: staged.phrase,
+      note: staged.note,
+    };
+    const res = parentNodeId
+      ? addDerivedNode(payload, {
+          fromNodeId: parentNodeId,
+          icon: DEFAULT_EDGE_ICON,
+          note: "",
+        })
+      : addRootNode(payload, activePlateIndex);
+    if (!res.ok) {
+      setActionFeedback(res.error ?? "追加に失敗しました。");
+      return;
+    }
+    removeStagedTrack(staged.key);
+  };
+
   const commitDrop = (
     source: DragSource,
     sourceId: string,
@@ -599,41 +620,11 @@ export function InteractiveLineageCanvas({
       if (!staged) return;
 
       if (target.kind === "root") {
-        const res = addRootNode(
-          { candidate: staged.candidate, note: staged.note },
-          activePlateIndex
-        );
-        if (!res.ok) {
-          setActionFeedback(res.error ?? "追加に失敗しました。");
-          return;
-        }
-        removeStagedTrack(staged.key);
-        return;
-      }
-
-      if (target.kind === "connect-slot") {
-        const res = addDerivedNode(
-          { candidate: staged.candidate, note: staged.note },
-          { fromNodeId: target.parentNodeId, icon: DEFAULT_EDGE_ICON, note: "" }
-        );
-        if (!res.ok) {
-          setActionFeedback(res.error ?? "追加に失敗しました。");
-          return;
-        }
-        removeStagedTrack(staged.key);
-        return;
-      }
-
-      if (target.kind === "node") {
-        const res = addDerivedNode(
-          { candidate: staged.candidate, note: staged.note },
-          { fromNodeId: target.nodeId, icon: DEFAULT_EDGE_ICON, note: "" }
-        );
-        if (!res.ok) {
-          setActionFeedback(res.error ?? "追加に失敗しました。");
-          return;
-        }
-        removeStagedTrack(staged.key);
+        placeStagedTrack(staged);
+      } else if (target.kind === "connect-slot") {
+        placeStagedTrack(staged, target.parentNodeId);
+      } else if (target.kind === "node") {
+        placeStagedTrack(staged, target.nodeId);
       }
       return;
     }
@@ -676,15 +667,7 @@ export function InteractiveLineageCanvas({
     if (!readOnly && activeSelectedStagedKey) {
       const staged = stagedMap.get(activeSelectedStagedKey);
       if (staged) {
-        const res = addDerivedNode(
-          { candidate: staged.candidate, note: staged.note },
-          { fromNodeId: id, icon: DEFAULT_EDGE_ICON, note: "" }
-        );
-        if (!res.ok) {
-          setActionFeedback(res.error ?? "追加に失敗しました。");
-          return;
-        }
-        removeStagedTrack(staged.key);
+        placeStagedTrack(staged, id);
         return;
       }
     }
@@ -692,54 +675,28 @@ export function InteractiveLineageCanvas({
     onSelectTrack(id);
   };
 
-  const handleTapRootZone = () => {
-    if (readOnly || !canAddRoot) return;
+  const resolveSingleStagedCandidate = (): StagedTrackItem | null => {
     const candidateStaged = activeSelectedStagedKey
       ? stagedMap.get(activeSelectedStagedKey)
       : stagedTracks.length === 1
         ? stagedTracks[0]
         : null;
-    if (!candidateStaged) {
-      if (stagedTracks.length > 1) {
-        setActionFeedback("下のトレイから配置する曲を選んでください");
-      }
-      return;
+    if (!candidateStaged && stagedTracks.length > 1) {
+      setActionFeedback("下のトレイから配置する曲を選んでください");
     }
+    return candidateStaged ?? null;
+  };
 
-    const res = addRootNode(
-      { candidate: candidateStaged.candidate, note: candidateStaged.note },
-      activePlateIndex
-    );
-    if (!res.ok) {
-      setActionFeedback(res.error ?? "追加に失敗しました。");
-      return;
-    }
-    removeStagedTrack(candidateStaged.key);
+  const handleTapRootZone = () => {
+    if (readOnly || !canAddRoot) return;
+    const candidateStaged = resolveSingleStagedCandidate();
+    if (candidateStaged) placeStagedTrack(candidateStaged);
   };
 
   const handleTapConnectSlot = (parentNodeId: string) => {
     if (readOnly) return;
-    const candidateStaged = activeSelectedStagedKey
-      ? stagedMap.get(activeSelectedStagedKey)
-      : stagedTracks.length === 1
-        ? stagedTracks[0]
-        : null;
-    if (!candidateStaged) {
-      if (stagedTracks.length > 1) {
-        setActionFeedback("下のトレイから配置する曲を選んでください");
-      }
-      return;
-    }
-
-    const res = addDerivedNode(
-      { candidate: candidateStaged.candidate, note: candidateStaged.note },
-      { fromNodeId: parentNodeId, icon: DEFAULT_EDGE_ICON, note: "" }
-    );
-    if (!res.ok) {
-      setActionFeedback(res.error ?? "追加に失敗しました。");
-      return;
-    }
-    removeStagedTrack(candidateStaged.key);
+    const candidateStaged = resolveSingleStagedCandidate();
+    if (candidateStaged) placeStagedTrack(candidateStaged, parentNodeId);
   };
 
   // Keep latest handlers in a ref updated in an effect (React 19 ESLint rule)

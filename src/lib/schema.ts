@@ -21,6 +21,10 @@ import { EDGE_ICON_IDS } from "./edgeIcon.ts";
 import { FEATURED_LABEL_IDS } from "./featuredTrack.ts";
 import { isValidHandle } from "./handle.ts";
 import {
+  MAX_PHRASE_SLOT_LENGTH,
+  normalizeTrackPhrase,
+} from "./trackPhrase.ts";
+import {
   isSafeAvatarUrl,
   isSafeHttpsUrl,
   isValidItunesTrackId,
@@ -54,6 +58,12 @@ const optionalAvatarUrlSchema = z
     "アイコンURLまたはプリセット指定が不正です"
   );
 
+const PhraseRowSchema = z.tuple([
+  z.string().max(MAX_PHRASE_SLOT_LENGTH),
+  z.string().max(MAX_PHRASE_SLOT_LENGTH),
+  z.string().max(MAX_PHRASE_SLOT_LENGTH),
+]);
+
 const TrackNodeSchema = z
   .object({
     id: z.string().trim().min(1).max(64),
@@ -85,6 +95,9 @@ const TrackNodeSchema = z
     externalUrl: optionalHttpsUrlSchema,
     discIndex: z.union([z.literal(0), z.literal(1), z.literal(2)]).optional(),
     isRoot: z.boolean(),
+    phrase: z
+      .tuple([PhraseRowSchema, PhraseRowSchema, PhraseRowSchema])
+      .optional(),
     note: z.string().max(MAX_NOTE_LENGTH),
     createdAt: z.string().trim().min(1).max(64),
   })
@@ -249,6 +262,7 @@ export function validateDiscObject(input: unknown): DiscValidationResult {
         node.discIndex === 1 || node.discIndex === 2
           ? node.discIndex
           : undefined;
+      const normalizedPhrase = normalizeTrackPhrase(node.phrase);
       const base: TrackNode = {
         ...node,
         artworkSourceId:
@@ -256,9 +270,11 @@ export function validateDiscObject(input: unknown): DiscValidationResult {
             ? node.artworkSourceId
             : undefined,
         ...(normalizedPlate ? { discIndex: normalizedPlate } : { discIndex: undefined }),
+        ...(normalizedPhrase ? { phrase: normalizedPhrase } : { phrase: undefined }),
       };
       if (!base.artworkSourceId) delete base.artworkSourceId;
       if (base.discIndex === undefined) delete base.discIndex;
+      if (base.phrase === undefined) delete base.phrase;
       return base;
     }),
     normalizedEdges
