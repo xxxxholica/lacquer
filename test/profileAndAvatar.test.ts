@@ -36,6 +36,7 @@ describe("handle helpers", () => {
     assert.equal(handleMod.isValidHandle(""), false);
     assert.equal(handleMod.isValidHandle("master cut"), false);
     assert.equal(handleMod.isValidHandle("studio"), false);
+    assert.equal(handleMod.isValidHandle("shelf"), false);
     assert.equal(handleMod.isValidHandle("disc"), false);
     assert.equal(handleMod.isValidHandle("qr"), false);
     assert.equal(handleMod.isValidHandle("s"), false);

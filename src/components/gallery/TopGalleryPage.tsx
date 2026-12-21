@@ -24,8 +24,13 @@ import {
 } from "lucide-react";
 import { EmptyDiscSlotCard } from "@/components/gallery/CdCaseSlotCard";
 import { CdJewelCaseCard } from "@/components/gallery/CdJewelCaseCard";
+import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
+import { useIntroLoadingPhase } from "@/hooks/useIntroLoadingPhase";
 import { importDiscFromImageFile } from "@/lib/discImageImport";
-import { clearSkipDiscIntro } from "@/lib/discIntroState";
+import {
+  clearSkipDiscIntro,
+  consumeSkipShelfIntro,
+} from "@/lib/discIntroState";
 import {
   formatNewDiscPath,
   formatSharedDiscPath,
@@ -179,6 +184,10 @@ export function TopGalleryPage() {
     () => null
   );
   const isClient = storageSnapshot !== null;
+  const introPhase = useIntroLoadingPhase({
+    isReady: isClient,
+    shouldSkipInitially: consumeSkipShelfIntro,
+  });
 
   const { createdEntries, savedEntries } = useMemo(() => {
     if (!isClient) {
@@ -689,6 +698,18 @@ export function TopGalleryPage() {
             ) : null}
           </>
         )}
+
+        <nav
+          aria-label="サイト情報"
+          className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-[calc(3.5rem+env(safe-area-inset-bottom))] flex items-center justify-center"
+        >
+          <Link
+            href="/"
+            className="h-9 px-4 border border-[#CCCCCC] hover:border-[#111111] bg-white/90 hover:bg-white text-[#525252] hover:text-[#111111] text-xs font-medium tracking-wider inline-flex items-center justify-center transition-colors active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+          >
+            LACQUER について
+          </Link>
+        </nav>
       </main>
 
       {/* Floating Bottom Controls: Delete-Mode Done Pill & Undo Delete Toast */}
@@ -735,6 +756,15 @@ export function TopGalleryPage() {
             </button>
           ) : null}
         </div>
+      ) : null}
+
+      {!isClient || introPhase !== "done" ? (
+        <DiscLoadingScreen
+          key="shelf-loading"
+          label="LOADING SHELF..."
+          overlay="fixed"
+          fadingOut={isClient && introPhase === "fading"}
+        />
       ) : null}
     </div>
   );

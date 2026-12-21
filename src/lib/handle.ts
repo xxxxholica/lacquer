@@ -13,6 +13,7 @@ const RESERVED_HANDLES = new Set([
   "api",
   "u",
   "s",
+  "shelf",
   "disc",
   "qr",
   "studio",

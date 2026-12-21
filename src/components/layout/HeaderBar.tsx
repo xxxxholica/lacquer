@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, Bookmark, BookmarkCheck, ChevronDown } from "lucide-react";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import { markSkipShelfIntro } from "@/lib/discIntroState";
 import {
   formatDiscHref,
   formatDiscProfileHref,
@@ -103,9 +104,10 @@ export function HeaderBar({
       {/* Left: Square Back Trigger + Profile Trigger (@user) */}
       <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
         <Link
-          href="/"
-          aria-label="トップへ戻る"
-          title="トップへ戻る"
+          href="/shelf"
+          onClick={markSkipShelfIntro}
+          aria-label="CD棚へ戻る"
+          title="CD棚へ戻る"
           className="w-7 h-7 aspect-square shrink-0 border border-[#111111] bg-white hover:bg-[#111111] text-[#111111] hover:text-white inline-flex items-center justify-center transition-colors active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />

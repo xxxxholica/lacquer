@@ -85,6 +85,7 @@ server {
     }
 
     # Normalize trailing slashes on static Next.js routes without index.html
+    location = /shelf/  { return 301 /shelf$is_args$args; }
     location = /disc/   { return 301 /disc$is_args$args; }
     location = /qr/     { return 301 /qr$is_args$args; }
     location = /studio/ { return 301 /studio$is_args$args; }

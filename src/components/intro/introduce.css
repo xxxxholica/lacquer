@@ -1,0 +1,655 @@
+/* --- LACQUER 紹介ページ（/）-----------------------------------------
+   8hour / gamecenter と共通の1カラム骨格・余白リズム・書体スタックを共有しつつ、
+   LACQUER の方眼グリッド背景と 0px シャープ角・モノクローム装丁でまとめる。 */
+
+.lacquer-intro {
+  --intro-font-sans:
+    "Hiragino Kaku Gothic StdN", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+    "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --intro-font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --intro-ink-solid: #111111;
+  --intro-ink-body: #262626;
+  --intro-ink-muted: #525252;
+  --intro-ink-subtle: #666666;
+  --intro-border: #111111;
+  --intro-hairline: #d4d4d4;
+  --intro-surface: #ffffff;
+  --intro-surface-hover: #f2f2f2;
+  --intro-duration-fast: 150ms;
+
+  min-height: 100svh;
+  background-color: #fafafa;
+  background-image:
+    linear-gradient(to right, #e5e5e5 1px, transparent 1px),
+    linear-gradient(to bottom, #e5e5e5 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--intro-ink-solid);
+  font-family: var(--intro-font-sans);
+  line-height: 1.75;
+  -webkit-font-smoothing: antialiased;
+}
+
+.lacquer-intro-page {
+  --intro-section-gap: clamp(5rem, 4.2rem + 2.4vw, 6.25rem);
+
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: max(clamp(5rem, 4rem + 3.8vw, 7.5rem), env(safe-area-inset-top, 0px))
+    max(1.5rem, env(safe-area-inset-right, 0px))
+    max(clamp(3rem, 2.25rem + 1.5vw, 4rem), env(safe-area-inset-bottom, 0px))
+    max(1.5rem, env(safe-area-inset-left, 0px));
+}
+
+/* --- ファーストビュー（タイトル〜CTAを中央に据え、ゆとりを持って導入） --- */
+.lacquer-intro-hero {
+  padding-bottom: clamp(2.75rem, 2.25rem + 1.5vw, 3.75rem);
+  margin-bottom: clamp(2.75rem, 2.25rem + 1.5vw, 3.75rem);
+  border-bottom: 1px solid var(--intro-border);
+  text-align: center;
+}
+
+.lacquer-intro-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.lacquer-intro-title {
+  margin: 0;
+  font-weight: 900;
+  /* max / min = 4.5 / 2.75 = 1.64 <= 2.5（200%ズーム準拠） */
+  font-size: clamp(2.75rem, 1.85rem + 4vw, 4.5rem);
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  padding-inline-start: 0.03em;
+  color: var(--intro-ink-solid);
+  text-wrap: balance;
+}
+
+.lacquer-intro-subtitle {
+  margin: 0;
+  font-size: clamp(0.9375rem, 0.88rem + 0.35vw, 1.125rem);
+  font-weight: 400;
+  line-height: 1.65;
+  letter-spacing: 0.04em;
+  color: var(--intro-ink-body);
+  text-wrap: balance;
+}
+
+.lacquer-intro-hero-actions {
+  margin-top: clamp(1.25rem, 1rem + 0.5vw, 1.625rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.lacquer-intro-cta-group {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.75rem;
+}
+
+.lacquer-intro-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-block-size: 2.875rem;
+  padding: 0.6875rem 1.75rem;
+  border-radius: 0px;
+  border: 1px solid var(--intro-border);
+  background: var(--intro-ink-solid);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background-color var(--intro-duration-fast) ease,
+    border-color var(--intro-duration-fast) ease,
+    color var(--intro-duration-fast) ease,
+    transform var(--intro-duration-fast) ease;
+}
+
+.lacquer-intro-cta-secondary {
+  border-color: var(--intro-border);
+  background: var(--intro-surface);
+  color: var(--intro-ink-solid);
+  letter-spacing: 0.04em;
+}
+
+.lacquer-intro-cta.is-disabled {
+  border-color: var(--intro-hairline);
+  background: #f5f5f5;
+  color: #a3a3a3;
+  cursor: default;
+  user-select: none;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .lacquer-intro-cta:not(.is-disabled):hover {
+    background: #2b2b2b;
+    border-color: #2b2b2b;
+  }
+
+  .lacquer-intro-cta-secondary:not(.is-disabled):hover {
+    background: var(--intro-surface-hover);
+    border-color: var(--intro-border);
+    color: var(--intro-ink-solid);
+  }
+}
+
+.lacquer-intro-cta:not(.is-disabled):active {
+  transform: scale(0.98);
+}
+
+.lacquer-intro :where(.lacquer-intro-cta, .lacquer-demo-playback-btn, a):focus-visible {
+  outline: 2px solid var(--intro-ink-solid);
+  outline-offset: 3px;
+}
+
+.lacquer-intro-meta-note {
+  font-size: 0.8125rem;
+  font-weight: 300;
+  letter-spacing: 0.03em;
+  color: var(--intro-ink-subtle);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lacquer-intro-hero {
+    animation: lacquer-intro-fade-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes lacquer-intro-fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* --- 本文エリア（4つの柱＋制作者ステートメントカード） --------------- */
+.lacquer-intro-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--intro-section-gap);
+}
+
+.lacquer-intro-feature-head {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+}
+
+.lacquer-intro-feature-num {
+  font-family: var(--intro-font-mono);
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1.45;
+  letter-spacing: 0.04em;
+  color: var(--intro-ink-subtle);
+}
+
+.lacquer-intro-heading {
+  margin: 0;
+  font-size: clamp(1.0625rem, 0.98rem + 0.4vw, 1.25rem);
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.03em;
+  color: var(--intro-ink-solid);
+  text-wrap: balance;
+}
+
+.lacquer-intro-body {
+  margin: 0.625rem 0 0;
+  max-width: 38rem;
+  font-size: 0.875rem;
+  font-weight: 300;
+  line-height: 1.85;
+  color: var(--intro-ink-muted);
+  text-wrap: pretty;
+}
+
+/* --- デモ動画・静止画フレーム（0px角＋1px黒枠で方眼紙からくっきり浮かせる） --- */
+.lacquer-demo-figure {
+  position: relative;
+  margin: clamp(1.25rem, 1.1rem + 0.4vw, 1.5rem) 0 0;
+  padding: 0;
+}
+
+.lacquer-demo-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  container-type: inline-size;
+  border-radius: 0px;
+  border: 1px solid var(--intro-border);
+  background: var(--intro-surface);
+  box-shadow:
+    0 2px 6px rgba(17, 17, 17, 0.05),
+    0 12px 30px -6px rgba(17, 17, 17, 0.12);
+  overflow: hidden;
+}
+
+/* --- Section 05: 保守コスト最小化のアーキテクチャ構成図（常に16:9） --- */
+.lacquer-arch-stage {
+  padding: 4.5cqi 3.8cqi;
+  background-color: #fafafa;
+  background-image:
+    linear-gradient(to right, #ebebeb 1px, transparent 1px),
+    linear-gradient(to bottom, #ebebeb 1px, transparent 1px);
+  background-size: 3cqi 3cqi;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.lacquer-arch-grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1.02fr 0.17fr 1.2fr;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.lacquer-arch-browser,
+.lacquer-arch-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0px;
+  background: #ffffff;
+}
+
+.lacquer-arch-browser {
+  border: max(1px, 0.2cqi) solid #111111;
+  box-shadow: 0.5cqi 0.5cqi 0 #111111;
+}
+
+.lacquer-arch-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8cqi;
+  padding: 1.5cqi 1.9cqi;
+  border-bottom: max(1px, 0.16cqi) solid #111111;
+}
+
+.lacquer-arch-head-dark {
+  background: #111111;
+  color: #ffffff;
+}
+
+.lacquer-arch-head-muted {
+  background: #f5f5f5;
+  color: #262626;
+  border-bottom-color: #a3a3a3;
+}
+
+.lacquer-arch-head-light {
+  background: #ffffff;
+  color: #111111;
+}
+
+.lacquer-arch-tag {
+  font-family: var(--intro-font-mono);
+  font-size: 1.55cqi;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.lacquer-arch-subtag {
+  font-size: 1.28cqi;
+  font-weight: 400;
+  color: #d4d4d4;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.lacquer-arch-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 1.9cqi;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+
+.lacquer-arch-item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.4cqi;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.lacquer-arch-item:last-child {
+  border-bottom: none;
+}
+
+.lacquer-arch-item-key {
+  font-family: var(--intro-font-mono);
+  font-size: 1.25cqi;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #666666;
+  line-height: 1.15;
+}
+
+.lacquer-arch-item-val {
+  font-size: 1.72cqi;
+  font-weight: 500;
+  color: #111111;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.lacquer-arch-arrows {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.lacquer-arch-right {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 2.8cqi;
+}
+
+.lacquer-arch-card-minimal {
+  border: max(1px, 0.18cqi) dashed #737373;
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.lacquer-arch-card-permanent {
+  border: max(1px, 0.2cqi) solid #111111;
+  box-shadow: 0.45cqi 0.45cqi 0 #d4d4d4;
+}
+
+.lacquer-arch-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: max(2px, 0.4cqi) max(4px, 0.85cqi);
+  border: 1px solid #737373;
+  background: #ffffff;
+  color: #404040;
+  font-family: var(--intro-font-mono);
+  font-size: 1.22cqi;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.lacquer-arch-badge-solid {
+  border-color: #111111;
+  background: #111111;
+  color: #ffffff;
+}
+
+.lacquer-arch-card-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 1.5cqi 1.9cqi;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.65cqi;
+}
+
+.lacquer-arch-card-title {
+  margin: 0;
+  font-size: 1.72cqi;
+  font-weight: 600;
+  color: #111111;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.lacquer-arch-card-note {
+  margin: 0;
+  font-size: 1.3cqi;
+  font-weight: 300;
+  color: #525252;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.lacquer-demo-video,
+.lacquer-demo-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 動画フレーム右下に置く控えめな再生／一時停止ボタン（WCAG 2.2.2 準拠） */
+.lacquer-demo-controls {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.lacquer-demo-playback-btn {
+  appearance: none;
+  border: 1px solid var(--intro-hairline);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--intro-ink-subtle);
+  min-block-size: 1.625rem;
+  padding: 0.1875rem 0.6rem;
+  border-radius: 0px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-family: inherit;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    color var(--intro-duration-fast) ease,
+    border-color var(--intro-duration-fast) ease,
+    background-color var(--intro-duration-fast) ease;
+}
+
+@media (hover: hover) {
+  .lacquer-demo-playback-btn:hover {
+    color: var(--intro-ink-solid);
+    border-color: var(--intro-border);
+    background: var(--intro-surface);
+  }
+}
+
+.lacquer-demo-playback-btn:focus-visible,
+.lacquer-demo-playback-btn[data-state="paused"] {
+  color: var(--intro-ink-solid);
+  border-color: var(--intro-border);
+}
+
+.lacquer-demo-playback-icon {
+  position: relative;
+  display: block;
+  width: 0.5rem;
+  height: 0.5625rem;
+}
+
+.lacquer-demo-playback-btn[data-state="playing"] .lacquer-demo-playback-icon::before,
+.lacquer-demo-playback-btn[data-state="playing"] .lacquer-demo-playback-icon::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 1.75px;
+  height: 100%;
+  background: currentColor;
+}
+
+.lacquer-demo-playback-btn[data-state="playing"] .lacquer-demo-playback-icon::before {
+  left: 0.5px;
+}
+
+.lacquer-demo-playback-btn[data-state="playing"] .lacquer-demo-playback-icon::after {
+  right: 0.5px;
+}
+
+.lacquer-demo-playback-btn[data-state="paused"] .lacquer-demo-playback-icon::before {
+  content: "";
+  position: absolute;
+  top: 0.5px;
+  left: 1px;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 4px 0 4px 6.5px;
+  border-color: transparent transparent transparent currentColor;
+}
+
+/* --- 制作者ステートメントカード -------------------------------------- */
+.lacquer-intro-author-card {
+  padding: clamp(1.35rem, 1.1rem + 0.8vw, 1.75rem)
+    clamp(1.25rem, 1rem + 1vw, 1.85rem);
+  border-radius: 0px;
+  border: 1px solid var(--intro-border);
+  background: var(--intro-surface);
+}
+
+.lacquer-intro-author-header {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.lacquer-intro-author-avatar-wrap {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+}
+
+.lacquer-intro-author-avatar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0px;
+  border: 1px solid var(--intro-border);
+  object-fit: cover;
+  background: #ffffff;
+}
+
+.lacquer-intro-author-meta {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.lacquer-intro-author-name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--intro-ink-solid);
+}
+
+.lacquer-intro-author-role {
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--intro-ink-subtle);
+}
+
+.lacquer-intro-summary {
+  margin: clamp(0.875rem, 0.8rem + 0.25vw, 1rem) 0 0;
+  max-width: 40rem;
+  font-size: clamp(0.875rem, 0.855rem + 0.12vw, 0.9375rem);
+  font-weight: 300;
+  line-height: 1.95;
+  color: var(--intro-ink-body);
+  text-wrap: pretty;
+}
+
+/* --- フッター（hinata.works） ---------------------------------------- */
+.lacquer-intro-footer {
+  margin-top: clamp(3.5rem, 2.75rem + 1.5vw, 4.5rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.lacquer-intro-footer-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.25rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0px;
+  color: var(--intro-ink-subtle);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  transition: color var(--intro-duration-fast) ease;
+}
+
+@media (hover: hover) {
+  .lacquer-intro-footer-link:hover {
+    color: var(--intro-ink-solid);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+    text-decoration-color: var(--intro-hairline);
+  }
+}
+
+/* --- モバイル微調整 -------------------------------------------------- */
+@media (max-width: 600px) {
+  .lacquer-intro-feature-head {
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0.25rem 0.75rem;
+  }
+
+  .lacquer-intro-feature-num {
+    font-size: 1rem;
+  }
+
+  .lacquer-demo-playback-btn {
+    min-block-size: 1.875rem;
+    padding: 0.25rem 0.625rem;
+  }
+
+  .lacquer-intro-cta {
+    min-block-size: 3rem;
+    padding: 0.75rem 1.5rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .lacquer-demo-playback-btn {
+    min-block-size: 2.25rem;
+    padding: 0.35rem 0.75rem;
+  }
+
+  .lacquer-intro-footer-link {
+    min-block-size: 2.75rem;
+  }
+}

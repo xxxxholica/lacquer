@@ -2,8 +2,8 @@ import { CdSpindleSvg } from "@/components/ui/CdSpindleSvg";
 
 interface DiscLoadingScreenProps {
   label?: string;
-  /** Cover the parent container as a fadeable overlay instead of occupying normal flow */
-  overlay?: boolean;
+  /** Cover the parent container ("absolute" / true) or full viewport ("fixed") instead of occupying normal flow */
+  overlay?: boolean | "fixed";
   /** Trigger fade-out transition before unmounting */
   fadingOut?: boolean;
 }
@@ -16,6 +16,13 @@ export function DiscLoadingScreen({
   overlay = false,
   fadingOut = false,
 }: DiscLoadingScreenProps) {
+  const positionClass =
+    overlay === "fixed"
+      ? "fixed inset-0 z-50"
+      : overlay
+        ? "absolute inset-0 z-50"
+        : "h-dvh w-full";
+
   return (
     <div
       role="status"
@@ -23,9 +30,7 @@ export function DiscLoadingScreen({
       aria-busy="true"
       aria-hidden={fadingOut ? true : undefined}
       data-fading={fadingOut ? "true" : undefined}
-      className={`${
-        overlay ? "absolute inset-0 z-50" : "h-dvh w-full"
-      } lacquer-loading-overlay lacquer-grid-bg flex flex-col items-center justify-center overflow-hidden select-none px-4`}
+      className={`${positionClass} lacquer-loading-overlay lacquer-grid-bg flex flex-col items-center justify-center overflow-hidden select-none px-4`}
     >
       <div
         aria-hidden="true"

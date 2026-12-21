@@ -1,10 +1,10 @@
 import { ViewTransition } from "react";
-import { TopGalleryPage } from "@/components/gallery/TopGalleryPage";
+import { IntroducePage } from "@/components/intro/IntroducePage";
 
 export default function HomePage() {
   return (
     <ViewTransition enter="page-fade" exit="page-fade" default="none">
-      <TopGalleryPage />
+      <IntroducePage />
     </ViewTransition>
   );
 }

@@ -4,7 +4,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -17,6 +16,7 @@ import { ProfileModal } from "@/components/modals/ProfileModal";
 import { AudioDeckEngine } from "@/components/player/AudioDeckEngine";
 import { ContextPlayerPane } from "@/components/player/ContextPlayerPane";
 import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
+import { useIntroLoadingPhase } from "@/hooks/useIntroLoadingPhase";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { consumeSkipDiscIntro, markSkipDiscIntro } from "@/lib/discIntroState";
 import {
@@ -24,6 +24,7 @@ import {
   formatDiscHref,
   formatProfilePath,
   formatSharedDiscPath,
+  generatePrefixedId,
   type DiscRouteRef,
 } from "@/lib/handle";
 import { setCachedHydratedDisc } from "@/lib/hydratedDiscCache";
@@ -36,9 +37,6 @@ import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import type { DiscPlateIndex, LacquerDisc } from "@/types/lacquer";
 
-const DISC_INTRO_DWELL_MS = 650;
-const DISC_INTRO_FADE_MS = 260;
-
 interface DiscWorkspaceProps {
   routeRef: DiscRouteRef;
   routeUsername?: string;
@@ -50,13 +48,6 @@ interface DiscWorkspaceProps {
   sharedDisc?: LacquerDisc | null;
   /** Encoded `v1.<b64url>` payload for preserving shared links in CD/QR switching */
   sharedPayload?: string;
-}
-
-function makeClientDraftId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `disc_${crypto.randomUUID().slice(0, 8)}`;
-  }
-  return `disc_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export function DiscWorkspace({
@@ -82,7 +73,7 @@ export function DiscWorkspace({
   const setActivePlate = useDiscStore((s) => s.setActivePlate);
   const stopPlayback = usePlayerStore((s) => s.stopPlayback);
 
-  const [draftId] = useState<string>(makeClientDraftId);
+  const [draftId] = useState<string>(() => generatePrefixedId("disc"));
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [addTargetParentId, setAddTargetParentId] = useState<string | null>(
@@ -92,22 +83,6 @@ export function DiscWorkspace({
   const [saveStatusMessage, setSaveStatusMessage] = useState("");
   const skipKey =
     createdDiscId ?? savedDiscId ?? (sharedDisc ? sharedDisc.username : routeUsername || "new");
-  const [introPhase, setIntroPhase] = useState<"holding" | "fading" | "done">(
-    () => {
-      if (typeof window === "undefined") return "holding";
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        return "done";
-      }
-      if (new URLSearchParams(window.location.search).get("profile") === "1") {
-        return "done";
-      }
-      return consumeSkipDiscIntro(skipKey) ||
-        (routeUsername && consumeSkipDiscIntro(routeUsername))
-        ? "done"
-        : "holding";
-    }
-  );
-  const mountedAtRef = useRef<number | null>(null);
 
   const storageSnapshot = useSyncExternalStore(
     subscribeToMyDiscStorage,
@@ -584,25 +559,13 @@ export function DiscWorkspace({
     [isReadOnly, activeDiscId, isDraftUnsaved, resolvedRouteRef]
   );
 
-  useEffect(() => {
-    if (mountedAtRef.current === null) {
-      mountedAtRef.current = Date.now();
-    }
-    if (introPhase === "done") return;
-    if (introPhase === "holding") {
-      if (!isReadyToMountWorkspace) return;
-      const elapsed = Date.now() - mountedAtRef.current;
-      const remaining = Math.max(0, DISC_INTRO_DWELL_MS - elapsed);
-      const timer = window.setTimeout(() => {
-        setIntroPhase("fading");
-      }, remaining);
-      return () => window.clearTimeout(timer);
-    }
-    const timer = window.setTimeout(() => {
-      setIntroPhase("done");
-    }, DISC_INTRO_FADE_MS);
-    return () => window.clearTimeout(timer);
-  }, [introPhase, isReadyToMountWorkspace]);
+  const introPhase = useIntroLoadingPhase({
+    isReady: isReadyToMountWorkspace,
+    shouldSkipInitially: () =>
+      new URLSearchParams(window.location.search).get("profile") === "1" ||
+      consumeSkipDiscIntro(skipKey) ||
+      Boolean(routeUsername && consumeSkipDiscIntro(routeUsername)),
+  });
 
   // `?profile=1` opens the profile modal once and removes the query flag
   useEffect(() => {

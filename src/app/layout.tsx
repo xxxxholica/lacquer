@@ -17,7 +17,14 @@ const notoSansJp = Noto_Sans_JP({
 export const metadata: Metadata = {
   title: "LACQUER｜辿ってきた音の系譜をCDに刻む",
   description:
-    "この曲が好きになったのは、あの曲があったから。辿ってきた音の系譜をCDに刻み、共有する。",
+    "曲だけでなく、ルーツと辿ってきた過程ごと共有し、誰かの軌跡に触れるための音楽系譜CDアプリ。登録不要・ブラウザ完結。",
+  openGraph: {
+    type: "website",
+    siteName: "LACQUER",
+    title: "LACQUER｜辿ってきた音の系譜をCDに刻む",
+    description:
+      "曲だけでなく、ルーツと辿ってきた過程ごと共有し、誰かの軌跡に触れるための音楽系譜CDアプリ。登録不要・ブラウザ完結。",
+  },
 };
 
 export const viewport: Viewport = {

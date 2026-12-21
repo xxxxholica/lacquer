@@ -75,10 +75,10 @@ export function DiscNotFoundView({
 
           <div className="mt-5 flex flex-wrap gap-2">
             <Link
-              href="/"
+              href="/shelf"
               className="px-4 py-2 bg-[#111111] text-white text-xs font-bold tracking-wider hover:bg-[#333333]"
             >
-              トップギャラリーへ
+              CD棚へ
             </Link>
             <Link
               href="/studio"
