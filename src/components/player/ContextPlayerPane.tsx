@@ -8,7 +8,6 @@ import {
   Pencil,
   Play,
   Plus,
-  RotateCcw,
   X,
 } from "lucide-react";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
@@ -16,7 +15,6 @@ import { getNodesForPlate } from "@/lib/discPlates";
 import { formatTimecode } from "@/lib/playbackActions";
 import {
   cloneTrackPhraseRows,
-  createEmptyTrackPhraseRows,
   formatTrackPhraseRow,
   isCustomPhraseValue,
   MAX_PHRASE_SLOT_LENGTH,
@@ -263,14 +261,6 @@ function InlineNoteCard({ node }: { node: TrackNode }) {
     setActiveBlank(null);
   };
 
-  const handleResetRows = () => {
-    commitRows(createEmptyTrackPhraseRows());
-    setActiveBlank(null);
-  };
-
-  const hasAnySelection = rowsDraft.some((row) =>
-    row.some((slot) => slot.trim().length > 0)
-  );
   const activeRowSpec =
     activeBlank !== null ? TRACK_PHRASE_ROWS[activeBlank.rowIndex] : null;
   const activeBlankSpec =
@@ -408,17 +398,6 @@ function InlineNoteCard({ node }: { node: TrackNode }) {
         <div key="fill-in-rows" className="lacquer-fade-enter flex flex-col">
           <div className={DETAIL_CARD_HEADER_CLASS}>
             <h3 className={DETAIL_CARD_TITLE_CLASS}>NOTE</h3>
-            {hasAnySelection ? (
-              <button
-                type="button"
-                onClick={handleResetRows}
-                aria-label="選択項目をリセット"
-                title="リセット"
-                className="w-5 h-5 inline-flex items-center justify-center text-[#78716C] hover:text-[#111111] transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" aria-hidden="true" />
-              </button>
-            ) : null}
           </div>
 
           {TRACK_PHRASE_ROWS.map((row, rIdx) => {

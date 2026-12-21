@@ -76,6 +76,24 @@ describe("handle helpers", () => {
     assert.equal(handleMod.isValidShortId("Ab12_d34"), false);
     assert.equal(handleMod.isValidShortId("Ab12-d34"), false);
   });
+
+  it("matchesDiscSearchQuery が @付き・全角＠付きハンドル、曲名、アーティスト名を一致判定する", () => {
+    const sample = {
+      username: "master_cut",
+      bio: "夜に聴く3枚組",
+      nodes: [
+        { title: "エイリアンズ", artist: "KIRINJI" },
+        { title: "Luv (sic) pt2", artist: "Nujabes" },
+      ],
+    };
+
+    assert.equal(handleMod.matchesDiscSearchQuery(sample, "@master_cut"), true);
+    assert.equal(handleMod.matchesDiscSearchQuery(sample, "＠MASTER"), true);
+    assert.equal(handleMod.matchesDiscSearchQuery(sample, "master_cut"), true);
+    assert.equal(handleMod.matchesDiscSearchQuery(sample, "kirinji"), true);
+    assert.equal(handleMod.matchesDiscSearchQuery(sample, "エイリアンズ"), true);
+    assert.equal(handleMod.matchesDiscSearchQuery(sample, "@other_user"), false);
+  });
 });
 
 describe("avatar URL & preset validation", () => {

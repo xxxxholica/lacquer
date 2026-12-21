@@ -6,7 +6,6 @@ import {
   useId,
   useRef,
   useState,
-  type ReactNode,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
@@ -82,108 +81,6 @@ interface ProfileModalProps {
   sharedPayload?: string;
 }
 
-const HOLD_ACTION_MS = 900;
-
-interface HoldActionButtonProps {
-  icon: ReactNode;
-  ariaLabel: string;
-  title: string;
-  durationMs?: number;
-  onHoldStart?: () => void;
-  onConfirm: () => void;
-  onShortCancel?: () => void;
-}
-
-/** Square 1:1 press-and-hold icon button with horizontal progress fill. */
-function HoldActionButton({
-  icon,
-  ariaLabel,
-  title,
-  durationMs = HOLD_ACTION_MS,
-  onHoldStart,
-  onConfirm,
-  onShortCancel,
-}: HoldActionButtonProps) {
-  const [isHolding, setIsHolding] = useState(false);
-  const holdTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (holdTimerRef.current !== null) {
-        window.clearTimeout(holdTimerRef.current);
-      }
-    };
-  }, []);
-
-  const cancelHold = (notifyShort = false) => {
-    const wasPending = holdTimerRef.current !== null;
-    if (holdTimerRef.current !== null) {
-      window.clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
-    }
-    setIsHolding(false);
-    if (notifyShort && wasPending) {
-      onShortCancel?.();
-    }
-  };
-
-  const startHold = () => {
-    if (holdTimerRef.current !== null) {
-      window.clearTimeout(holdTimerRef.current);
-    }
-    onHoldStart?.();
-    setIsHolding(true);
-    holdTimerRef.current = window.setTimeout(() => {
-      holdTimerRef.current = null;
-      setIsHolding(false);
-      onConfirm();
-    }, durationMs);
-  };
-
-  return (
-    <button
-      type="button"
-      aria-label={ariaLabel}
-      title={title}
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        startHold();
-      }}
-      onPointerUp={() => cancelHold(true)}
-      onPointerLeave={() => cancelHold(false)}
-      onPointerCancel={() => cancelHold(false)}
-      onKeyDown={(e) => {
-        if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
-          e.preventDefault();
-          startHold();
-        }
-      }}
-      onKeyUp={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          cancelHold(true);
-        }
-      }}
-      onBlur={() => cancelHold(false)}
-      onContextMenu={(e) => e.preventDefault()}
-      className="relative isolate overflow-hidden touch-none select-none w-7 h-7 border border-[#111111] bg-white hover:bg-[#F5F5F5] shrink-0 inline-flex items-center justify-center cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
-    >
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 bg-[#111111] origin-left pointer-events-none"
-        style={{
-          transform: isHolding ? "scaleX(1)" : "scaleX(0)",
-          transition: isHolding
-            ? `transform ${durationMs}ms linear`
-            : "transform 150ms ease-out",
-        }}
-      />
-      <span className="relative z-10 inline-flex items-center justify-center text-white mix-blend-difference pointer-events-none">
-        {icon}
-      </span>
-    </button>
-  );
-}
-
 function SelectedTileBadge() {
   return (
     <span className="absolute bottom-1 right-1 z-30 w-4 h-4 bg-[#111111] text-white border border-white flex items-center justify-center pointer-events-none">
@@ -225,9 +122,8 @@ function ProfileModalContent({
   const [isEditingUsername, setIsEditingUsername] = useState(false);
   const [urlCopied, setUrlCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
-  const [forkHint, setForkHint] = useState(false);
+  const [forkConfirmOpen, setForkConfirmOpen] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
-  const forkHintTimerRef = useRef<number | null>(null);
   const cancelUsernameEditRef = useRef(false);
 
   const [draftUsername, setDraftUsername] = useState(disc.username);
@@ -242,23 +138,8 @@ function ProfileModalContent({
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
-      if (forkHintTimerRef.current !== null) {
-        window.clearTimeout(forkHintTimerRef.current);
-      }
     };
   }, []);
-
-  const showForkHoldHint = () => {
-    setCopyError(null);
-    setForkHint(true);
-    if (forkHintTimerRef.current !== null) {
-      window.clearTimeout(forkHintTimerRef.current);
-    }
-    forkHintTimerRef.current = window.setTimeout(() => {
-      forkHintTimerRef.current = null;
-      setForkHint(false);
-    }, 3500);
-  };
 
   useEffect(() => {
     if (isEditingUsername) {
@@ -309,7 +190,7 @@ function ProfileModalContent({
 
   const handleCopyUrl = async () => {
     setCopyError(null);
-    setForkHint(false);
+    setForkConfirmOpen(false);
     try {
       const portable = toPortableDisc(disc);
       let shareUrl: string;
@@ -421,12 +302,16 @@ function ProfileModalContent({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) {
         e.preventDefault();
+        if (forkConfirmOpen) {
+          setForkConfirmOpen(false);
+          return;
+        }
         onRequestClose();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isExiting, onRequestClose]);
+  }, [isExiting, forkConfirmOpen, onRequestClose]);
 
   const handleSubmitMeta = (e: React.FormEvent) => {
     e.preventDefault();
@@ -612,34 +497,23 @@ function ProfileModalContent({
               ) : null}
 
               {readOnly && onForkDisc ? (
-                <span className="relative inline-flex shrink-0">
-                  <HoldActionButton
-                    icon={<CopyPlus className="w-3.5 h-3.5 shrink-0" />}
-                    ariaLabel="長押しで自分のCDとしてコピー"
-                    title="長押しで自分のCDとしてコピー"
-                    onHoldStart={() => {
-                      setCopyError(null);
-                      setForkHint(false);
-                    }}
-                    onConfirm={onForkDisc}
-                    onShortCancel={showForkHoldHint}
-                  />
-                  {forkHint ? (
-                    <span
-                      role="status"
-                      aria-live="polite"
-                      className="lacquer-popover-enter pointer-events-none absolute top-[calc(100%+7px)] left-1/2 -translate-x-1/2 z-30 whitespace-nowrap bg-[#111111] text-white border border-white/80 px-2.5 py-1 text-[10.5px] font-medium tracking-wide shadow-[2px_2px_0px_rgba(17,17,17,0.25)]"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-[#111111]"
-                      />
-                      <span className="relative z-10">
-                        長押しで自分のCDにコピー
-                      </span>
-                    </span>
-                  ) : null}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCopyError(null);
+                    setForkConfirmOpen((prev) => !prev);
+                  }}
+                  aria-expanded={forkConfirmOpen}
+                  aria-label="自分のCDとしてコピー"
+                  title="自分のCDとしてコピー"
+                  className={`w-7 h-7 border border-[#111111] shrink-0 inline-flex items-center justify-center cursor-pointer transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+                    forkConfirmOpen
+                      ? "bg-[#111111] text-white"
+                      : "bg-white text-[#111111] hover:bg-[#111111] hover:text-white"
+                  }`}
+                >
+                  <CopyPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                </button>
               ) : null}
             </div>
           </div>
@@ -649,7 +523,53 @@ function ProfileModalContent({
           {urlCopied ? "ページURLをコピーしました" : ""}
         </span>
 
-        {metaError || copyError ? (
+        {readOnly && onForkDisc ? (
+          <div
+            aria-hidden={!forkConfirmOpen}
+            className={`grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              forkConfirmOpen
+                ? "grid-rows-[1fr] opacity-100"
+                : "grid-rows-[0fr] opacity-0 pointer-events-none"
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div
+                role="region"
+                aria-label="自分のCDとしてコピーの確認"
+                className="mt-2.5 px-2.5 py-1.5 border border-[#111111] bg-[#FAFAFA] flex items-center justify-between gap-2"
+              >
+                <span className="text-[11.5px] font-medium text-[#111111] whitespace-nowrap truncate min-w-0">
+                  自分のCDにコピーしますか？
+                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    tabIndex={forkConfirmOpen ? 0 : -1}
+                    onClick={() => {
+                      setForkConfirmOpen(false);
+                      onForkDisc();
+                    }}
+                    className="h-7 px-2.5 border border-[#111111] bg-[#111111] text-white hover:bg-[#333333] text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors"
+                  >
+                    コピー
+                  </button>
+                  <button
+                    type="button"
+                    tabIndex={forkConfirmOpen ? 0 : -1}
+                    onClick={() => setForkConfirmOpen(false)}
+                    aria-label="コピーをキャンセル"
+                    title="キャンセル"
+                    className="w-7 h-7 border border-[#111111] bg-white text-[#111111] hover:bg-[#EFEFEF] inline-flex items-center justify-center cursor-pointer transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {!forkConfirmOpen && (metaError || copyError) ? (
           <p
             role="status"
             aria-live="polite"

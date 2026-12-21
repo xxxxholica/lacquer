@@ -58,19 +58,30 @@ interface StaticDiscRouteViewProps {
 export function StaticDiscRouteView({ mode }: StaticDiscRouteViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const searchKey = searchParams.toString();
   const queryId = (searchParams.get("id") ?? "").trim();
   const querySavedId = (searchParams.get("s") ?? "").trim();
   const queryUsername = (searchParams.get("u") ?? "").trim();
   const statusParam = (searchParams.get("status") ?? "").trim();
   const isNewParam = searchParams.get("new") === "1";
   const autosaveParam = searchParams.get("autosave") === "1";
+  const hasExplicitQueryRoute = Boolean(
+    queryId || querySavedId || isNewParam || statusParam || queryUsername
+  );
+
+  // Next.js App Router transitions update searchParams before history.pushState
+  // clears window.location.hash, without firing hashchange/popstate. Sync hash
+  // snapshots after commit so `#v1...` -> `?id=...` navigations never stall.
+  useEffect(() => {
+    window.dispatchEvent(new Event(HASH_NAVIGATED_EVENT));
+  }, [searchKey]);
 
   const hashSnapshot = useSyncExternalStore(
     subscribeToLocationHash,
     getLocationHashSnapshot,
     () => null
   );
-  const hashPayload = hashSnapshot ?? "";
+  const hashPayload = hasExplicitQueryRoute ? "" : (hashSnapshot ?? "");
 
   const [resolvedHash, setResolvedHash] = useState<ResolvedHashEntry | null>(
     null

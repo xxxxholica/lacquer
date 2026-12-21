@@ -224,3 +224,31 @@ export function formatQrHref(ref: DiscRouteRef): string {
 export function formatShortSharePath(shortId: string): string {
   return `/s/${shortId}`;
 }
+
+/**
+ * Match a top-gallery disc entry against user search input.
+ * Accepts `@handle`, full-width `＠handle`, bare `handle`, bio, track title, or artist.
+ */
+export function matchesDiscSearchQuery(
+  disc: {
+    username: string;
+    bio?: string;
+    nodes: ReadonlyArray<{ title: string; artist: string }>;
+  },
+  rawQuery: string
+): boolean {
+  const normalized = rawQuery.trim().replace(/^[@＠]+/, "@").toLowerCase();
+  if (!normalized) return true;
+  const handleWithAt = `@${disc.username.toLowerCase()}`;
+  if (handleWithAt.includes(normalized)) return true;
+  const withoutAt = normalized.startsWith("@")
+    ? normalized.slice(1)
+    : normalized;
+  if (!withoutAt) return true;
+  if (disc.bio?.toLowerCase().includes(withoutAt)) return true;
+  return disc.nodes.some(
+    (node) =>
+      node.title.toLowerCase().includes(withoutAt) ||
+      node.artist.toLowerCase().includes(withoutAt)
+  );
+}

@@ -12,6 +12,7 @@ import {
   MousePointerClick,
   Move,
   Plus,
+  RotateCcw,
   Volume2,
   X,
 } from "lucide-react";
@@ -48,7 +49,7 @@ import { sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { getYoutubeSquareCropClass } from "@/lib/youtube";
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
-import type { CatalogCandidate, TrackNode } from "@/types/lacquer";
+import type { CatalogCandidate, DiscPlateIndex, TrackNode } from "@/types/lacquer";
 
 interface InteractiveLineageCanvasProps {
   isDesktop: boolean;
@@ -91,6 +92,13 @@ const DESKTOP_CARD_HEIGHT = 174;
 
 const MOBILE_CARD_WIDTH = 104;
 const MOBILE_CARD_HEIGHT = 136;
+const TRAY_UNDO_DURATION_MS = 9000;
+
+interface DeletedStagedUndoState {
+  plateIndex: DiscPlateIndex;
+  item: StagedTrackItem;
+  index: number;
+}
 
 function findDropTargetAtPoint(x: number, y: number): DropTarget {
   if (typeof document === "undefined") return null;
@@ -173,6 +181,17 @@ export function InteractiveLineageCanvas({
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
   const [hoverTarget, setHoverTarget] = useState<DropTarget>(null);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+  const [deletedStagedUndo, setDeletedStagedUndo] =
+    useState<DeletedStagedUndoState | null>(null);
+  const trayUndoTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (trayUndoTimerRef.current !== null) {
+        window.clearTimeout(trayUndoTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (readOnly || !activeDiscId) return;
@@ -361,8 +380,22 @@ export function InteractiveLineageCanvas({
         ? desktopZoomMode.scale
         : readScale;
 
+  const clearTrayUndo = useCallback(() => {
+    if (trayUndoTimerRef.current !== null) {
+      window.clearTimeout(trayUndoTimerRef.current);
+      trayUndoTimerRef.current = null;
+    }
+    setDeletedStagedUndo(null);
+  }, []);
+
   const removeStagedTrack = useCallback(
-    (key: string) => {
+    (key: string, options?: { allowUndo?: boolean }) => {
+      const allowUndo = options?.allowUndo ?? false;
+      const currentList = stagedByPlate[activePlateIndex] ?? [];
+      const removedIndex = currentList.findIndex((item) => item.key === key);
+      if (removedIndex < 0) return;
+
+      const removedItem = currentList[removedIndex];
       setStagedByPlate((prev) => {
         const list = prev[activePlateIndex] ?? [];
         if (!list.some((item) => item.key === key)) return prev;
@@ -372,9 +405,44 @@ export function InteractiveLineageCanvas({
         };
       });
       setSelectedStagedKey((curr) => (curr === key ? null : curr));
+
+      if (allowUndo) {
+        if (trayUndoTimerRef.current !== null) {
+          window.clearTimeout(trayUndoTimerRef.current);
+        }
+        setDeletedStagedUndo({
+          plateIndex: activePlateIndex,
+          item: removedItem,
+          index: removedIndex,
+        });
+        trayUndoTimerRef.current = window.setTimeout(() => {
+          trayUndoTimerRef.current = null;
+          setDeletedStagedUndo(null);
+        }, TRAY_UNDO_DURATION_MS);
+      }
     },
-    [activePlateIndex]
+    [activePlateIndex, stagedByPlate]
   );
+
+  const handleUndoRemoveStagedTrack = useCallback(() => {
+    if (!deletedStagedUndo) return;
+    const { plateIndex, item, index } = deletedStagedUndo;
+    clearTrayUndo();
+    if (plateIndex === activePlateIndex && placedSourceKeys.has(item.key)) {
+      return;
+    }
+    setStagedByPlate((prev) => {
+      const list = prev[plateIndex] ?? [];
+      if (list.some((existing) => existing.key === item.key)) return prev;
+      const next = [...list];
+      const clampedIndex = Math.max(0, Math.min(index, next.length));
+      next.splice(clampedIndex, 0, item);
+      return {
+        ...prev,
+        [plateIndex]: next,
+      };
+    });
+  }, [deletedStagedUndo, clearTrayUndo, activePlateIndex, placedSourceKeys]);
 
   const handleAddFromSearch = useCallback(
     (candidate: CatalogCandidate): { ok: boolean; notice?: string } => {
@@ -978,6 +1046,11 @@ export function InteractiveLineageCanvas({
         {/* Interactive Correlation Map Viewport */}
         <div
           ref={canvasViewportRef}
+          onScroll={(e) => {
+            if (!needsHorizontalScroll && e.currentTarget.scrollLeft !== 0) {
+              e.currentTarget.scrollLeft = 0;
+            }
+          }}
           onClick={(e) => {
             if (e.target === e.currentTarget && activeSelectedStagedKey) {
               setSelectedStagedKey(null);
@@ -1078,7 +1151,7 @@ export function InteractiveLineageCanvas({
             >
               <div
                 style={{ width: scaledWidth, height: scaledHeight }}
-                className="relative shrink-0 overflow-hidden"
+                className="relative shrink-0 overflow-clip"
               >
                 <div
                   style={{
@@ -1440,6 +1513,41 @@ export function InteractiveLineageCanvas({
           )}
         </div>
 
+        {/* Floating Tray-Delete Undo Toast (above the bottom dock, without resizing the dock) */}
+        {!readOnly &&
+        deletedStagedUndo &&
+        deletedStagedUndo.plateIndex === activePlateIndex &&
+        !isDraggingCanvas &&
+        !isDraggingStaged ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="lacquer-chip-enter absolute bottom-3 left-1/2 -translate-x-1/2 z-30 w-[min(calc(100%-1.5rem),22rem)] bg-[#111111] text-white border border-[#111111] shadow-[3px_3px_0px_rgba(17,24,39,0.28)] px-3 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+          >
+            <span className="truncate min-w-0">
+              {truncateShort(deletedStagedUndo.item.candidate.title, 18)} を削除しました
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleUndoRemoveStagedTrack}
+                className="h-6 px-2 border border-white/80 bg-white text-[#111111] hover:bg-[#EFEFEF] text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>元に戻す</span>
+              </button>
+              <button
+                type="button"
+                onClick={clearTrayUndo}
+                aria-label="通知を閉じる"
+                className="w-5 h-5 inline-flex items-center justify-center text-white/75 hover:text-white cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         {/* Desktop Subtle Zoom Controls */}
         {isDesktop && plateNodes.length > 0 ? (
           <div className="absolute bottom-3 right-3 z-20 pointer-events-auto hidden lg:flex items-center border border-[#111111] bg-white shadow-[2px_2px_0px_#111111]">
@@ -1551,17 +1659,28 @@ export function InteractiveLineageCanvas({
                 <MousePointerClick className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">
                   {plateNodes.length === 0
-                    ? `原点枠をタップして配置 ・ ${truncateShort(selectedStagedItem.candidate.title, 18)}`
-                    : `配置先の曲か枠をタップ ・ ${truncateShort(selectedStagedItem.candidate.title, 18)}`}
+                    ? `原点枠を${isDesktop ? "クリック" : "タップ"}して配置 ・ ${truncateShort(selectedStagedItem.candidate.title, 18)}`
+                    : `配置先の曲か枠を${isDesktop ? "クリック" : "タップ"} ・ ${truncateShort(selectedStagedItem.candidate.title, 18)}`}
                 </span>
               </span>
-              <button
-                type="button"
-                onClick={() => setSelectedStagedKey(null)}
-                className="text-[11px] text-[#555555] hover:text-[#111111] underline shrink-0 cursor-pointer"
-              >
-                解除
-              </button>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    removeStagedTrack(selectedStagedItem.key, { allowUndo: true })
+                  }
+                  className="text-[11px] text-[#555555] hover:text-[#DC2626] underline cursor-pointer transition-colors"
+                >
+                  削除
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedStagedKey(null)}
+                  className="text-[11px] text-[#555555] hover:text-[#111111] underline cursor-pointer transition-colors"
+                >
+                  解除
+                </button>
+              </div>
             </div>
           ) : stagedTracks.length > 0 ? (
             <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-[#555555] min-w-0">
@@ -1571,19 +1690,20 @@ export function InteractiveLineageCanvas({
                   const hoveredItem = hoveredStagedKey
                     ? stagedTracks.find((item) => item.key === hoveredStagedKey)
                     : null;
+                  const selectAction = isDesktop ? "クリック" : "タップ";
                   if (hoveredItem) {
-                    return `${truncateShort(hoveredItem.candidate.title, 22)} ・ ドラッグまたはタップで配置`;
+                    return `${truncateShort(hoveredItem.candidate.title, 22)} ・ ドラッグまたは${selectAction}で配置`;
                   }
                   return plateNodes.length === 0
-                    ? "ドラッグ・タップで原点へ配置"
-                    : "ドラッグ・タップで配置 ・ 盤面からここへ戻せます";
+                    ? `ドラッグ・${selectAction}で原点へ配置`
+                    : `ドラッグ・${selectAction}で配置 ・ 盤面からここへ戻せます`;
                 })()}
               </span>
             </p>
           ) : null}
 
           {/* 1:1 Square "+" Trigger + 1:1 Jacket Icon Tray */}
-          <div className="flex items-center flex-wrap gap-2 min-w-0">
+          <div className="flex items-start flex-wrap gap-2.5 min-w-0">
             <button
               type="button"
               disabled={atTrackLimit}
@@ -1604,7 +1724,7 @@ export function InteractiveLineageCanvas({
             {stagedTracks.length === 0 &&
             !isDraggingCanvas &&
             plateNodes.length > 0 ? (
-              <p className="min-w-0 flex-1 flex items-center gap-1.5 text-[11px] font-medium text-[#555555] leading-snug">
+              <p className="min-w-0 flex-1 self-center flex items-center gap-1.5 text-[11px] font-medium text-[#555555] leading-snug">
                 <Move className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="min-w-0">
                   {atTrackLimit
@@ -1628,73 +1748,92 @@ export function InteractiveLineageCanvas({
                 return (
                   <div
                     key={item.key}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`${item.candidate.title} — ${item.candidate.artist}`}
-                    title={`${item.candidate.title} — ${item.candidate.artist}`}
-                    onPointerDown={(e) => {
-                      setHoveredStagedKey(null);
-                      startPointerDrag(e, "staged", item.key);
-                    }}
-                    onPointerEnter={(e) => {
-                      if (e.pointerType === "mouse") {
-                        setHoveredStagedKey(item.key);
-                      }
-                    }}
-                    onPointerLeave={() => {
-                      setHoveredStagedKey((curr) =>
-                        curr === item.key ? null : curr
-                      );
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setSelectedStagedKey((curr) =>
-                          curr === item.key ? null : item.key
-                        );
-                      }
-                    }}
-                    className={`group lacquer-chip-enter touch-none relative w-11 h-11 aspect-square shrink-0 border transition-all cursor-grab active:cursor-grabbing ${
-                      isDraggingThis
-                        ? "border-dashed border-[#111111] bg-white/60 opacity-40"
-                        : isSelectedThis
-                          ? "border-2 border-[#111111] ring-2 ring-[#111111] ring-offset-1"
-                          : isTrayHovered || isTrayHoverInvalid
-                            ? "border-white/60 bg-[#111111]"
-                            : "border-[#111111] bg-[#111111] shadow-[2px_2px_0px_#111111]"
-                    }`}
+                    className="lacquer-chip-enter relative w-11 shrink-0 flex flex-col items-center"
                   >
-                    <span className="block w-full h-full overflow-hidden pointer-events-none">
-                      {safeArt ? (
-                        <img
-                          src={safeArt}
-                          alt=""
-                          draggable={false}
-                          loading="lazy"
-                          decoding="async"
-                          referrerPolicy="no-referrer"
-                          className={`w-full h-full object-cover ${getYoutubeSquareCropClass(safeArt)}`.trim()}
-                        />
-                      ) : (
-                        <span className="w-full h-full flex items-center justify-center text-white/65">
-                          <Disc3 className="w-5 h-5" />
-                        </span>
-                      )}
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${item.candidate.title} — ${item.candidate.artist}`}
+                      title={`${item.candidate.title} — ${item.candidate.artist}`}
+                      onPointerDown={(e) => {
+                        setHoveredStagedKey(null);
+                        startPointerDrag(e, "staged", item.key);
+                      }}
+                      onPointerEnter={(e) => {
+                        if (e.pointerType === "mouse") {
+                          setHoveredStagedKey(item.key);
+                        }
+                      }}
+                      onPointerLeave={() => {
+                        setHoveredStagedKey((curr) =>
+                          curr === item.key ? null : curr
+                        );
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedStagedKey((curr) =>
+                            curr === item.key ? null : item.key
+                          );
+                        }
+                      }}
+                      className={`group touch-none relative w-11 h-11 aspect-square border transition-all cursor-grab active:cursor-grabbing ${
+                        isDraggingThis
+                          ? "border-dashed border-[#111111] bg-white/60 opacity-40"
+                          : isSelectedThis
+                            ? "border-2 border-[#111111] ring-2 ring-[#111111] ring-offset-1"
+                            : isTrayHovered || isTrayHoverInvalid
+                              ? "border-white/60 bg-[#111111]"
+                              : "border-[#111111] bg-[#111111] shadow-[2px_2px_0px_#111111]"
+                      }`}
+                    >
+                      <span className="block w-full h-full overflow-hidden pointer-events-none">
+                        {safeArt ? (
+                          <img
+                            src={safeArt}
+                            alt=""
+                            draggable={false}
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            className={`w-full h-full object-cover ${getYoutubeSquareCropClass(safeArt)}`.trim()}
+                          />
+                        ) : (
+                          <span className="w-full h-full flex items-center justify-center text-white/65">
+                            <Disc3 className="w-5 h-5" />
+                          </span>
+                        )}
+                      </span>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className={`mt-1 w-full text-[9px] leading-tight truncate text-center ${
+                        isTrayHovered || isTrayHoverInvalid
+                          ? "text-white/90"
+                          : isSelectedThis
+                            ? "font-bold text-[#111111]"
+                            : "text-[#555555]"
+                      }`}
+                    >
+                      {item.candidate.title}
                     </span>
 
-                    {/* Corner Remove Trigger */}
+                    {/* Corner Remove Trigger (larger target + Undo toast; hidden on mobile unless selected to avoid thumb mis-taps) */}
                     <button
                       type="button"
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={(e) => {
                         e.stopPropagation();
-                        removeStagedTrack(item.key);
+                        removeStagedTrack(item.key, { allowUndo: true });
                       }}
-                      aria-label={`${item.candidate.title} を削除`}
+                      aria-label={`${item.candidate.title} をトレイから削除`}
                       title="トレイから削除"
-                      className="absolute -top-1.5 -right-1.5 z-10 w-4 h-4 border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                      className={`absolute -top-1.5 -right-1.5 z-10 w-5 h-5 border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white items-center justify-center cursor-pointer transition-colors ${
+                        isDesktop || isSelectedThis ? "flex" : "hidden"
+                      }`}
                     >
-                      <X className="w-2.5 h-2.5" />
+                      <X className="w-3 h-3" />
                     </button>
                   </div>
                 );

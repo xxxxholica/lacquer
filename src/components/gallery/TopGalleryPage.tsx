@@ -26,7 +26,11 @@ import { EmptyDiscSlotCard } from "@/components/gallery/CdCaseSlotCard";
 import { CdJewelCaseCard } from "@/components/gallery/CdJewelCaseCard";
 import { importDiscFromImageFile } from "@/lib/discImageImport";
 import { clearSkipDiscIntro } from "@/lib/discIntroState";
-import { formatNewDiscPath, formatSharedDiscPath } from "@/lib/handle";
+import {
+  formatNewDiscPath,
+  formatSharedDiscPath,
+  matchesDiscSearchQuery,
+} from "@/lib/handle";
 import {
   createDefaultStarterSavedDiscs,
   getMyDiscStorageSnapshot,
@@ -69,16 +73,7 @@ const INITIAL_SAVED_ENTRIES: CatalogDiscEntry[] =
     })
   );
 
-function matchesSearchQuery(entry: CatalogDiscEntry, lowerQuery: string): boolean {
-  const { disc } = entry;
-  if (disc.username.toLowerCase().includes(lowerQuery)) return true;
-  if (disc.bio?.toLowerCase().includes(lowerQuery)) return true;
-  return disc.nodes.some(
-    (node) =>
-      node.title.toLowerCase().includes(lowerQuery) ||
-      node.artist.toLowerCase().includes(lowerQuery)
-  );
-}
+const UNDO_TOAST_DURATION_MS = 9000;
 
 function computeTrailingEmptySlotIndices(
   filledCount: number,
@@ -134,7 +129,7 @@ export function TopGalleryPage() {
     undoTimerRef.current = window.setTimeout(() => {
       undoTimerRef.current = null;
       setUndoDeleted(null);
-    }, 6000);
+    }, UNDO_TOAST_DURATION_MS);
   };
 
   const handleUndoDelete = () => {
@@ -148,14 +143,14 @@ export function TopGalleryPage() {
         undoDeleted.record,
         undoDeleted.index
       );
-      setShelfStatusMessage(`@${undoDeleted.username} の原盤を元に戻しました`);
+      setShelfStatusMessage(`@${undoDeleted.username} のCDを元に戻しました`);
     } else {
       localStorageDiscRepository.restoreSavedDisc(
         undoDeleted.record,
         undoDeleted.index
       );
       setShelfStatusMessage(
-        `@${undoDeleted.username} の原盤をSAVEDに戻しました`
+        `@${undoDeleted.username} のCDをSAVEDに戻しました`
       );
     }
     setUndoDeleted(null);
@@ -201,14 +196,14 @@ export function TopGalleryPage() {
     };
   }, [isClient, storageSnapshot]);
 
-  const trimmedQuery = query.trim().toLowerCase();
+  const trimmedQuery = query.trim();
   const isSearching = trimmedQuery.length > 0;
 
   const filteredCreated = useMemo(
     () =>
       isSearching
         ? createdEntries.filter((entry) =>
-            matchesSearchQuery(entry, trimmedQuery)
+            matchesDiscSearchQuery(entry.disc, trimmedQuery)
           )
         : createdEntries,
     [createdEntries, isSearching, trimmedQuery]
@@ -218,7 +213,7 @@ export function TopGalleryPage() {
     () =>
       isSearching
         ? savedEntries.filter((entry) =>
-            matchesSearchQuery(entry, trimmedQuery)
+            matchesDiscSearchQuery(entry.disc, trimmedQuery)
           )
         : savedEntries,
     [savedEntries, isSearching, trimmedQuery]
@@ -258,7 +253,7 @@ export function TopGalleryPage() {
       if (filteredCreated.length <= 1) {
         setDeleteShelf(null);
       }
-      setShelfStatusMessage(`@${entry.disc.username} の原盤を削除しました`);
+      setShelfStatusMessage(`@${entry.disc.username} のCDを削除しました`);
       return;
     }
     if (entry.kind === "saved") {
@@ -278,7 +273,7 @@ export function TopGalleryPage() {
         setDeleteShelf(null);
       }
       setShelfStatusMessage(
-        `@${entry.disc.username} の原盤をSAVEDから削除しました`
+        `@${entry.disc.username} のCDをSAVEDから削除しました`
       );
     }
   };
@@ -397,7 +392,7 @@ export function TopGalleryPage() {
               <search className="flex-1 max-w-md">
                 <div className="relative flex items-center">
                   <label htmlFor={searchId} className="sr-only">
-                    原盤を検索
+                    CDを検索
                   </label>
                   <Search
                     aria-hidden="true"
@@ -450,7 +445,7 @@ export function TopGalleryPage() {
             <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-12">
               <div className="border border-[#111111] bg-white p-8 text-center max-w-md mx-auto">
                 <p className="text-sm font-bold text-[#111111]">
-                  一致する原盤が見つかりませんでした
+                  一致するCDが見つかりませんでした
                 </p>
                 <p className="mt-1.5 text-xs text-[#666666]">
                   別のユーザー名やアーティスト名でお試しください。
@@ -478,7 +473,7 @@ export function TopGalleryPage() {
                     <div className="flex items-center gap-1.5 shrink-0">
                       {isDeletingCreated ? (
                         <span className="text-[11px] font-bold text-[#DC2626] mr-1">
-                          削除する原盤を選択
+                          削除するCDを選択
                         </span>
                       ) : null}
                       {canCreateMore && !isDeletingCreated ? (
@@ -509,7 +504,7 @@ export function TopGalleryPage() {
                           isDeletingCreated
                             ? "削除モードを終了"
                             : filteredCreated.length === 0
-                              ? "削除できる原盤がありません"
+                              ? "削除できるCDがありません"
                               : "削除"
                         }
                         className={
@@ -608,7 +603,7 @@ export function TopGalleryPage() {
                     <div className="flex items-center gap-1.5 shrink-0">
                       {isDeletingSaved ? (
                         <span className="text-[11px] font-bold text-[#DC2626] mr-1">
-                          削除する原盤を選択
+                          削除するCDを選択
                         </span>
                       ) : null}
                       {canSaveMore && !isDeletingSaved ? (
@@ -640,7 +635,7 @@ export function TopGalleryPage() {
                           isDeletingSaved
                             ? "削除モードを終了"
                             : filteredSaved.length === 0
-                              ? "削除できる原盤がありません"
+                              ? "削除できるCDがありません"
                               : "削除"
                         }
                         className={

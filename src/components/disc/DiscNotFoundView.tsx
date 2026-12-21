@@ -29,20 +29,20 @@ export function DiscNotFoundView({
 
   const heading =
     variant === "expired"
-      ? "共有リンクの有効期限が切れています"
+      ? "共有リンクが無効または期限切れです"
       : variant === "invalid"
-        ? "共有ディスクのデータを読み込めませんでした"
+        ? "共有CDのデータを読み込めませんでした"
         : routeUsername
-          ? `@${routeUsername} の原盤が見つかりません`
-          : "原盤が見つかりません";
+          ? `@${routeUsername} のCDが見つかりません`
+          : "CDが見つかりません";
 
   const description =
     detailMessage ??
     (variant === "expired"
-      ? "短縮URLの保管期限を過ぎています。書き出したジャケット画像があれば下から復元できます。"
+      ? "短縮URLの保管期限（90日）を過ぎているか、URLに誤りがある可能性があります。書き出したPNGカードがあれば下から復元できます。"
       : variant === "invalid"
-        ? "URLデータが破損しているか未対応の形式です。ジャケット画像があれば下から復元できます。"
-        : "該当する原盤が見つかりませんでした。ジャケット画像があれば下から復元できます。");
+        ? "URLデータが破損しているか未対応の形式です。書き出したPNGカードがあれば下から復元できます。"
+        : "該当するCDが見つかりませんでした。書き出したPNGカードがあれば下から復元できます。");
 
   return (
     <div className="min-h-dvh w-full flex flex-col bg-[#FAFAFA] text-[#111111]">
@@ -57,7 +57,7 @@ export function DiscNotFoundView({
           href="/studio"
           className="px-2.5 py-1 border border-[#111111] bg-[#111111] text-white font-mono text-[10px] tracking-wider"
         >
-          {hasOwnDisc ? "自分の原盤" : "新規作成"}
+          {hasOwnDisc ? "自分のCD" : "新規作成"}
         </Link>
       </header>
 
@@ -84,7 +84,7 @@ export function DiscNotFoundView({
               href="/studio"
               className="px-4 py-2 border border-[#111111] bg-white text-[#111111] text-xs font-bold tracking-wider hover:bg-[#FAFAFA]"
             >
-              {hasOwnDisc ? "自分の原盤を開く" : "新規作成"}
+              {hasOwnDisc ? "自分のCDを開く" : "新規作成"}
             </Link>
           </div>
         </div>

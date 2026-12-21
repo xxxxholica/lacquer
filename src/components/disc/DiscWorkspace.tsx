@@ -80,7 +80,6 @@ export function DiscWorkspace({
   const forkDiscAsMine = useDiscStore((s) => s.forkDiscAsMine);
   const selectNode = useDiscStore((s) => s.selectNode);
   const setActivePlate = useDiscStore((s) => s.setActivePlate);
-  const startNodePlayback = usePlayerStore((s) => s.startNodePlayback);
   const stopPlayback = usePlayerStore((s) => s.stopPlayback);
 
   const [draftId] = useState<string>(makeClientDraftId);
@@ -436,12 +435,15 @@ export function DiscWorkspace({
   const handleSelectTrack = useCallback(
     (nodeId: string) => {
       selectNode(nodeId);
-      startNodePlayback(nodeId);
+      const { playingNodeId } = usePlayerStore.getState();
+      if (playingNodeId && playingNodeId !== nodeId) {
+        stopPlayback();
+      }
       if (!isDesktop) {
         setMobileSheetOpen(true);
       }
     },
-    [selectNode, startNodePlayback, isDesktop]
+    [selectNode, stopPlayback, isDesktop]
   );
 
   const handleMobileSheetOpenChange = useCallback(

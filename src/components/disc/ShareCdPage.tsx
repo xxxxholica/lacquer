@@ -30,6 +30,7 @@ import { HeaderBar } from "@/components/layout/HeaderBar";
 import { DiscLoadingScreen } from "@/components/ui/DiscLoadingScreen";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { MAX_DISC_GROOVES } from "@/constants/presets";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { markSkipDiscIntro, setActiveQrUsername } from "@/lib/discIntroState";
 import { formatDiscSpineCountLabel } from "@/lib/discPlates";
@@ -83,10 +84,33 @@ const INITIAL_QR_RY = 166;
 const IDLE_RESTORE_DELAY_MS = 1500;
 const RX_RESTORE_RATE = 1.6;
 const EDGE_SWIPE_GUARD_PX = 24;
+const CLEAR_FACE_NZ_THRESHOLD = 0.35;
 
 function getNearestCoterminalAngle(current: number, targetMod: 0 | 180): number {
   const baseTurns = Math.round((current - targetMod) / 360);
   return baseTurns * 360 + targetMod;
+}
+
+function getFaceNormalZ(rx: number, ry: number): number {
+  return Math.cos((rx * Math.PI) / 180) * Math.cos((ry * Math.PI) / 180);
+}
+
+/**
+ * Resolves the target face on a single tap/click:
+ * - If a face is clearly visible (|nz| >= 0.35), flip to the opposite face.
+ * - If the case is currently nearly edge-on while rotating, finish turning to
+ *   the opposite of the last clearly visible face instead of snapping back.
+ */
+function resolveTapTargetFace(
+  rx: number,
+  ry: number,
+  lastStableFace: CdFace
+): CdFace {
+  const nz = getFaceNormalZ(rx, ry);
+  if (Math.abs(nz) >= CLEAR_FACE_NZ_THRESHOLD) {
+    return nz < 0 ? "front" : "back";
+  }
+  return lastStableFace === "front" ? "back" : "front";
 }
 
 function ShareCdShowcase({
@@ -104,12 +128,14 @@ function ShareCdShowcase({
   onToggleSave?: () => void;
   saveStatusMessage?: string;
 }) {
+  const isDesktop = useIsDesktop();
   const [reducedMotion] = useState(() =>
     typeof window !== "undefined"
       ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
       : false
   );
   const [isAutoRotating, setIsAutoRotating] = useState(() => !reducedMotion);
+  const isAutoRotatingRef = useRef(!reducedMotion);
   const [shuttleDir, setShuttleDir] = useState<-1 | 0 | 1>(0);
   const [activeFace, setActiveFace] = useState<CdFace>("back");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
@@ -124,6 +150,7 @@ function ShareCdShowcase({
   const boxRef = useRef<HTMLDivElement | null>(null);
   const shadowRef = useRef<HTMLDivElement | null>(null);
   const lastFaceRef = useRef<CdFace>("back");
+  const stableFaceRef = useRef<CdFace>("back");
   const lastDragAtRef = useRef(0);
   const angleRef = useRef({
     rx: reducedMotion ? 0 : REST_TILT_X,
@@ -227,6 +254,11 @@ function ShareCdShowcase({
   const featuredLine = formatFeaturedTrackLine(disc);
   const subtitleLine = featuredLine || "まだ曲が刻まれていません";
 
+  const setAutoRotatingSync = useCallback((next: boolean) => {
+    isAutoRotatingRef.current = next;
+    setIsAutoRotating(next);
+  }, []);
+
   const applyTransform = useCallback(
     (rx: number, ry: number, instant: boolean) => {
       angleRef.current = { rx, ry };
@@ -234,6 +266,9 @@ function ShareCdShowcase({
       const ryRad = (ry * Math.PI) / 180;
       const nz = Math.cos(rxRad) * Math.cos(ryRad);
       const nextFace: CdFace = nz < 0 ? "back" : "front";
+      if (Math.abs(nz) >= CLEAR_FACE_NZ_THRESHOLD) {
+        stableFaceRef.current = nextFace;
+      }
       if (nextFace !== lastFaceRef.current) {
         lastFaceRef.current = nextFace;
         setActiveFace(nextFace);
@@ -291,7 +326,7 @@ function ShareCdShowcase({
           const nextRy = ry + shuttle.dir * FAST_SPIN_DEG_PER_SEC * dt;
           applyTransform(rx, nextRy, true);
         }
-      } else if (isAutoRotating && !dragRef.current) {
+      } else if (isAutoRotatingRef.current && !dragRef.current) {
         const { rx, ry } = angleRef.current;
         const nextRy = ry + AUTO_SPIN_DEG_PER_SEC * dt;
         let nextRx = rx;
@@ -322,6 +357,16 @@ function ShareCdShowcase({
     const targetMod = face === "front" ? 0 : 180;
     const nextRy = getNearestCoterminalAngle(angleRef.current.ry, targetMod);
     applyTransform(nextRx, nextRy, false);
+  };
+
+  const handleTapFlip = () => {
+    setAutoRotatingSync(false);
+    const targetFace = resolveTapTargetFace(
+      angleRef.current.rx,
+      angleRef.current.ry,
+      stableFaceRef.current
+    );
+    snapToFace(targetFace);
   };
 
   const stepRotate = (dir: -1 | 1) => {
@@ -425,9 +470,9 @@ function ShareCdShowcase({
       scene?.getAnimations().forEach((a) => a.cancel());
       shadow?.getAnimations().forEach((a) => a.cancel());
       isEjectingRef.current = false;
-      setIsAutoRotating(!reducedMotion);
+      setAutoRotatingSync(!reducedMotion);
     };
-  }, [reducedMotion, applyTransform]);
+  }, [reducedMotion, applyTransform, setAutoRotatingSync]);
 
   const handleEject = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
@@ -620,8 +665,7 @@ function ShareCdShowcase({
           const wasTap = drag.moved < 6;
           dragRef.current = null;
           if (wasTap) {
-            setIsAutoRotating(false);
-            snapToFace(lastFaceRef.current === "front" ? "back" : "front");
+            handleTapFlip();
           } else {
             lastDragAtRef.current = performance.now();
             applyTransform(angleRef.current.rx, angleRef.current.ry, false);
@@ -694,17 +738,16 @@ function ShareCdShowcase({
             data-case-color={caseColor}
             role="group"
             tabIndex={0}
-            aria-label={`@${disc.username} の3D CDケース。ドラッグまたは矢印キーで360度回転、タップまたはEnterで自動回転を止めて表裏を切り替えます。現在${activeFace === "front" ? "ジャケット面" : "QRコード面"}`}
+            aria-label={`@${disc.username} の3D CDケース。ドラッグまたは矢印キーで360度回転、${isDesktop ? "クリック" : "タップ"}またはEnterで自動回転を止めて表裏を切り替えます。現在${activeFace === "front" ? "ジャケット面" : "QRコード面"}`}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                setIsAutoRotating(false);
-                snapToFace(lastFaceRef.current === "front" ? "back" : "front");
+                handleTapFlip();
                 return;
               }
               if (e.key === "ArrowLeft") {
                 e.preventDefault();
-                setIsAutoRotating(false);
+                setAutoRotatingSync(false);
                 applyTransform(
                   angleRef.current.rx,
                   angleRef.current.ry - 30,
@@ -714,7 +757,7 @@ function ShareCdShowcase({
               }
               if (e.key === "ArrowRight") {
                 e.preventDefault();
-                setIsAutoRotating(false);
+                setAutoRotatingSync(false);
                 applyTransform(
                   angleRef.current.rx,
                   angleRef.current.ry + 30,
@@ -724,7 +767,7 @@ function ShareCdShowcase({
               }
               if (e.key === "ArrowUp") {
                 e.preventDefault();
-                setIsAutoRotating(false);
+                setAutoRotatingSync(false);
                 applyTransform(
                   angleRef.current.rx + 30,
                   angleRef.current.ry,
@@ -734,7 +777,7 @@ function ShareCdShowcase({
               }
               if (e.key === "ArrowDown") {
                 e.preventDefault();
-                setIsAutoRotating(false);
+                setAutoRotatingSync(false);
                 applyTransform(
                   angleRef.current.rx - 30,
                   angleRef.current.ry,
@@ -984,7 +1027,7 @@ function ShareCdShowcase({
             </p>
           ) : (
             <p className="text-[11px] text-[#767676] [@media(max-height:480px)]:hidden">
-              ドラッグで回転 ・ タップで表裏を切替
+              ドラッグで回転 ・ {isDesktop ? "クリック" : "タップ"}で表裏を切替
             </p>
           )}
 
@@ -1024,10 +1067,10 @@ function ShareCdShowcase({
             <button
               type="button"
               onClick={() => {
-                if (!isAutoRotating) {
+                if (!isAutoRotatingRef.current) {
                   lastDragAtRef.current = 0;
                 }
-                setIsAutoRotating((v) => !v);
+                setAutoRotatingSync(!isAutoRotatingRef.current);
               }}
               aria-label={
                 isAutoRotating ? "自動回転を一時停止" : "自動回転を再生"

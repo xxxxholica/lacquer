@@ -99,7 +99,7 @@ export function CdJewelCaseCard({
         {!deleteMode ? (
           <Link
             href={discHref}
-            aria-label={`@${disc.username} の原盤を開く`}
+            aria-label={`@${disc.username} のCDを開く`}
             className="absolute inset-0 z-20 focus-visible:outline-none"
           />
         ) : null}
@@ -212,8 +212,8 @@ export function CdJewelCaseCard({
               <button
                 type="button"
                 onClick={() => onDelete(entry)}
-                aria-label={`@${disc.username} の原盤を削除`}
-                title={`@${disc.username} の原盤を削除`}
+                aria-label={`@${disc.username} のCDを削除`}
+                title={`@${disc.username} のCDを削除`}
                 className="lacquer-chip-enter w-8 h-8 bg-[#DC2626] hover:bg-[#B91C1C] text-white border border-white shadow-[2px_2px_0px_rgba(17,24,39,0.4)] inline-flex items-center justify-center cursor-pointer transition-colors active:scale-[0.95] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
