@@ -10,10 +10,6 @@ interface DiscNotFoundViewProps {
   detailMessage?: string;
 }
 
-/**
- * Shared empty/error screen for missing discs, expired short URLs, or malformed share hashes.
- * Includes an inline PNG/QR jacket dropzone so users can restore directly from an exported image.
- */
 export function DiscNotFoundView({
   routeUsername,
   hasOwnDisc,

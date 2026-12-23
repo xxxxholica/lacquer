@@ -16,9 +16,7 @@ export interface QrSvgModel {
   pathData: string;
 }
 
-/**
- * Encode a short string into a boolean QR module matrix (without quiet zone).
- */
+// クワイエットゾーンなし (border: 0) の QR モジュール行列を生成する
 export function encodeQrMatrix(
   value: string,
   ecc: QrEccLevel = "M"
@@ -32,9 +30,6 @@ export function encodeQrMatrix(
   return { size, data };
 }
 
-/**
- * Encode a URL or short string into a compact crisp-edges SVG path model with a 4-module quiet zone.
- */
 export function buildQrSvgModel(
   value: string,
   ecc: QrEccLevel = "M"

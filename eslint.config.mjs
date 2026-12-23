@@ -7,13 +7,11 @@ const eslintConfig = defineConfig([
   ...nextTs,
   {
     rules: {
-      // External jacket artwork URLs come from iTunes, YouTube, and arbitrary imported JSON
+      // 外部ジャケット URL は iTunes・YouTube・インポート JSON から動的に来るため無効化
       "@next/next/no-img-element": "off",
     },
   },
-  // Override default ignores of eslint-config-next.
   globalIgnores([
-    // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
     "build/**",

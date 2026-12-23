@@ -10,11 +10,7 @@ interface MobilePlayerSheetProps {
   onAddNextFromNode: (parentNodeId: string) => void;
 }
 
-/**
- * Mobile track detail & inline-editor bottom sheet.
- * Playback runs only while a track is opened inside this sheet; closing the
- * sheet stops playback cleanly so no floating YouTube PiP or mini-bar is needed.
- */
+/** シートを閉じると再生も停止してアンマウントする設計とし、常駐ミニバーや PiP を不要にしている。 */
 export function MobilePlayerSheet({
   readOnly = false,
   open,

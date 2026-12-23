@@ -16,10 +16,6 @@ interface DiscPlateSwitcherProps {
   className?: string;
 }
 
-/**
- * Minimal floating DISC 1 / DISC 2 / DISC 3 index tabs overlaid directly on
- * the correlation map canvas. Hidden in read-only single-disc mode.
- */
 export function DiscPlateSwitcher({
   readOnly = false,
   className = "",
@@ -42,7 +38,6 @@ export function DiscPlateSwitcher({
     readOnly
   );
 
-  // Next empty disc slot the author can open (up to 3 discs)
   const nextAvailablePlate: DiscPlateIndex | null =
     !readOnly && nodes.length > 0
       ? (DISC_PLATE_INDICES.find(
@@ -52,12 +47,12 @@ export function DiscPlateSwitcher({
         ) ?? null)
       : null;
 
-  // In read-only single-disc mode, keep the canvas completely uncluttered
+  // 閲覧専用かつ 1 枚構成では盤面を簡潔に保つため非表示
   if (readOnly && visiblePlates.length <= 1) {
     return null;
   }
 
-  // When a brand-new disc has 0 tracks on DISC 1, wait until the first track is added
+  // 最初の 1 曲を追加する前は DISC 追加タブを隠す
   if (nodes.length === 0 && activePlateIndex === 0) {
     return null;
   }

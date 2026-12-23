@@ -6,7 +6,7 @@ import { isValidItunesTrackId, sanitizeHttpsUrl } from "@/lib/urlSafety";
 import { useDiscStore } from "@/store/useDiscStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
-// Session-only cache of dynamically fetched preview URLs (never persisted to localStorage).
+// 動的取得した試聴 URL のセッション内キャッシュ（localStorage には永続化しない）
 const sessionPreviewCache = new Map<string, string>();
 
 const UNSUPPORTED_PREVIEW_MESSAGE =
@@ -16,10 +16,7 @@ const FETCH_FAILED_MESSAGE =
 const AUTOPLAY_BLOCKED_MESSAGE =
   "ブラウザの自動再生ポリシーにより停止しました。再生ボタンを押して試聴を開始してください。";
 
-/**
- * Headless HTML5 Audio engine for iTunes 30-second preview tracks.
- * Keeps playback cleanly decoupled from lineage canvas renders.
- */
+/** iTunes 30 秒試聴用のヘッドレス再生エンジン。盤面の再描画から再生状態を分離する。 */
 export function AudioDeckEngine() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const loadedNodeIdRef = useRef<string | null>(null);
@@ -41,7 +38,6 @@ export function AudioDeckEngine() {
 
   const playingNode = nodes.find((n) => n.id === playingNodeId) ?? null;
 
-  // Stop playback if the playing node was removed from the disc
   useEffect(() => {
     if (playingNodeId && !playingNode) {
       if (audioRef.current) {
@@ -56,7 +52,6 @@ export function AudioDeckEngine() {
     }
   }, [playingNodeId, playingNode, stopPlayback]);
 
-  // Synchronize HTML5 <audio> element with active iTunes node
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -141,8 +136,7 @@ export function AudioDeckEngine() {
 
     void (async () => {
       try {
-        // Batch-lookup all uncached iTunes tracks in the active disc on the first
-        // playback so subsequent track taps play immediately with 0 API calls.
+        // 初回再生時に盤内の未キャッシュ iTunes 曲を一括取得し、以降の再生を API 呼び出しなしで即時化する
         const batchIds = forceLookup
           ? [targetSourceId]
           : [
@@ -224,7 +218,6 @@ export function AudioDeckEngine() {
     };
   }, [playingNode, isPlaying, retryTick, setMediaError, setPlayingState]);
 
-  // Handle explicit scrub seek requests
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !seekTarget || seekTarget.seq === lastSeekSeqRef.current) {

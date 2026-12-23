@@ -2,7 +2,7 @@ import type { TrackPhraseRow, TrackPhraseRows } from "../types/lacquer";
 
 export const MAX_PHRASE_SLOT_LENGTH = 16;
 
-// Strip C0/C1/DEL control chars and Unicode bidirectional override chars to prevent spoofing
+// 表示偽装を防ぐため C0/C1/DEL 制御文字と Unicode 双方向制御文字を除去する
 const UNSAFE_PHRASE_CHARS_REGEX =
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 
@@ -16,7 +16,7 @@ interface TrackPhraseBlankSpec {
 interface TrackPhraseRowSpec {
   index: 0 | 1 | 2;
   label: string;
-  /** Fixed Japanese connectors placed after blank 0 and blank 1: [between0and1, between1and2] */
+  /** 空欄 0-1 間・1-2 間に挿入する固定助詞 [間0-1, 間1-2] */
   connectors: readonly [string, string];
   blanks: readonly [
     TrackPhraseBlankSpec,
@@ -25,10 +25,6 @@ interface TrackPhraseRowSpec {
   ];
 }
 
-/**
- * Balanced 3-item fill-in-the-blank liner-notes rows (`出会い` / `シーン` / `惹かれた点`),
- * each composed of 3 tappable blanks forming a natural Japanese phrase.
- */
 export const TRACK_PHRASE_ROWS: readonly [
   TrackPhraseRowSpec,
   TrackPhraseRowSpec,
@@ -247,7 +243,7 @@ export function cloneTrackPhraseRows(
   ];
 }
 
-/** Sanitize an in-progress input string without trimming trailing spaces mid-typing. */
+// 入力途中の末尾スペースを消さないため trim せず制御文字のみ除去する
 export function sanitizePhraseDraftInput(raw: string): string {
   return raw
     .replace(/[\r\n]+/g, " ")
@@ -255,7 +251,6 @@ export function sanitizePhraseDraftInput(raw: string): string {
     .slice(0, MAX_PHRASE_SLOT_LENGTH);
 }
 
-/** Sanitize and trim a single phrase slot for persistence and display. */
 export function sanitizePhraseSlot(raw: string): string {
   return sanitizePhraseDraftInput(raw).trim();
 }
@@ -272,10 +267,7 @@ export function isCustomPhraseValue(
   );
 }
 
-/**
- * Strictly validate an untrusted raw 3x3 phrase payload (rejects sparse arrays,
- * wrong dimensions, non-strings, and slots exceeding `MAX_PHRASE_SLOT_LENGTH`).
- */
+// 疎配列・次元不一致・文字数超過を弾くため hasOwnProperty 付きで 3x3 構造を厳密検証する
 export function isValidRawTrackPhrase(raw: unknown): boolean {
   if (!Array.isArray(raw) || raw.length !== 3) return false;
   for (let r = 0; r < 3; r += 1) {
@@ -303,10 +295,7 @@ function cleanPhraseRow(raw: unknown): TrackPhraseRow | null {
   return cleaned;
 }
 
-/**
- * Normalize an arbitrary value into a 3x3 fill-in phrase matrix
- * (`[encounter, scene, highlight]`), or `undefined` when all 9 blanks are empty.
- */
+// 全 9 欄が空のときは undefined を返し、保存データから省略できるようにする
 export function normalizeTrackPhrase(
   raw: unknown
 ): TrackPhraseRows | undefined {
@@ -321,10 +310,6 @@ export function normalizeTrackPhrase(
   return hasAny ? (rows as TrackPhraseRows) : undefined;
 }
 
-/**
- * Format a single 3-blank row (`0 = 出会い`, `1 = シーン`, `2 = 惹かれた点`)
- * into natural, comma-free Japanese prose (supporting 1-, 2-, or 3-blank fills).
- */
 export function formatTrackPhraseRow(
   row: TrackPhraseRow | undefined,
   rowIndex: 0 | 1 | 2

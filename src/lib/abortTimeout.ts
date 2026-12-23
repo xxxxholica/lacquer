@@ -1,7 +1,3 @@
-/**
- * Create an AbortSignal that aborts after `timeoutMs` or whenever an optional
- * caller-supplied `externalSignal` is already aborted / aborts later.
- */
 export function createTimeoutSignal(
   timeoutMs: number,
   externalSignal?: AbortSignal

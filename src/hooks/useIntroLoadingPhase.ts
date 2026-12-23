@@ -8,16 +8,12 @@ const INTRO_DWELL_MS = 650;
 const INTRO_FADE_MS = 260;
 
 interface UseIntroLoadingPhaseOptions {
-  /** Whether the underlying page/store is ready to be revealed once the dwell completes */
   isReady: boolean;
-  /** Client-only check evaluated once on mount to skip the spinning disc intro */
+  /** クライアント初回マウント時のみ評価するイントロ省略判定 */
   shouldSkipInitially?: () => boolean;
 }
 
-/**
- * Shared 3D spinning-disc intro phase controller (`holding -> fading -> done`)
- * with hydration-safe `prefers-reduced-motion` bypass.
- */
+/** ハイドレーション不一致を避けるため視覚効果軽減をマウント後に評価するイントロ遷移フック。 */
 export function useIntroLoadingPhase({
   isReady,
   shouldSkipInitially,

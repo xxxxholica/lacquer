@@ -22,18 +22,14 @@ type HeaderView = "cd" | "qr";
 interface HeaderBarProps {
   username: string;
   avatarUrl?: string;
-  /** Viewing someone else's disc */
   readOnly: boolean;
   activeView: HeaderView;
-  /** Explicit route target for CD / QR / profile links */
   routeRef?: DiscRouteRef;
-  /** Optional encoded payload when viewing a shared portable disc */
   sharedPayload?: string;
-  /** Save / unsave control for shared or saved external discs */
   isSaved?: boolean;
   onToggleSave?: () => void;
   saveStatusMessage?: string;
-  /** When omitted, the profile trigger navigates to the CD view and opens it there */
+  /** 省略時はプロフィールトリガーが CD 画面へ遷移してモーダルを開くリンクになる */
   onOpenProfile?: () => void;
   isProfileOpen?: boolean;
 }
@@ -101,7 +97,6 @@ export function HeaderBar({
 
   return (
     <header className="h-11 px-3 lg:px-4 bg-white border-b border-[#111111] flex items-center justify-between gap-2 relative shrink-0 z-40">
-      {/* Left: Square Back Trigger + Profile Trigger (@user) */}
       <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
         <Link
           href="/shelf"
@@ -136,7 +131,6 @@ export function HeaderBar({
         </h1>
       </div>
 
-      {/* Right: Optional Save to SAVED + CD / QR view switch */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {onToggleSave ? (
           <>

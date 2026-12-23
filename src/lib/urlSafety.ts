@@ -14,9 +14,6 @@ export const MAX_AVATAR_DATA_URL_LENGTH = 120_000;
 const SAFE_AVATAR_DATA_URL_REGEX =
   /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
-/**
- * Validate that a URL string uses an explicit https: origin with no embedded credentials.
- */
 export function isSafeHttpsUrl(value: string): boolean {
   if (!value || value.length > 2048) return false;
   try {
@@ -31,9 +28,6 @@ export function isSafeHttpsUrl(value: string): boolean {
   }
 }
 
-/**
- * Trim a URL string and return it only if it is a safe https: URL.
- */
 export function sanitizeHttpsUrl(
   value: string | undefined | null
 ): string | undefined {
@@ -44,26 +38,17 @@ export function sanitizeHttpsUrl(
 
 const ITUNES_TRACK_ID_REGEX = /^\d{1,20}$/;
 
-/**
- * Validate a numeric iTunes trackId (1–20 ASCII digits).
- */
 export function isValidItunesTrackId(value: string): boolean {
   return ITUNES_TRACK_ID_REGEX.test(value);
 }
 
-/**
- * Check whether a string identifies one of the built-in monochrome avatar presets.
- */
 export function isAvatarPresetValue(value: string): boolean {
   if (!value.startsWith("preset:")) return false;
   const id = value.slice(7);
   return (AVATAR_PRESET_IDS as readonly string[]).includes(id);
 }
 
-/**
- * Pick a random built-in avatar preset value (`preset:<id>`), avoiding the current
- * preset when provided so manual re-rolls always change visibly.
- */
+// リロール時に必ず見た目が変わるよう、現在のプリセットは抽選対象から除外する
 export function pickRandomAvatarPreset(currentAvatarUrl?: string): string {
   const currentId =
     currentAvatarUrl && isAvatarPresetValue(currentAvatarUrl)
@@ -76,17 +61,12 @@ export function pickRandomAvatarPreset(currentAvatarUrl?: string): string {
   return `preset:${chosen}`;
 }
 
-/**
- * Validate a base64 raster image data URL for avatars (never allowing SVG).
- */
+// SVG 経由のスクリプト実行を防ぐため PNG/JPEG/WebP の Base64 データ URL のみ許可する
 export function isSafeAvatarDataUrl(value: string): boolean {
   if (!value || value.length > MAX_AVATAR_DATA_URL_LENGTH) return false;
   return SAFE_AVATAR_DATA_URL_REGEX.test(value);
 }
 
-/**
- * Validate any accepted avatar value (built-in preset, safe raster data URL, or https URL).
- */
 export function isSafeAvatarUrl(value: string): boolean {
   return (
     isAvatarPresetValue(value) ||
@@ -95,9 +75,6 @@ export function isSafeAvatarUrl(value: string): boolean {
   );
 }
 
-/**
- * Trim and validate an avatar URL/preset string, returning undefined if unsafe or empty.
- */
 export function sanitizeAvatarUrl(
   value: string | undefined | null
 ): string | undefined {

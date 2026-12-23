@@ -198,6 +198,6 @@ export function saveStagedByPlate(
     }
     window.localStorage.setItem(key, JSON.stringify(staged));
   } catch {
-    // Ignore storage quota errors
+    // 容量超過やプライベートモードによる保存失敗は無視する
   }
 }

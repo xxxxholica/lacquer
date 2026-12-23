@@ -14,9 +14,6 @@ interface TrackArtworkProps {
   lazy?: boolean;
 }
 
-/**
- * Monochrome-framed album jacket with an https URL safety check and Disc3 fallback.
- */
 export function TrackArtwork({
   src,
   alt = "",

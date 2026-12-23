@@ -228,7 +228,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
   featuredLabel: "moved",
   updatedAt: "2026-12-21T00:20:00.000Z",
   nodes: [
-    // DISC 1: モード・ジャズ〜現代ジャズ (6 tracks)
     {
       id: "w0",
       sourceType: "itunes",
@@ -325,7 +324,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       note: "",
       createdAt: "2026-12-21T00:25:00.000Z",
     },
-    // DISC 2: 70s ソウル〜ネオソウル (7 tracks)
     {
       id: "w1",
       sourceType: "itunes",
@@ -445,7 +443,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       note: "",
       createdAt: "2026-12-21T00:32:00.000Z",
     },
-    // DISC 3: サンプリング〜LA ビート (5 tracks)
     {
       id: "w3",
       sourceType: "itunes",
@@ -533,7 +530,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
     },
   ],
   edges: [
-    // DISC 1 edges
     {
       id: "we1",
       fromNodeId: "w0",
@@ -574,7 +570,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       icon: "roots",
       note: "",
     },
-    // DISC 2 edges
     {
       id: "we6",
       fromNodeId: "w1",
@@ -615,7 +610,6 @@ const WAX_DIGGA_DISC: LacquerDisc = {
       icon: "roots",
       note: "",
     },
-    // DISC 3 edges
     {
       id: "we11",
       fromNodeId: "w3",
@@ -661,7 +655,6 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
   featuredLabel: "anthem",
   updatedAt: "2026-12-21T00:30:00.000Z",
   nodes: [
-    // DISC 1: 海外オルタナ・シューゲイザー (7 tracks)
     {
       id: "g1",
       sourceType: "itunes",
@@ -774,7 +767,6 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       note: "",
       createdAt: "2026-12-21T00:36:00.000Z",
     },
-    // DISC 2: 日本語ギターロックの系譜 (8 tracks)
     {
       id: "g2",
       sourceType: "itunes",
@@ -913,7 +905,6 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
     },
   ],
   edges: [
-    // DISC 1 edges
     {
       id: "ge1",
       fromNodeId: "g1",
@@ -954,7 +945,6 @@ const GUITAR_TAPE_DISC: LacquerDisc = {
       icon: "roots",
       note: "",
     },
-    // DISC 2 edges
     {
       id: "ge6",
       fromNodeId: "g2",
@@ -1016,7 +1006,6 @@ const CITY_BREEZE_DISC: LacquerDisc = {
   featuredLabel: "recommend",
   updatedAt: "2026-12-21T00:40:00.000Z",
   nodes: [
-    // DISC 1: 70s–80s 東京シティポップ (7 tracks)
     {
       id: "c1",
       sourceType: "itunes",
@@ -1129,7 +1118,6 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       note: "",
       createdAt: "2026-12-21T00:46:00.000Z",
     },
-    // DISC 2: 90s R&B〜令和シティグルーヴ (8 tracks)
     {
       id: "c14",
       sourceType: "itunes",
@@ -1268,7 +1256,6 @@ const CITY_BREEZE_DISC: LacquerDisc = {
     },
   ],
   edges: [
-    // DISC 1 edges
     {
       id: "ce1",
       fromNodeId: "c1",
@@ -1309,7 +1296,6 @@ const CITY_BREEZE_DISC: LacquerDisc = {
       icon: "roots",
       note: "",
     },
-    // DISC 2 edges
     {
       id: "ce6",
       fromNodeId: "c14",
@@ -1371,7 +1357,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
   featuredLabel: "favorite",
   updatedAt: "2026-12-21T00:50:00.000Z",
   nodes: [
-    // DISC 1: WARM UP (6 tracks)
     {
       id: "d1",
       sourceType: "itunes",
@@ -1468,7 +1453,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       note: "",
       createdAt: "2026-12-21T00:55:00.000Z",
     },
-    // DISC 2: PEAK TIME (6 tracks)
     {
       id: "d2",
       sourceType: "itunes",
@@ -1571,7 +1555,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       note: "",
       createdAt: "2026-12-21T01:01:00.000Z",
     },
-    // DISC 3: AFTER HOURS (6 tracks)
     {
       id: "d18",
       sourceType: "itunes",
@@ -1676,7 +1659,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
     },
   ],
   edges: [
-    // DISC 1 edges
     {
       id: "de1",
       fromNodeId: "d1",
@@ -1717,7 +1699,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       icon: "roots",
       note: "",
     },
-    // DISC 2 edges
     {
       id: "de6",
       fromNodeId: "d2",
@@ -1758,7 +1739,6 @@ const CLUB_CIRCUIT_DISC: LacquerDisc = {
       icon: "roots",
       note: "",
     },
-    // DISC 3 edges
     {
       id: "de11",
       fromNodeId: "d18",
@@ -1811,9 +1791,6 @@ export const CURATED_DISCS: LacquerDisc[] = [
   CLUB_CIRCUIT_DISC,
 ];
 
-/**
- * Look up a curated disc by handle (case-insensitive).
- */
 export function getCuratedDiscByUsername(username: string): LacquerDisc | null {
   const target = username.trim().toLowerCase();
   if (!target) return null;

@@ -8,7 +8,7 @@ let pngMetaMod: typeof PngMetaModule;
 let imageImportMod: typeof ImageImportModule;
 let qrSvgMod: typeof QrSvgModule;
 
-// Valid 1x1 transparent PNG
+// 最小の有効な 1x1 透過 PNG
 const MINIMAL_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
   "base64"
@@ -43,7 +43,7 @@ describe("PNG iTXt metadata chunk codec", () => {
     const extracted = pngMetaMod.extractPngITxtChunk(embedded);
     assert.equal(extracted, sampleJson);
 
-    // Re-embedding replaces previous chunk cleanly without stacking duplicates
+    // 再埋め込み時は重複追記せず既存チャンクを置換する
     const updatedJson = JSON.stringify({ v: 1, u: "updated", n: [], e: [] });
     const reEmbedded = pngMetaMod.embedPngITxtChunk(embedded, updatedJson);
     assert.equal(pngMetaMod.extractPngITxtChunk(reEmbedded), updatedJson);
@@ -64,7 +64,7 @@ describe("PNG iTXt metadata chunk codec", () => {
       new Uint8Array(MINIMAL_PNG),
       '{"v":1,"u":"ok","n":[],"e":[]}'
     );
-    // Corrupt one byte inside the embedded chunk payload -> CRC mismatch
+    // 埋め込みチャンク内の1バイトを改ざんしてCRC不一致を発生させる
     const corrupted = new Uint8Array(embedded);
     corrupted[corrupted.byteLength - 20] ^= 0xff;
     assert.equal(pngMetaMod.extractPngITxtChunk(corrupted), null);

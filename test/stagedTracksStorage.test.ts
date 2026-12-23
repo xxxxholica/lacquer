@@ -174,7 +174,7 @@ describe("stagedTracksStorage", () => {
       assert.equal(loaded[0][0].candidate.artworkUrl, "");
       assert.equal(loaded[0][0].candidate.previewUrl, "https://example.com/ok.m4a");
 
-      // Oversized localStorage payload is ignored safely without throwing
+      // 上限超過の localStorage データは例外を出さず安全に無視する
       mock.map.set("lacquer:staged-tray:v1:disc_huge", "x".repeat(250_000));
       const loadedHuge = loadStagedByPlate("disc_huge");
       assert.equal(loadedHuge[0].length, 0);

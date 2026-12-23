@@ -17,15 +17,15 @@ export interface TrackNode {
   artist: string;
   year: string;
   artworkUrl: string;
-  /** Optional iTunes track ID providing official square artwork for a YouTube track */
+  /** YouTube 曲に正方形ジャケットを当てるための iTunes トラック ID */
   artworkSourceId?: string;
   previewUrl?: string;
   youtubeUrl?: string;
   externalUrl?: string;
-  /** Optional 0-based disc plate index (0 = DISC 1, 1 = DISC 2, 2 = DISC 3; omitted means 0) */
+  /** 0 始まりの DISC 番号（省略時は 0 扱い） */
   discIndex?: DiscPlateIndex;
   isRoot: boolean;
-  /** Optional 3x3 structured liner-notes phrases (`[encounter, scene, highlight]`) */
+  /** 3x3 ライナーノーツの行順は [出会い, シーン, 聴きどころ] */
   phrase?: TrackPhraseRows;
   note: string;
   createdAt: string;
@@ -46,9 +46,9 @@ export interface LacquerDisc {
   avatarUrl?: string;
   caseColor?: CaseColorId;
   coverStyle?: CoverStyleId;
-  /** Optional ID of the user's favorite / lead track on this disc (defaults to nodes[0]) */
+  /** 代表曲のノード ID（省略時は先頭曲扱い） */
   featuredNodeId?: string;
-  /** Optional editorial caption preset for the featured track (defaults to "favorite") */
+  /** 代表曲ラベルのプリセット（省略時は "favorite" 扱い） */
   featuredLabel?: FeaturedLabelId;
   nodes: TrackNode[];
   edges: LacquerEdge[];

@@ -72,12 +72,9 @@ interface ProfileModalProps {
   onAddTrack?: (plateIndex: DiscPlateIndex) => void;
   onForkDisc?: () => void;
   onUsernameChanged?: (nextUsername: string) => void;
-  /** Explicit route target for QR links */
   routeRef?: DiscRouteRef;
-  /** Save / unsave control for shared or saved external discs */
   isSaved?: boolean;
   onToggleSave?: () => void;
-  /** Optional encoded payload when viewing a shared portable disc */
   sharedPayload?: string;
 }
 
@@ -320,9 +317,7 @@ function ProfileModalContent({
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      {/* Top Profile Band (sticky header above scrollable TRACK / DESIGN body) */}
       <div className="relative z-20 shrink-0 p-3 sm:p-3.5 border-b border-[#E5E5E5] bg-white">
-        {/* Compact Avatar (64px) aligned 1:1 with Username (28px) + Action Row (28px) */}
         <div className="flex gap-3 sm:gap-3.5 items-start">
           <UserAvatar
             username={
@@ -581,7 +576,6 @@ function ProfileModalContent({
         ) : null}
       </div>
 
-      {/* Middle Area: Scrollable TRACK / DESIGN Tabbed Stage */}
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain lacquer-thin-scroll p-3.5 sm:p-4 bg-[#FAFAFA]">
         {!readOnly ? (
           <div className="pb-3 mb-3 border-b border-[#E5E5E5] flex items-center justify-between gap-2">
@@ -628,7 +622,6 @@ function ProfileModalContent({
             className="lacquer-fade-enter"
           >
             <div className="flex flex-col gap-3.5 sm:gap-2.5 min-w-0">
-              {/* 1. Cover Style Previews (unified 1:1 module size) */}
               <div
                 role="group"
                 aria-label="カバーデザインを選択"
@@ -687,7 +680,6 @@ function ProfileModalContent({
                 </div>
               </div>
 
-              {/* 2. Case Color Swatch Tiles (unified 1:1 module size) */}
               <div
                 role="group"
                 aria-label="ケースカラーを選択"
@@ -740,7 +732,6 @@ function ProfileModalContent({
                 </div>
               </div>
 
-              {/* 3. Lead Cover Jacket Picker (unified 1:1 module size) */}
               {disc.nodes.length > 0 ? (
                 <div
                   role="group"
@@ -905,7 +896,6 @@ function ProfileModalContent({
                                 </div>
                               )}
 
-                              {/* Slot Number Badge */}
                               <span
                                 className={`absolute top-1 left-1 px-1 py-0.5 font-mono text-[8.5px] sm:text-[9px] leading-none tabular-nums border border-[#111111] ${
                                   isActive
@@ -916,7 +906,6 @@ function ProfileModalContent({
                                 {slotNumber}
                               </span>
 
-                              {/* Bottom Gradient Caption */}
                               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent px-1 sm:px-1.5 pt-3 pb-1">
                                 <p className="text-[9.5px] sm:text-[10px] font-bold text-white leading-tight truncate">
                                   {node.title}

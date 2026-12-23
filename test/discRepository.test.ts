@@ -72,7 +72,6 @@ describe("discRepository (CREATED / SAVED)", () => {
     assert.equal(repo.findCreatedDiscById(first.id)?.disc.bio, "1枚目");
     assert.equal(repo.findCreatedDiscById(second.id)?.disc.bio, "2枚目");
 
-    // Updating username & avatar on one disc keeps other CREATED discs independent
     repo.saveCreatedDisc(
       "disc_two",
       makeDisc({
@@ -89,12 +88,10 @@ describe("discRepository (CREATED / SAVED)", () => {
     assert.equal(repo.findCreatedDiscById("disc_two")?.disc.avatarUrl, "preset:wave");
     assert.equal(repo.findCreatedDiscById("disc_two")?.disc.bio, "2枚目改訂");
 
-    // New drafts inherit the most recent handle and receive a random preset icon
     const draft = repo.createDraftDisc();
     assert.equal(draft.disc.username, "kuro_dj");
     assert.match(draft.disc.avatarUrl ?? "", /^preset:(vinyl|wave|grid|prism|needle|ring)$/);
 
-    // Delete one disc without affecting the other
     assert.equal(repo.deleteCreatedDisc("disc_one"), true);
     assert.equal(repo.listCreatedDiscs().length, 1);
     assert.equal(repo.findCreatedDiscById("disc_one"), null);
@@ -123,7 +120,7 @@ describe("discRepository (CREATED / SAVED)", () => {
     assert.equal(migrated[0].disc.bio, "移行前の盤");
     assert.equal(repo.loadProfile().username, "legacy_user");
 
-    // Deleting the migrated disc writes empty array so legacy data does not resurrect
+    // 削除時に空配列を保存するため旧キーから再移行されない
     assert.equal(repo.deleteCreatedDisc("disc_primary"), true);
     assert.equal(repo.listCreatedDiscs().length, 0);
   });
@@ -162,7 +159,6 @@ describe("discRepository (CREATED / SAVED)", () => {
     assert.equal(repo.findSavedDiscById(saved1.id)?.disc.username, "friend_a");
     assert.equal(repo.findSavedDiscByPayload(payload)?.id, saved1.id);
 
-    // Re-saving identical payload deduplicates, keeps the same ID, and keeps it at the front
     const saved2 = repo.saveExternalDisc({
       disc: friendDisc,
       encodedPayload: payload,
@@ -171,7 +167,7 @@ describe("discRepository (CREATED / SAVED)", () => {
     assert.equal(repo.listSavedDiscs().length, 6);
     assert.equal(repo.listSavedDiscs()[0].id, saved1.id);
 
-    // Catalog entries expose only created and saved shelves (2-shelf layout)
+    // 2棚構成のためカタログには created と saved のみ公開し sample は含めない
     const catalog = repo.listCatalogEntries();
     assert.equal(catalog.filter((e) => e.kind === "created").length, 0);
     assert.equal(catalog.filter((e) => e.kind === "saved").length, 6);
@@ -198,14 +194,13 @@ describe("discRepository (CREATED / SAVED)", () => {
     assert.equal(repo.listSavedDiscs().length, 0);
     assert.equal(storage.getItem(repoMod.SAVED_DISCS_STORAGE_KEY), "[]");
 
-    // Re-instantiating repository with persisted "[]" must NOT resurrect starter samples
+    // 永続化された空配列がある場合は初期サンプルを再投入しない
     const reloadedRepo = new repoMod.LocalStorageDiscRepository({
       storage,
       onUpdate: () => undefined,
     });
     assert.equal(reloadedRepo.listSavedDiscs().length, 0);
 
-    // Re-saving a sample adds it back at index 0
     const reAdded = reloadedRepo.saveSampleDisc(starters[0].disc);
     assert.equal(reloadedRepo.listSavedDiscs().length, 1);
     assert.equal(reloadedRepo.listSavedDiscs()[0].id, reAdded.id);
@@ -258,7 +253,7 @@ describe("discRepository (CREATED / SAVED)", () => {
     const a = repo.saveCreatedDisc("disc_a", makeDisc({ username: "user_a" }));
     const b = repo.saveCreatedDisc("disc_b", makeDisc({ username: "user_b" }));
     const c = repo.saveCreatedDisc("disc_c", makeDisc({ username: "user_c" }));
-    // Most recently added is first: [c, b, a]
+    // 先頭追加のため保存順の逆 [c, b, a] になる
     assert.deepEqual(
       repo.listCreatedDiscs().map((e) => e.id),
       [c.id, b.id, a.id]
@@ -283,7 +278,6 @@ describe("discRepository (CREATED / SAVED)", () => {
     assert.equal(repo.restoreSavedDisc(secondSaved, 1), true);
     assert.equal(repo.listSavedDiscs()[1].id, secondSaved.id);
 
-    // Malformed payloads or missing source metadata must be rejected on restore
     assert.equal(
       repo.restoreSavedDisc({
         id: "saved_bad",

@@ -3,11 +3,11 @@ export const LACQUER_PNG_KEYWORD = "lacquer:disc";
 const PNG_SIGNATURE = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
-const ITXT_TYPE = new Uint8Array([0x69, 0x54, 0x58, 0x74]); // "iTXt"
+const ITXT_TYPE = new Uint8Array([0x69, 0x54, 0x58, 0x74]); // ASCII "iTXt"
 const MAX_CHUNKS = 2048;
 const MAX_TEXT_CHUNK_BYTES = 65_536;
 
-// Precomputed standard IEEE 802.3 CRC-32 lookup table
+// PNG 仕様準拠の IEEE 802.3 CRC-32 ルックアップテーブル
 const CRC32_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let n = 0; n < 256; n += 1) {
@@ -54,9 +54,6 @@ function readChunkType(bytes: Uint8Array, offset: number): string {
   );
 }
 
-/**
- * Check whether the byte array starts with the 8-byte PNG signature.
- */
 export function isPngBytes(bytes: Uint8Array): boolean {
   if (bytes.byteLength < PNG_SIGNATURE.byteLength) return false;
   for (let i = 0; i < PNG_SIGNATURE.byteLength; i += 1) {
@@ -78,7 +75,7 @@ function buildITxtChunk(keyword: string, text: string): Uint8Array {
   }
 
   const textBytes = new TextEncoder().encode(text);
-  // Layout: keyword + 0x00 + compressionFlag(0) + compressionMethod(0) + "" + 0x00 + "" + 0x00 + utf8Text
+  // iTXt 固定ヘッダ 5 バイト: keyword NUL・圧縮フラグ(0)・圧縮方式(0)・言語タグ NUL・翻訳キーワード NUL
   const dataLength = keywordBytes.byteLength + 5 + textBytes.byteLength;
   const chunk = new Uint8Array(4 + 4 + dataLength + 4);
 
@@ -88,11 +85,11 @@ function buildITxtChunk(keyword: string, text: string): Uint8Array {
   let cursor = 8;
   chunk.set(keywordBytes, cursor);
   cursor += keywordBytes.byteLength;
-  chunk[cursor++] = 0x00; // keyword NUL
-  chunk[cursor++] = 0x00; // compression flag: uncompressed
-  chunk[cursor++] = 0x00; // compression method
-  chunk[cursor++] = 0x00; // language tag NUL
-  chunk[cursor++] = 0x00; // translated keyword NUL
+  chunk[cursor++] = 0x00;
+  chunk[cursor++] = 0x00;
+  chunk[cursor++] = 0x00;
+  chunk[cursor++] = 0x00;
+  chunk[cursor++] = 0x00;
   chunk.set(textBytes, cursor);
   cursor += textBytes.byteLength;
 
@@ -124,8 +121,8 @@ function parseITxtKeyword(chunkData: Uint8Array): {
 }
 
 /**
- * Embed a UTF-8 text payload into a PNG byte buffer as an uncompressed `iTXt` chunk
- * right before `IEND`. Replaces any existing `iTXt` chunk with the same keyword.
+ * 非圧縮の iTXt チャンクを IEND 直前へ埋め込む。
+ * 同一キーワードの既存 iTXt チャンクがある場合は置き換える。
  */
 export function embedPngITxtChunk(
   pngBytes: Uint8Array,
@@ -162,7 +159,6 @@ export function embedPngITxtChunk(
       const dataSlice = pngBytes.subarray(offset + 8, offset + 8 + length);
       const parsed = parseITxtKeyword(dataSlice);
       if (parsed && parsed.keyword === keyword) {
-        // Strip previous chunk with the same keyword
         offset += totalChunkBytes;
         continue;
       }
@@ -198,10 +194,7 @@ export function embedPngITxtChunk(
   return output;
 }
 
-/**
- * Extract a UTF-8 text payload from a PNG `iTXt` chunk matching `keyword`.
- * Verifies chunk boundaries and CRC-32; returns null if not a PNG or not found.
- */
+// チャンク境界と CRC-32 を検証したうえで、一致する iTXt チャンクの UTF-8 テキストを取り出す
 export function extractPngITxtChunk(
   pngBytes: Uint8Array,
   keyword: string = LACQUER_PNG_KEYWORD
@@ -243,14 +236,14 @@ export function extractPngITxtChunk(
           return null;
         }
 
-        // Skip language tag (NUL-terminated)
+        // 言語タグ (NUL 終端) を読み飛ばす
         while (cursor < data.byteLength && data[cursor] !== 0x00) {
           cursor += 1;
         }
         if (cursor >= data.byteLength) return null;
         cursor += 1;
 
-        // Skip translated keyword (NUL-terminated)
+        // 翻訳キーワード (NUL 終端) を読み飛ばす
         while (cursor < data.byteLength && data[cursor] !== 0x00) {
           cursor += 1;
         }

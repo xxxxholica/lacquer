@@ -193,7 +193,7 @@ function parseSavedDiscList(raw: unknown): StoredSavedDisc[] {
     const validated = validateDiscObject(rec.disc);
     if (!validated.success) continue;
 
-    // Keep read-only starter samples synced with current curated master definitions
+    // 閲覧専用のスターターサンプルは現行のキュレーション定義へ常に同期する
     let normalizedDisc = validated.data;
     if (sampleUsername && !encodedPayload) {
       const sampleMaster = getCuratedDiscByUsername(sampleUsername);
@@ -325,7 +325,7 @@ export class LocalStorageDiscRepository implements DiscRepository {
         storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
       }
     } catch {
-      // Ignore quota / private mode storage errors
+      // 容量超過やプライベートモードによる保存失敗は無視する
     }
     return migrated;
   }
@@ -343,7 +343,7 @@ export class LocalStorageDiscRepository implements DiscRepository {
         if (parsed) return parsed;
       }
     } catch {
-      // Fall through to created discs / legacy
+      // 破損時は作成済みディスク・旧データからの復元へフォールバックする
     }
 
     const created = this.ensureMigrated(storage);
@@ -387,7 +387,7 @@ export class LocalStorageDiscRepository implements DiscRepository {
       }
       this.notify();
     } catch {
-      // Ignore quota / private mode storage errors
+      // 容量超過やプライベートモードによる保存失敗は無視する
     }
     return normalized;
   }
@@ -420,14 +420,14 @@ export class LocalStorageDiscRepository implements DiscRepository {
 
     try {
       const existing = this.ensureMigrated(storage);
-      // Remember the most recent handle as a convenient default for the next new disc
+      // 次回新規作成時の初期値として直近のハンドル名をプロフィールに記憶する
       const profile: UserProfile = {
         username: normalizedDisc.username,
         ...(nextAvatar ? { avatarUrl: nextAvatar } : {}),
       };
       storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
 
-      // Each created disc keeps its own independent handle, icon, bio, and case styling
+      // 各ディスクのハンドル・アイコン・紹介文・装丁は独立して保持するため対象エントリのみ更新する
       const idx = existing.findIndex((entry) => entry.id === safeId);
       const updated: StoredCreatedDisc[] =
         idx >= 0
@@ -437,7 +437,7 @@ export class LocalStorageDiscRepository implements DiscRepository {
       storage.setItem(CREATED_DISCS_STORAGE_KEY, JSON.stringify(updated));
       this.notify();
     } catch {
-      // Ignore quota / private mode storage errors
+      // 容量超過やプライベートモードによる保存失敗は無視する
     }
 
     return nextEntry;
@@ -501,7 +501,6 @@ export class LocalStorageDiscRepository implements DiscRepository {
       id && isValidLocalDiscId(id.trim())
         ? id.trim()
         : generatePrefixedId("disc");
-    // Give each new disc a fresh random geometric icon
     const avatarUrl = pickRandomAvatarPreset();
     return {
       id: draftId,
@@ -588,7 +587,7 @@ export class LocalStorageDiscRepository implements DiscRepository {
       storage.setItem(SAVED_DISCS_STORAGE_KEY, JSON.stringify(next));
       this.notify();
     } catch {
-      // Ignore quota / private mode storage errors
+      // 容量超過やプライベートモードによる保存失敗は無視する
     }
 
     return record;
@@ -623,7 +622,7 @@ export class LocalStorageDiscRepository implements DiscRepository {
       storage.setItem(SAVED_DISCS_STORAGE_KEY, JSON.stringify(next));
       this.notify();
     } catch {
-      // Ignore quota / private mode storage errors
+      // 容量超過やプライベートモードによる保存失敗は無視する
     }
 
     return record;

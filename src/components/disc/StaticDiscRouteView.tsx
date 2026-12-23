@@ -45,16 +45,6 @@ interface StaticDiscRouteViewProps {
   mode: "disc" | "qr";
 }
 
-/**
- * Shared client controller for static `/disc` and `/qr` pages.
- * Resolves:
- * 1. `#v1.<payload>` shared portable disc (from cache / SAVED / batch iTunes+YouTube hydration),
- * 2. `?status=expired` expired short URL landing view,
- * 3. `?new=1` brand-new unsaved draft disc,
- * 4. `?id=<createdId>` locally created disc,
- * 5. `?s=<savedId>` locally saved external disc, or
- * 6. `?u=<username>` sample or legacy local disc.
- */
 export function StaticDiscRouteView({ mode }: StaticDiscRouteViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -69,9 +59,8 @@ export function StaticDiscRouteView({ mode }: StaticDiscRouteViewProps) {
     queryId || querySavedId || isNewParam || statusParam || queryUsername
   );
 
-  // Next.js App Router transitions update searchParams before history.pushState
-  // clears window.location.hash, without firing hashchange/popstate. Sync hash
-  // snapshots after commit so `#v1...` -> `?id=...` navigations never stall.
+  // App Router の遷移では pushState でハッシュが消えても hashchange/popstate が発火しないため、
+  // searchParams 更新後に手動通知して #v1... から ?id=... への遷移停滞を防ぐ
   useEffect(() => {
     window.dispatchEvent(new Event(HASH_NAVIGATED_EVENT));
   }, [searchKey]);
@@ -169,7 +158,6 @@ export function StaticDiscRouteView({ mode }: StaticDiscRouteViewProps) {
     return <DiscLoadingScreen />;
   }
 
-  // 1. Shared portable disc from `#v1.<payload>`
   if (hashPayload) {
     const readyDisc = resolvedReadyDisc;
 
@@ -219,14 +207,12 @@ export function StaticDiscRouteView({ mode }: StaticDiscRouteViewProps) {
     );
   }
 
-  // 2. Expired short URL redirect landing (`/disc?status=expired`)
   if (statusParam === "expired") {
     const hasOwnDisc =
       localStorageDiscRepository.listCreatedDiscs().length > 0;
     return <DiscNotFoundView variant="expired" hasOwnDisc={hasOwnDisc} />;
   }
 
-  // 3. New unsaved draft (`/disc?new=1` or `/qr?new=1`)
   if (isNewParam) {
     if (mode === "qr") {
       return (
@@ -246,7 +232,6 @@ export function StaticDiscRouteView({ mode }: StaticDiscRouteViewProps) {
     );
   }
 
-  // 4. Locally created disc (`/disc?id=<id>` or `/qr?id=<id>`)
   if (queryId) {
     if (mode === "qr") {
       return (
@@ -266,7 +251,6 @@ export function StaticDiscRouteView({ mode }: StaticDiscRouteViewProps) {
     );
   }
 
-  // 5. Locally saved external disc (`/disc?s=<id>` or `/qr?s=<id>`)
   if (querySavedId) {
     if (mode === "qr") {
       return (
@@ -286,7 +270,6 @@ export function StaticDiscRouteView({ mode }: StaticDiscRouteViewProps) {
     );
   }
 
-  // 6. Sample or legacy local disc (`/disc?u=<username>` or `/disc`)
   const curated = queryUsername ? getCuratedDiscByUsername(queryUsername) : null;
   if (curated) {
     if (mode === "qr") {

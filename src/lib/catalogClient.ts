@@ -34,7 +34,7 @@ const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
 const ITUNES_RATE_LIMIT_MESSAGE =
   "iTunes APIのアクセス制限に達しました。1分ほどおいて再度お試しください。";
 
-// Session-only metadata caches (never persisted to localStorage)
+// メタデータキャッシュはセッション内メモリのみに留め、localStorage へは永続化しない
 const itunesTrackCache = new Map<string, CatalogCandidate>();
 const itunesSearchCache = new Map<
   string,
@@ -53,7 +53,7 @@ function getCachedSearchResults(key: string): CatalogCandidate[] | null {
     itunesSearchCache.delete(key);
     return null;
   }
-  // Refresh LRU order
+  // Map の挿入順を利用して LRU 順序を更新
   itunesSearchCache.delete(key);
   itunesSearchCache.set(key, entry);
   return entry.results;
@@ -99,7 +99,7 @@ async function parseItunesJsonResponse(
   }
 }
 
-/** Clear in-memory catalog caches (primarily for unit tests). */
+// 主にユニットテストからセッションキャッシュを初期化するための公開関数
 export function clearCatalogCaches(): void {
   itunesTrackCache.clear();
   itunesSearchCache.clear();
@@ -136,10 +136,7 @@ function mapITunesItem(item: ITunesLookupItem): CatalogCandidate | null {
   };
 }
 
-/**
- * Search songs directly via the CORS-enabled iTunes Search API with session
- * LRU caching and explicit rate-limit handling.
- */
+// CORS 対応の iTunes Search API をブラウザから直接呼び出す
 export async function searchItunesTracks(
   rawTerm: string,
   externalSignal?: AbortSignal
@@ -196,8 +193,8 @@ export async function searchItunesTracks(
 }
 
 /**
- * Batch-resolve iTunes track IDs (tracks + YouTube artwork overlays) in a single Lookup API request.
- * Returns metadata even when a track has no 30-second preview URL.
+ * iTunes 曲と YouTube ジャケット上書き用の ID を 1 リクエストで一括解決する。
+ * 30 秒プレビュー URL が存在しない曲でもメタデータを返す。
  */
 export async function lookupItunesTracks(
   trackIds: readonly string[],
@@ -259,9 +256,7 @@ export async function lookupItunesTracks(
   }
 }
 
-/**
- * Resolve a YouTube URL or 11-char video ID directly via YouTube's CORS-enabled oEmbed API.
- */
+// CORS 対応の YouTube oEmbed API を直接呼び出して動画メタデータを取得する
 export async function fetchYoutubeTrack(
   rawUrlOrId: string,
   options?: { force?: boolean; signal?: AbortSignal }
@@ -338,9 +333,8 @@ export async function fetchYoutubeTrack(
 }
 
 /**
- * Hydrate a minimal PortableDiscV1 into a display-ready LacquerDisc by fetching
- * iTunes metadata in a single batch and YouTube oEmbed metadata in parallel.
- * Missing or unavailable external tracks degrade cleanly into placeholder cards.
+ * 最小構成の PortableDiscV1 に外部メタデータを補完して LacquerDisc を復元する。
+ * 取得失敗や非公開動画はエラーにせずプレースホルダカードへフォールバックする。
  */
 export async function hydratePortableDisc(
   portable: PortableDiscV1,

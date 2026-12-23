@@ -40,11 +40,7 @@ export function getFeaturedLabelText(
   return FEATURED_LABEL_TEXT[resolveFeaturedLabel(disc.featuredLabel)];
 }
 
-/**
- * Resolve the featured (favorite) track for a disc.
- * Falls back to the first track (`nodes[0]`) when no explicit track is starred
- * or if the starred track was deleted.
- */
+// 代表曲が未指定または削除済みの場合は先頭曲 (nodes[0]) へフォールバックする
 export function getFeaturedTrack(
   disc: Pick<LacquerDisc, "nodes" | "featuredNodeId">
 ): TrackNode | null {
@@ -56,9 +52,6 @@ export function getFeaturedTrack(
   return disc.nodes[0] ?? null;
 }
 
-/**
- * Format the featured track as a single compact display line ("Title — Artist").
- */
 export function formatFeaturedTrackLine(
   disc: Pick<LacquerDisc, "nodes" | "featuredNodeId">
 ): string {

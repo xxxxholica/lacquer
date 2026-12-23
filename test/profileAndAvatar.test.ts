@@ -188,7 +188,6 @@ describe("youtube URL & DAG security validation", () => {
       null
     );
 
-    // 11-char plain song titles must NOT be treated as YouTube URLs
     assert.equal(youtubeMod.isYouTubeUrlInput("Imagination"), false);
     assert.equal(youtubeMod.extractYouTubeUrlVideoId("Imagination"), null);
     assert.equal(youtubeMod.isYouTubeUrlInput("Electricity"), false);
@@ -227,7 +226,7 @@ describe("youtube URL & DAG security validation", () => {
       "scale-[1.35]"
     );
 
-    // 16:9 letterbox-free YouTube thumbnails and iTunes 1:1 artworks are untouched
+    // 16:9 で黒帯のないサムネイルと iTunes の 1:1 画像はクロップ対象外
     assert.equal(
       youtubeMod.isYoutubeLetterboxedThumbnail(
         "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"

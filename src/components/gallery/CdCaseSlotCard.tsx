@@ -15,7 +15,6 @@ function BlueprintTraySvg({ interactive }: { interactive: boolean }) {
           : "text-[#8C8C8C]/55"
       }`}
     >
-      {/* Outer CD disc perimeter */}
       <circle
         cx="80"
         cy="80"
@@ -24,7 +23,6 @@ function BlueprintTraySvg({ interactive }: { interactive: boolean }) {
         stroke="currentColor"
         strokeWidth="1.4"
       />
-      {/* Subtle data-groove dashed guide */}
       <circle
         cx="80"
         cy="80"
@@ -34,7 +32,6 @@ function BlueprintTraySvg({ interactive }: { interactive: boolean }) {
         strokeWidth="1"
         strokeDasharray="4 4"
       />
-      {/* Inner mirror band */}
       <circle
         cx="80"
         cy="80"
@@ -43,7 +40,6 @@ function BlueprintTraySvg({ interactive }: { interactive: boolean }) {
         stroke="currentColor"
         strokeWidth="1.2"
       />
-      {/* 12-tooth center spindle rosette */}
       {SPINDLE_TEETH_ANGLES.map((deg) => (
         <line
           key={deg}
@@ -57,7 +53,6 @@ function BlueprintTraySvg({ interactive }: { interactive: boolean }) {
           transform={`rotate(${deg} 80 80)`}
         />
       ))}
-      {/* Center spindle hole */}
       <circle
         cx="80"
         cy="80"
@@ -70,10 +65,7 @@ function BlueprintTraySvg({ interactive }: { interactive: boolean }) {
   );
 }
 
-/**
- * Architectural CD jewel-case wireframe matching CdJewelCaseCard's exact 142:125
- * proportion, 13.5% ribbed spine, hinge knuckles, 4 booklet tabs, and tray spindle.
- */
+/** CdJewelCaseCard と同じ 142:125 比率・13.5% 背幅で揃えた空スロット用ワイヤーフレーム。 */
 function BlueprintCaseLayout({
   slotNumber,
   interactive,
@@ -98,7 +90,6 @@ function BlueprintCaseLayout({
 
   return (
     <div className="w-full h-full p-[3px] flex overflow-hidden">
-      {/* Left 13.5% Ribbed Spine Wireframe + Hinges + Vertical Slot Tag */}
       <div
         aria-hidden="true"
         style={spineRibStyle}
@@ -121,9 +112,7 @@ function BlueprintCaseLayout({
         />
       </div>
 
-      {/* Right 86.5% Booklet / Tray Cavity Wireframe */}
       <div className="flex-1 min-w-0 relative flex items-center justify-center overflow-hidden">
-        {/* 4 Molded Booklet Retainer Tab Outlines */}
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute top-0 left-[17%] w-5 h-[5px] border-x border-b ${detailBorderClass} bg-white/90 transition-colors`}
@@ -141,13 +130,11 @@ function BlueprintCaseLayout({
           className={`pointer-events-none absolute bottom-0 right-[17%] w-5 h-[5px] border-x border-t ${detailBorderClass} bg-white/90 transition-colors`}
         />
 
-        {/* Right Thumb-Opening Notch Outline */}
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 w-[4px] h-10 border-y border-l ${detailBorderClass} bg-white/90 transition-colors`}
         />
 
-        {/* Centered Wireframe CD Tray & Spindle */}
         <div
           aria-hidden="true"
           className="absolute inset-0 flex items-center justify-center pointer-events-none"
@@ -164,13 +151,9 @@ const INTERACTIVE_SLOT_CLASS =
 
 interface EmptyDiscSlotCardProps {
   slotNumber: number;
-  /** Keep visible on mobile (e.g. slot 01 when a shelf has 0 discs) */
   showOnMobile?: boolean;
-  /** Optional link action when clicking this empty slot */
   href?: string;
-  /** Optional button action when clicking this empty slot */
   onClick?: () => void;
-  /** Accessible name when interactive */
   actionLabel?: string;
 }
 

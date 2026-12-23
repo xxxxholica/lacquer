@@ -1,15 +1,11 @@
-/**
- * Copy text to the clipboard using the async Clipboard API when available in a
- * secure context, falling back to a temporary textarea + `execCommand("copy")`
- * for non-HTTPS LAN / WireGuard preview origins.
- */
+// 非 HTTPS の LAN / WireGuard 検証環境でもコピーできるよう execCommand へフォールバックする
 export async function copyTextToClipboard(text: string): Promise<boolean> {
   if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(text);
       return true;
     } catch {
-      // Fall through to legacy textarea copy (e.g., non-HTTPS origins)
+      // Clipboard API 非対応・拒否時は後続のフォールバックへ進む
     }
   }
 

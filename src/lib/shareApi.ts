@@ -15,7 +15,7 @@ export interface ShortShareRecord {
 
 const REQUEST_TIMEOUT_MS = 8000;
 
-// Reuse already-issued short URLs during the browser session when the disc content hasn't changed.
+// 同一内容のディスクで重複発行を避けるため、セッション中は発行済み短縮 URL を再利用する
 const sessionShortUrlCache = new Map<string, ShortShareRecord>();
 
 function getApiBase(): string {
@@ -37,10 +37,6 @@ function buildShortUrl(shortId: string): string {
   return origin ? `${origin}${path}` : path;
 }
 
-/**
- * Request a new 8-character short URL for a validated PortableDiscV1.
- * Caches by canonical JSON within the session to avoid duplicate writes.
- */
 export async function createShortShareUrl(
   portable: PortableDiscV1,
   signal?: AbortSignal
@@ -110,9 +106,6 @@ export type ResolveShortShareResult =
   | { status: "expired" }
   | { status: "error"; error: string };
 
-/**
- * Resolve an 8-character short ID into its encoded Lacquer hash payload via GET /api/share/:id.
- */
 export async function resolveShortShareId(
   shortId: string,
   signal?: AbortSignal

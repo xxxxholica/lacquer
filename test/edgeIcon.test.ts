@@ -95,7 +95,6 @@ describe("edge icon presets & validation", () => {
     assert.equal(edgeIconMod.isEdgeIconId("unknown"), false);
     assert.equal(edgeIconMod.isEdgeIconId("🌙"), false);
 
-    // Legacy edges without explicit icon fall back by category
     assert.equal(
       edgeIconMod.resolveEdgeIcon({ category: "structural" }),
       "roots"
@@ -134,7 +133,7 @@ describe("edge icon presets & validation", () => {
       assert.equal(serverOk.canonicalJson, JSON.stringify(portable));
     }
 
-    // Default icons matching category are omitted for compact payloads
+    // ペイロード軽量化のためカテゴリ既定のアイコンは省略する
     const defaultStructuralPortable = portableMod.toPortableDisc(
       createTwoTrackDisc({ category: "structural", icon: "roots" })
     );
@@ -146,7 +145,6 @@ describe("edge icon presets & validation", () => {
     assert.equal(defaultSerendipityPortable.e[0].c, "d");
     assert.equal(defaultSerendipityPortable.e[0].ic, undefined);
 
-    // Invalid icon IDs are rejected by both client and server
     const invalidPayloads: unknown[] = [
       {
         v: 1,

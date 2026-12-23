@@ -59,7 +59,7 @@ function drawCoverImage(
   const sh = img.naturalHeight || img.height;
   if (sw <= 0 || sh <= 0) return;
 
-  // Crop baked-in top/bottom black letterbox bars on 4:3 YouTube thumbnails (e.g. hqdefault.jpg)
+  // 4:3 の YouTube サムネイル (hqdefault.jpg 等) に焼き込まれた上下の黒帯を切り落とす
   const hasLetterbox = isYoutubeLetterboxedThumbnail(img.currentSrc || img.src);
   const srcY = hasLetterbox ? sh * 0.13 : 0;
   const srcW = sw;
@@ -123,7 +123,6 @@ function drawEditorialGridBackground(
   }
   ctx.stroke();
 
-  // Gentle studio edge falloff so the jewel case sits on a physical spec sheet
   const vignette = ctx.createRadialGradient(
     size * 0.5,
     size * 0.46,
@@ -149,7 +148,6 @@ function drawJewelCaseShell(
 ): void {
   const cornerR = 8;
 
-  // Multi-layer studio cast shadow beneath the polycarbonate case
   const shadows: Array<{ color: string; blur: number; offsetY: number }> = [
     { color: "rgba(17, 24, 39, 0.24)", blur: 42, offsetY: 22 },
     { color: "rgba(17, 24, 39, 0.16)", blur: 14, offsetY: 7 },
@@ -168,7 +166,7 @@ function drawJewelCaseShell(
     ctx.restore();
   }
 
-  // Translucent polycarbonate outer shell (matches .lacquer-jewel-shell)
+  // CSS の .lacquer-jewel-shell と見た目を揃えるケース外殻
   ctx.save();
   traceRoundedRect(ctx, x, y, w, h, cornerR);
   const shellGrad = ctx.createLinearGradient(x, y, x + w * 0.8, y + h);
@@ -178,7 +176,6 @@ function drawJewelCaseShell(
   ctx.fillStyle = shellGrad;
   ctx.fill();
 
-  // Inner top/left specular rim & bottom/right acrylic bevel
   ctx.clip();
   ctx.strokeStyle = colorSpec.isDark
     ? "rgba(255, 255, 255, 0.35)"
@@ -199,7 +196,6 @@ function drawJewelCaseShell(
   ctx.stroke();
   ctx.restore();
 
-  // Outer perimeter acrylic hairline
   ctx.save();
   traceRoundedRect(ctx, x + 1, y + 1, w - 2, h - 2, cornerR - 1);
   ctx.strokeStyle = colorSpec.shellBorder;
@@ -260,11 +256,10 @@ function drawJewelSpine(
   ctx.rect(x, y, w, h);
   ctx.clip();
 
-  // Base polycarbonate tray tone
   ctx.fillStyle = colorSpec.spineBase;
   ctx.fillRect(x, y, w, h);
 
-  // Repeating horizontal molded plastic ribs (matches .lacquer-jewel-spine)
+  // CSS の .lacquer-jewel-spine に合わせた背表紙リブ
   const ribPitch = 9;
   for (let ry = y; ry < y + h; ry += ribPitch) {
     ctx.fillStyle = colorSpec.spineRibLight;
@@ -275,7 +270,6 @@ function drawJewelSpine(
     ctx.fillRect(x, ry + 5.4, w, ribPitch - 5.4);
   }
 
-  // Horizontal cylindrical light gradient across the spine
   const cylGrad = ctx.createLinearGradient(x, y, x + w, y);
   cylGrad.addColorStop(
     0,
@@ -287,7 +281,6 @@ function drawJewelSpine(
   ctx.fillStyle = cylGrad;
   ctx.fillRect(x, y, w, h);
 
-  // Left specular catch-light & right shadow bevel
   ctx.fillStyle = colorSpec.isDark
     ? "rgba(255, 255, 255, 0.34)"
     : "rgba(255, 255, 255, 0.82)";
@@ -298,7 +291,6 @@ function drawJewelSpine(
   ctx.fillStyle = rightShadow;
   ctx.fillRect(x + w - 8, y, 8, h);
 
-  // Top & bottom molded plastic hinge knuckles
   const hingePadX = 11;
   const hingePadY = 26;
   const hingeH = 30;
@@ -319,7 +311,7 @@ function drawJewelSpine(
     colorSpec
   );
 
-  // Center vertical spine track count badge (matches vertical-rl 10/12 tag)
+  // CSS の vertical-rl 表示に合わせて背表紙の曲数バッジを -90 度回転して描画
   const pillW = 36;
   const pillH = 104;
   const pillX = x + Math.round((w - pillW) / 2);
@@ -343,7 +335,6 @@ function drawJewelSpine(
 
   ctx.restore();
 
-  // Crisp spine-to-lid divider seam
   ctx.save();
   ctx.strokeStyle = "rgba(17, 24, 39, 0.36)";
   ctx.lineWidth = 2;
@@ -419,7 +410,6 @@ function drawJewelAcrylicOverlay(
   ctx.rect(cavityX, cavityY, cavityW, cavityH);
   ctx.clip();
 
-  // 1. Hinge-crease vertical refraction seam on the left of the acrylic lid
   const seamW = 14;
   const seamGrad = ctx.createLinearGradient(cavityX, 0, cavityX + seamW, 0);
   seamGrad.addColorStop(0, "rgba(15, 23, 42, 0.44)");
@@ -430,7 +420,7 @@ function drawJewelAcrylicOverlay(
   ctx.fillStyle = seamGrad;
   ctx.fillRect(cavityX, cavityY, seamW, cavityH);
 
-  // 2. Primary clear polycarbonate diagonal studio reflection (matches .lacquer-jewel-glare)
+  // CSS の .lacquer-jewel-glare と揃えた対角反射グラデーション
   const diagGrad = ctx.createLinearGradient(
     cavityX + cavityW * 0.12,
     cavityY,
@@ -456,7 +446,6 @@ function drawJewelAcrylicOverlay(
   ctx.fillStyle = diagGrad;
   ctx.fillRect(cavityX, cavityY, cavityW, cavityH);
 
-  // Top & bottom subtle acrylic lid sheen
   const vertSheen = ctx.createLinearGradient(
     cavityX,
     cavityY,
@@ -472,7 +461,6 @@ function drawJewelAcrylicOverlay(
   ctx.fillStyle = vertSheen;
   ctx.fillRect(cavityX, cavityY, cavityW, cavityH);
 
-  // 3. Right outer edge glass catch-light & thumb-opening notch
   const rightRim = ctx.createLinearGradient(
     cavityX + cavityW - 8,
     0,
@@ -502,7 +490,6 @@ function drawJewelAcrylicOverlay(
   ctx.fillStyle = notchGrad;
   ctx.fill();
 
-  // 4. Recessed cavity inner edge shadow & acrylic highlight rim
   ctx.strokeStyle = "rgba(17, 24, 39, 0.30)";
   ctx.lineWidth = 2;
   ctx.strokeRect(cavityX + 1, cavityY + 1, cavityW - 2, cavityH - 2);
@@ -533,7 +520,6 @@ function drawEmptyTrayBackground(
   const unit = Math.min(w, h) * 0.46;
 
   ctx.save();
-  // Outer spindle disc ring
   ctx.fillStyle = "#14171c";
   ctx.strokeStyle = "rgba(255,255,255,0.16)";
   ctx.lineWidth = Math.max(2, unit * 0.01);
@@ -542,7 +528,6 @@ function drawEmptyTrayBackground(
   ctx.fill();
   ctx.stroke();
 
-  // Inner dashed clamping guide
   ctx.setLineDash([Math.max(4, unit * 0.025), Math.max(3, unit * 0.017)]);
   ctx.strokeStyle = "rgba(255,255,255,0.09)";
   ctx.beginPath();
@@ -550,7 +535,6 @@ function drawEmptyTrayBackground(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Center spindle hub + 12 teeth
   ctx.fillStyle = "#22262e";
   ctx.strokeStyle = "rgba(255,255,255,0.22)";
   ctx.beginPath();
@@ -569,7 +553,6 @@ function drawEmptyTrayBackground(
     ctx.stroke();
   }
 
-  // Center hole
   ctx.fillStyle = "#111317";
   ctx.strokeStyle = "rgba(255,255,255,0.35)";
   ctx.lineWidth = Math.max(1.5, unit * 0.009);
@@ -788,7 +771,7 @@ function drawCrispQrBox(
   const originX = Math.floor(boxX + (boxSize - renderedSize) / 2);
   const originY = Math.floor(boxY + (boxSize - renderedSize) / 2);
 
-  // Subtle matte-sticker lift so the QR sits crisply above the acrylic glare
+  // アクリル反射の影響を避けて QR の読み取り性を保つため最前面に白台紙を描画
   ctx.save();
   ctx.shadowColor = "rgba(17, 24, 39, 0.14)";
   ctx.shadowBlur = 6;
@@ -798,7 +781,6 @@ function drawCrispQrBox(
   ctx.fillRect(boxX, boxY, boxSize, boxSize);
   ctx.restore();
 
-  // Crisp pure white background card + black frame + pure #111111 QR modules
   ctx.save();
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(boxX, boxY, boxSize, boxSize);
@@ -868,11 +850,9 @@ function drawFramedPrintCoverCanvas(
   ctx.rect(x, y, w, h);
   ctx.clip();
 
-  // Warm washi cream paper ground
   ctx.fillStyle = "#F4F0E6";
   ctx.fillRect(x, y, w, h);
 
-  // Outer & inner letterpress mat frame (zero filler text)
   const padOuter = 38;
   const frameX = x + padOuter;
   const frameY = y + padOuter;
@@ -893,18 +873,15 @@ function drawFramedPrintCoverCanvas(
   ctx.lineWidth = 1.8;
   ctx.strokeRect(innerX, innerY, innerW, innerH);
 
-  // Minimal solid vermilion lacquer accent mark in top-right corner
   const markSize = 18;
   ctx.fillStyle = "#A63429";
   ctx.fillRect(innerX + innerW - 22 - markSize, innerY + 22, markSize, markSize);
 
-  // Centered square framed album artwork
   const artPad = 56;
   const artSide = Math.min(innerW - artPad * 2, innerH - artPad * 2);
   const artX = Math.round(innerX + (innerW - artSide) / 2);
   const artY = Math.round(innerY + (innerH - artSide) / 2);
 
-  // Subtle paper drop edge
   ctx.fillStyle = "rgba(24, 24, 24, 0.14)";
   ctx.fillRect(artX + 6, artY + 6, artSide, artSide);
 
@@ -940,7 +917,6 @@ function drawCdDiscCoverCanvas(
   const cx = x + w / 2;
   const cy = y + h / 2;
 
-  // Recessed molded jewel-case tray backdrop
   const trayGrad = ctx.createRadialGradient(cx, cy - h * 0.06, 20, cx, cy, Math.max(w, h) * 0.72);
   trayGrad.addColorStop(0, "#2B303A");
   trayGrad.addColorStop(0.58, "#1D2128");
@@ -961,7 +937,6 @@ function drawCdDiscCoverCanvas(
   ctx.arc(cx, cy, wellR + 6, 0, Math.PI * 2);
   ctx.stroke();
 
-  // 4 small molded tray retention detents around the full-size disc well
   ctx.fillStyle = "rgba(255, 255, 255, 0.13)";
   for (const deg of [45, 135, 225, 315]) {
     ctx.save();
@@ -971,7 +946,6 @@ function drawCdDiscCoverCanvas(
     ctx.restore();
   }
 
-  // Full-scale 12cm optical Compact Disc metallic silver plate
   const discR = Math.round(Math.min(w, h) * 0.46);
 
   ctx.save();
@@ -999,7 +973,6 @@ function drawCdDiscCoverCanvas(
   ctx.fill();
   ctx.restore();
 
-  // Ultra-subtle pearlescent CD diffraction tint on outer mirror rim
   if (typeof ctx.createConicGradient === "function") {
     ctx.save();
     ctx.beginPath();
@@ -1016,14 +989,12 @@ function drawCdDiscCoverCanvas(
     ctx.restore();
   }
 
-  // Outer crystal polycarbonate rim highlight
   ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(cx, cy, discR - 1.5, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Silk-screened Picture-CD album artwork layer inside the outer silver rim
   const artR = Math.round(discR * 0.89);
   ctx.save();
   ctx.beginPath();
@@ -1038,7 +1009,6 @@ function drawCdDiscCoverCanvas(
     ctx.globalAlpha = 1;
   }
 
-  // Metallic specular sheen swept across printed CD surface
   if (typeof ctx.createConicGradient === "function") {
     const sheen = ctx.createConicGradient(-0.6, cx, cy);
     sheen.addColorStop(0.0, "rgba(255, 255, 255, 0.34)");
@@ -1060,7 +1030,6 @@ function drawCdDiscCoverCanvas(
   ctx.arc(cx, cy, artR, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Authentic transparent polycarbonate inner clamping hub + silver mirror ring
   const hubOuterR = Math.round(discR * 0.34);
   const hubInnerR = Math.round(discR * 0.30);
 
@@ -1080,7 +1049,6 @@ function drawCdDiscCoverCanvas(
   ctx.lineWidth = 2.2;
   ctx.stroke();
 
-  // Dashed clamping ring
   ctx.save();
   ctx.setLineDash([8, 5]);
   ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
@@ -1090,7 +1058,6 @@ function drawCdDiscCoverCanvas(
   ctx.stroke();
   ctx.restore();
 
-  // 12-tooth molded center jewel-case spindle rosette
   const spindleR = Math.round(discR * 0.155);
   ctx.fillStyle = "#1E222A";
   ctx.strokeStyle = "rgba(255, 255, 255, 0.52)";
@@ -1123,12 +1090,8 @@ function drawCdDiscCoverCanvas(
 }
 
 /**
- * Render a 1200x1200 CD jewel case PNG containing:
- * - LACQUER editorial grid backdrop and themed polycarbonate CD jewel case
- *   (colored shell, ribbed molded spine with hinge knuckles, booklet retainer tabs, studio glare)
- * - Selected monochrome cover style (track collage/single, Japanese vertical obi, or Japanese/analog graphic)
- * - Compact unglared QR code sticker encoding ONLY the short URL (when provided)
- * - Full portable Lacquer JSON embedded losslessly in a PNG `iTXt` chunk
+ * 1200x1200 の CD ジュエルケース PNG を生成する。
+ * QR はアクリル反射の上から短縮 URL のみを描画し、完全なディスク情報は PNG iTXt チャンクへ無劣化で埋め込む。
  */
 export async function generateJacketPng(
   disc: LacquerDisc,
@@ -1154,10 +1117,9 @@ export async function generateJacketPng(
     MAX_DISC_GROOVES
   );
 
-  // 1. Editorial graph-paper backdrop
   drawEditorialGridBackground(ctx, size);
 
-  // 2. Physical CD Jewel Case geometry (142:125 polycarbonate proportion)
+  // 実物 CD ジュエルケースの縦横比 (142:125) に合わせた外形寸法
   const caseW = 1056;
   const caseH = 930;
   const caseX = Math.round((size - caseW) / 2);
@@ -1190,7 +1152,6 @@ export async function generateJacketPng(
     colorSpec
   );
 
-  // 3. Recessed booklet cavity: cover design + obi strip
   ctx.save();
   ctx.beginPath();
   ctx.rect(cavityX, cavityY, cavityW, cavityH);
@@ -1199,7 +1160,6 @@ export async function generateJacketPng(
   ctx.fillStyle = "#14161A";
   ctx.fillRect(cavityX, cavityY, cavityW, cavityH);
 
-  // Load album artworks up front — every curated cover style showcases real track artwork
   const maxArts = coverStyle === "collage" ? 4 : 1;
   const artworkUrls = extractDiscArtworks(
     disc.nodes,
@@ -1220,7 +1180,7 @@ export async function generateJacketPng(
       loadedArtworks[0] ?? null
     );
   } else if (coverStyle === "cd-disc") {
-    // Full-scale 12cm CD fills the entire cavity so the bottom obi naturally wraps over its lower rim
+    // 下部帯が CD 盤面の下端に自然に重なるようキャビティ高さ全体 (cavityH) を使って描画
     drawCdDiscCoverCanvas(
       ctx,
       cavityX,
@@ -1230,7 +1190,6 @@ export async function generateJacketPng(
       loadedArtworks[0] ?? null
     );
   } else {
-    // Full-bleed artwork covers ("collage", "single", "jp-obi") rendered in crisp monochrome
     ctx.save();
     ctx.filter = "grayscale(100%) contrast(105%)";
     if (loadedArtworks.length === 0) {
@@ -1320,8 +1279,7 @@ export async function generateJacketPng(
   const vObiW = Math.round(cavityW * 0.28);
   const obiPadX = 24;
 
-  // Place QR directly in the avatar slot (left side of bottom obi / bottom of vertical obi)
-  // so the artwork is never obscured and the horizontal obi text gets full width.
+  // アートワークを遮らず帯テキスト幅を保つため、QR はアバター枠（横帯の左端 / 縦帯の下端）に配置する
   const qrSize = isVerticalObi ? 176 : 168;
   const qrX = isVerticalObi
     ? cavityX + Math.round((vObiW - 3 - qrSize) / 2)
@@ -1359,17 +1317,14 @@ export async function generateJacketPng(
   };
 
   if (isVerticalObi) {
-    // Traditional Japanese left-side vertical Obi strip
     ctx.fillStyle = "rgba(250, 247, 240, 0.96)";
     ctx.fillRect(cavityX, cavityY, vObiW, cavityH);
     ctx.fillStyle = "#111111";
     ctx.fillRect(cavityX + vObiW - 3, cavityY, 3, cavityH);
 
-    // Top accent bar
     ctx.fillStyle = colorSpec.accentHex;
     ctx.fillRect(cavityX, cavityY, vObiW - 3, 18);
 
-    // Vertical @username & subtitle columns
     ctx.fillStyle = "#111111";
     ctx.font = '700 24px ui-monospace, SFMono-Regular, Menlo, monospace';
     drawVerticalJapaneseText(
@@ -1392,7 +1347,6 @@ export async function generateJacketPng(
       hasQrUrl ? 21 : 23
     );
 
-    // Fall back to avatar in the bottom slot only when no short URL QR is available
     if (!hasQrUrl) {
       const vAvatarSize = 112;
       await drawAvatarAt(
@@ -1402,7 +1356,6 @@ export async function generateJacketPng(
       );
     }
   } else {
-    // Bottom booklet obi strip inside the case
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(cavityX, obiY, cavityW, obiH);
     ctx.fillStyle = "#111111";
@@ -1415,7 +1368,6 @@ export async function generateJacketPng(
       await drawAvatarAt(avatarX, avatarY, avatarSize);
     }
 
-    // Profile metadata to the right of QR (or avatar fallback), spanning full remaining width
     const leftVisualRight = hasQrUrl ? qrX + qrSize : avatarX + avatarSize;
     const textX = leftVisualRight + 26;
     const textRightLimit = cavityX + cavityW - obiPadX;
@@ -1449,17 +1401,15 @@ export async function generateJacketPng(
 
   ctx.restore();
 
-  // 4. Physical clear acrylic front lid details (tabs, hinge seam, studio glare, thumb notch)
   drawBookletRetainerTabs(ctx, cavityX, cavityY, cavityW, cavityH);
   drawJewelAcrylicOverlay(ctx, cavityX, cavityY, cavityW, cavityH);
 
-  // 5. Crisp QR sticker positioned in the obi avatar slot above glare
+  // QR は読み取り精度を落とさないようアクリル反射オーバーレイの後に最前面へ描画する
   let qrIncluded = false;
   if (options.shortUrl) {
     qrIncluded = drawCrispQrBox(ctx, options.shortUrl, qrX, qrY, qrSize);
   }
 
-  // 6. Quiet editorial spec footer beneath the case on the grid paper
   ctx.save();
   ctx.font = '600 15px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textBaseline = "middle";
@@ -1483,7 +1433,6 @@ export async function generateJacketPng(
   );
   ctx.restore();
 
-  // 7. Encode canvas to PNG and embed canonical portable JSON into `iTXt` chunk
   const rawBlob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) {

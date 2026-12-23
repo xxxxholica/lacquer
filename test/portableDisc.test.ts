@@ -92,7 +92,6 @@ describe("portable disc format & codec", () => {
     assert.equal(json.includes("mzstatic"), false);
     assert.equal(json.includes("Custom Edited"), false);
 
-    // Custom uploaded base64 avatar is stripped from portable format
     const withUploadedAvatar: LacquerDisc = {
       ...disc,
       avatarUrl:
@@ -152,7 +151,7 @@ describe("portable disc format & codec", () => {
           f: idx,
           t: idx + 1,
           c: "s",
-        })), // 13 tracks on DISC 1 > MAX_PORTABLE_TRACKS_PER_DISC (12)
+        })), // 1盤あたり上限12曲を超過
       },
       {
         v: 1,
@@ -163,7 +162,7 @@ describe("portable disc format & codec", () => {
           { s: "i", id: "1003" },
           { s: "i", id: "1004" },
         ],
-        e: [], // 4 roots on DISC 1 > MAX_PORTABLE_ROOTS (3)
+        e: [], // 1盤あたり原点上限3曲を超過
       },
       {
         v: 1,
@@ -172,24 +171,24 @@ describe("portable disc format & codec", () => {
           { s: "i", id: "1001", r: 1 },
           { s: "i", id: "1002", r: 1, d: 1 },
         ],
-        e: [{ f: 0, t: 1, c: "s" }], // cross-disc edge is forbidden
+        e: [{ f: 0, t: 1, c: "s" }], // 盤またぎ接続は禁止
       },
       {
         v: 1,
         u: "test",
-        n: [{ s: "i", id: "1001", r: 1, d: 3 }], // invalid disc index > 2
+        n: [{ s: "i", id: "1001", r: 1, d: 3 }], // 盤インデックスは最大2(3枚組)まで
         e: [],
       },
       {
         v: 1,
         u: "test",
-        n: [{ s: "i", id: "1001", a: "1462266178", r: 1 }], // artwork override only allowed on YouTube
+        n: [{ s: "i", id: "1001", a: "1462266178", r: 1 }], // ジャケット上書きは YouTube 曲のみ許可
         e: [],
       },
       {
         v: 1,
         u: "test",
-        n: [{ s: "y", id: "dQw4w9WgXcQ", a: "not-numeric", r: 1 }], // invalid iTunes track ID
+        n: [{ s: "y", id: "dQw4w9WgXcQ", a: "not-numeric", r: 1 }], // ジャケット上書きは数値の iTunes ID のみ許可
         e: [],
       },
       {
@@ -201,14 +200,14 @@ describe("portable disc format & codec", () => {
         ],
         e: [
           { f: 0, t: 1, c: "s" },
-          { f: 1, t: 0, c: "s" }, // cycle
+          { f: 1, t: 0, c: "s" },
         ],
       },
       {
         v: 1,
         u: "test",
         n: [{ s: "i", id: "1001" }],
-        e: [{ f: 0, t: 0, c: "s" }], // self-loop
+        e: [{ f: 0, t: 0, c: "s" }],
       },
     ];
 
@@ -259,7 +258,6 @@ describe("portable disc format & codec", () => {
       assert.equal(serverOverride.canonicalJson, JSON.stringify(portableOverride));
     }
 
-    // 3 discs x 12 tracks (36 total, 1 root + 11 chain edges per disc = 33 edges) succeed on both client & server
     const nodes36: Array<{
       s: "i";
       id: string;
@@ -291,7 +289,6 @@ describe("portable disc format & codec", () => {
       assert.equal(JSON.stringify(clientMax.data), serverMax.canonicalJson);
     }
 
-    // Encode/decode full 3-disc set round-trip
     const encodedSet = await portableMod.encodePortableDiscPayload(
       clientMax.success ? clientMax.data : (maxSetPayload as never)
     );

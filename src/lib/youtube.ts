@@ -13,10 +13,7 @@ const YOUTUBE_THUMB_HOSTS = new Set([
 const YOUTUBE_LETTERBOXED_THUMB_PATH_REGEX =
   /^\/vi(?:_webp)?\/[A-Za-z0-9_-]{11}\/(?:hqdefault|sddefault|default|0)\.(?:jpg|webp)$/i;
 
-/**
- * Detect 4:3 YouTube thumbnails (such as hqdefault.jpg returned by oEmbed)
- * that bake top/bottom black letterbox bars around 16:9 video frames.
- */
+// oEmbed が返す hqdefault.jpg 等の 4:3 サムネイルには上下の黒帯が焼き込まれているため判定する
 export function isYoutubeLetterboxedThumbnail(
   url: string | undefined
 ): boolean {
@@ -31,10 +28,7 @@ export function isYoutubeLetterboxedThumbnail(
   }
 }
 
-/**
- * Extra CSS scale utility to crop baked-in 4:3 YouTube letterbox bars
- * into a clean 1:1 full-bleed square frame (use inside an overflow-hidden box).
- */
+// 4:3 黒帯を隠して 1:1 全面表示にする拡大クラスを返す（overflow-hidden 枠内での使用が前提）
 export function getYoutubeSquareCropClass(url: string | undefined): string {
   return isYoutubeLetterboxedThumbnail(url) ? "scale-[1.35]" : "";
 }
@@ -70,17 +64,11 @@ function parseYouTubeUrl(input: string): URL | null {
   return YOUTUBE_URL_HOSTS.has(host) ? parsed : null;
 }
 
-/**
- * Detect whether an input string is a YouTube URL (without matching plain
- * search keywords like "youtube" or 11-character song titles).
- */
+// "youtube" 等の検索語や 11 文字の曲名を誤判定しないよう URL 形式として検証する
 export function isYouTubeUrlInput(input: string): boolean {
   return parseYouTubeUrl(input) !== null;
 }
 
-/**
- * Extract an 11-character YouTube video ID strictly from a YouTube URL.
- */
 export function extractYouTubeUrlVideoId(input: string): string | null {
   const parsed = parseYouTubeUrl(input);
   if (!parsed) return null;
@@ -112,10 +100,6 @@ export function extractYouTubeUrlVideoId(input: string): string | null {
   return null;
 }
 
-/**
- * Extract an 11-character YouTube video ID from standard watch, short, shorts,
- * embed, or YouTube Music URLs (or a raw 11-char video ID).
- */
 export function extractYouTubeVideoId(input: string): string | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
@@ -176,9 +160,6 @@ declare global {
 
 let ytApiPromise: Promise<YTNamespace> | null = null;
 
-/**
- * Idempotently load the official YouTube IFrame Player API script on the client.
- */
 export function loadYouTubeIframeApi(): Promise<YTNamespace> {
   if (typeof window === "undefined") {
     return Promise.reject(

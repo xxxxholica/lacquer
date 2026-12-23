@@ -58,10 +58,10 @@ interface NodeEditPatch {
   artist: string;
   year: string;
   note: string;
-  /** Set a 3x3 structured phrase matrix, pass null to clear, or omit to preserve existing */
+  /** 値で更新、null で削除、省略時は既存値を維持する */
   phrase?: TrackPhraseRows | null;
   artworkUrl?: string;
-  /** Set a valid iTunes track ID to attach official artwork on a YouTube node, or null to clear */
+  /** YouTube 曲に公式ジャケット用 iTunes ID を紐付け、null で解除する */
   artworkSourceId?: string | null;
 }
 
@@ -234,7 +234,6 @@ export const useDiscStore = create<DiscStoreState>((set, get) => ({
   forkDiscAsMine: (sourceDisc) => {
     const profile = localStorageDiscRepository.loadProfile();
     const newId = generatePrefixedId("disc");
-    // Fork the grooves & case styling into a fresh independent disc with a random icon
     const forked: LacquerDisc = {
       username: profile.username || DEFAULT_MY_USERNAME,
       bio: "",

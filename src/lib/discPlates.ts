@@ -33,9 +33,7 @@ export function getEdgesForPlate(
   );
 }
 
-/**
- * Return sorted plate indices that have at least one track (always includes 0 if empty).
- */
+// 空の場合でも DISC 1 (0) を必ず含む使用中プレート一覧を返す
 export function getUsedDiscPlateIndices(
   nodes: readonly Pick<TrackNode, "discIndex">[]
 ): DiscPlateIndex[] {
@@ -47,10 +45,7 @@ export function getUsedDiscPlateIndices(
   return DISC_PLATE_INDICES.filter((idx) => used.has(idx));
 }
 
-/**
- * Return plate indices visible in DISC switchers: used plates only in read-only
- * mode, plus the active empty plate while authoring.
- */
+// 閲覧専用では使用中プレートのみ、編集中は現在選択中の空プレートも表示対象に含める
 export function getVisibleDiscPlateIndices(
   nodes: readonly Pick<TrackNode, "discIndex">[],
   activePlateIndex: DiscPlateIndex,
@@ -63,9 +58,6 @@ export function getVisibleDiscPlateIndices(
   );
 }
 
-/**
- * Count how many disc plates (1..3) are active in this disc set.
- */
 export function getDiscPlateCount(
   nodes: readonly Pick<TrackNode, "discIndex">[]
 ): number {
@@ -74,9 +66,6 @@ export function getDiscPlateCount(
   return highest + 1;
 }
 
-/**
- * Pick the primary origin track for a given plate (for DISC tab labels).
- */
 export function getPlateOriginTrack(
   nodes: readonly TrackNode[],
   plateIndex: DiscPlateIndex
@@ -86,9 +75,6 @@ export function getPlateOriginTrack(
   return plateNodes.find((node) => node.isRoot) ?? plateNodes[0] ?? null;
 }
 
-/**
- * Format compact spine / badge track count label ("08/12" for single disc, "2CD·18" for multi-disc).
- */
 export function formatDiscSpineCountLabel(
   nodes: readonly Pick<TrackNode, "discIndex">[],
   maxPerDisc: number

@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Minimal zero-dependency short URL server for Lacquer.
-// Uses only Node.js built-ins: node:http, node:crypto, node:sqlite, node:zlib.
-// Stores ONLY schema-validated Lacquer portable payloads and redirects strictly to same-origin paths.
+// Node.js 標準モジュールのみで構成し、検証済みペイロードの保存と同一オリジン遷移のみ許可する
 
 import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
@@ -29,10 +27,7 @@ const RATE_WINDOW_MS = 60_000;
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const LOOPBACK_REMOTE_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
-/**
- * Cryptographically random 8-character Base62 identifier using rejection sampling
- * (zero modulo bias: 248 is the largest multiple of 62 <= 256).
- */
+// 剰余バイアスを防ぐ棄却サンプリングで 248 未満のみ採用する（256 以下の 62 の最大倍数）
 export function generateShortId() {
   let id = "";
   while (id.length < SHORT_ID_LENGTH) {
@@ -161,7 +156,7 @@ function sendJson(req, res, statusCode, data, extraHeaders = {}, allowedOrigin =
 }
 
 /**
- * Create a self-contained Lacquer short URL HTTP server backed by SQLite.
+ * SQLite バックエンドの短縮 URL サーバを生成する。
  * @param {{
  *   dbPath?: string,
  *   ttlMs?: number,
@@ -211,7 +206,7 @@ export function createShortenerServer(options = {}) {
     CREATE INDEX IF NOT EXISTS idx_shares_expires_at ON shares(expires_at);
   `);
 
-  // Backward-compatible migration for existing SQLite files created before payload_hash existed
+  // payload_hash 追加前の既存 SQLite ファイルとの後方互換マイグレーション
   const columns = db.prepare("PRAGMA table_info(shares)").all();
   if (!columns.some((col) => col.name === "payload_hash")) {
     db.exec("ALTER TABLE shares ADD COLUMN payload_hash TEXT");
@@ -239,7 +234,7 @@ export function createShortenerServer(options = {}) {
     "SELECT COUNT(*) AS count FROM shares WHERE expires_at > ?"
   );
 
-  // Lightweight per-IP sliding-window POST rate limiter (defense-in-depth alongside Nginx limit_req)
+  // Nginx の limit_req と併用する多層防御としての IP 単位レート制限
   const postRateMap = new Map();
 
   function isRateLimited(ip, now) {
@@ -274,7 +269,7 @@ export function createShortenerServer(options = {}) {
     try {
       purgeExpired();
     } catch {
-      // Ignore periodic cleanup errors; retried on next tick
+      // 定期クリーンアップの失敗は次回実行で再試行するため無視
     }
   }, CLEANUP_INTERVAL_MS);
   cleanupTimer.unref();
@@ -309,7 +304,7 @@ export function createShortenerServer(options = {}) {
         return;
       }
 
-      // GET /s/<8-char Base62> -> Same-origin 302 redirect ONLY
+      // オープンリダイレクト防止のため常に同一オリジンの相対パスへ 302 遷移する
       if (method === "GET" && pathname.startsWith("/s/")) {
         const match = pathname.match(/^\/s\/([A-Za-z0-9]{8})\/?$/);
         if (!match || !SHORT_ID_REGEX.test(match[1])) {
@@ -350,7 +345,7 @@ export function createShortenerServer(options = {}) {
         return;
       }
 
-      // GET /api/share/<8-char Base62> -> JSON payload for client-side QR restoration
+      // クライアント側での QR 復元用にリダイレクトせずペイロードを JSON で返す
       if (method === "GET" && pathname.startsWith("/api/share/")) {
         const match = pathname.match(/^\/api\/share\/([A-Za-z0-9]{8})\/?$/);
         if (!match || !SHORT_ID_REGEX.test(match[1])) {
@@ -394,7 +389,6 @@ export function createShortenerServer(options = {}) {
         return;
       }
 
-      // POST /api/share -> Validate Lacquer portable JSON, store compressed payload with 90-day TTL
       if (method === "POST" && pathname === "/api/share") {
         const fetchSite = req.headers["sec-fetch-site"];
         if (
@@ -512,7 +506,7 @@ export function createShortenerServer(options = {}) {
           .update(encodedPayload, "utf-8")
           .digest("hex");
 
-        // Deduplicate identical active payloads by reusing the existing short ID & refreshing TTL
+        // 同一ペイロードの重複発行を抑えるため既存 ID を再利用し TTL を延長する
         const existingRow = stmtSelectByPayload.get(
           payloadHash,
           encodedPayload,
@@ -535,7 +529,6 @@ export function createShortenerServer(options = {}) {
           return;
         }
 
-        // Prune expired rows and enforce maximum record capacity
         const activeRow = stmtCountActive.get(now);
         const activeCount = Number(activeRow?.count ?? 0);
         if (activeCount >= maxRecords) {
@@ -629,7 +622,7 @@ export function createShortenerServer(options = {}) {
         try {
           db.close();
         } catch {
-          // Ignore close errors
+          // 終了処理中のクローズエラーは無視
         }
         resolveClose();
       });

@@ -26,10 +26,7 @@ export const DEFAULT_COVER_STYLE: CoverStyleId = "collage";
 const CASE_COLOR_SET = new Set<string>(CASE_COLOR_IDS);
 const COVER_STYLE_SET = new Set<string>(COVER_STYLE_IDS);
 
-/**
- * Maps retired cover IDs (from earlier drafts) to their current artwork-first
- * equivalents so previously stored local discs never break.
- */
+// 旧バージョンのローカル保存データとの後方互換のため廃止済みカバー ID を現行 ID へ変換する
 const LEGACY_COVER_STYLE_MAP: Readonly<Record<string, CoverStyleId>> = {
   "washi-wave": "framed-print",
   "ukiyo-moon": "framed-print",
@@ -44,22 +41,18 @@ export interface CaseColorSpec {
   label: string;
   swatch: string;
   isDark: boolean;
-  /** Canvas 2D shell outer gradient stops */
   shellStops: [string, string, string];
   shellBorder: string;
   shellShadowFill: string;
-  /** Canvas 2D molded ribbed spine */
   spineBase: string;
   spineRibLight: string;
   spineRibMid: string;
   spineRibDark: string;
   hingeStops: [string, string, string];
   hingeBorder: string;
-  /** Vertical spine badge tag */
   badgeBg: string;
   badgeBorder: string;
   badgeText: string;
-  /** Accent tint for subtle highlights on Japanese cover styles */
   accentHex: string;
 }
 
@@ -259,7 +252,6 @@ export interface CoverStyleSpec {
   id: CoverStyleId;
   label: string;
   description: string;
-  /** Uses a vertical Japanese left-edge Obi strip instead of the bottom horizontal obi */
   usesVerticalObi: boolean;
 }
 

@@ -2,15 +2,11 @@ import { CdSpindleSvg } from "@/components/ui/CdSpindleSvg";
 
 interface DiscLoadingScreenProps {
   label?: string;
-  /** Cover the parent container ("absolute" / true) or full viewport ("fixed") instead of occupying normal flow */
   overlay?: boolean | "fixed";
-  /** Trigger fade-out transition before unmounting */
   fadingOut?: boolean;
 }
 
-/**
- * Pure CSS 3D spinning CD jewel case loading screen (Server Component compatible).
- */
+/** CSS のみで回転するローディング画面（Server Component 対応）。 */
 export function DiscLoadingScreen({
   label = "LOADING DISC...",
   overlay = false,
@@ -38,7 +34,6 @@ export function DiscLoadingScreen({
       >
         <div className="lacquer-cd3d-scene w-[144px] sm:w-[172px]">
           <div className="lacquer-cd3d-box lacquer-cd3d-loading-box aspect-[142/125] w-full">
-            {/* FRONT FACE */}
             <div className="lacquer-cd3d-front p-[2px] lacquer-jewel-shell flex overflow-hidden">
               <div className="w-[13.5%] shrink-0 lacquer-jewel-spine border-r border-[#111111]/35 flex flex-col items-center justify-between py-1.5 px-0.5">
                 <span className="w-full h-2.5 lacquer-jewel-hinge" />
@@ -65,7 +60,6 @@ export function DiscLoadingScreen({
               </div>
             </div>
 
-            {/* BACK FACE */}
             <div className="lacquer-cd3d-back p-[2px] lacquer-jewel-shell flex overflow-hidden">
               <div className="flex-1 min-w-0 relative lacquer-jewel-cavity bg-[#FAFAFA] flex flex-col items-center justify-between p-2 sm:p-2.5 overflow-hidden">
                 <div className="w-full border-b border-[#E5E5E5] pb-1 text-center">
@@ -113,7 +107,6 @@ export function DiscLoadingScreen({
               </div>
             </div>
 
-            {/* 3D SIDES */}
             <div className="lacquer-cd3d-left flex items-center justify-center overflow-hidden pointer-events-none">
               <span className="font-mono text-[7px] font-bold tracking-[0.16em] text-[#666666] [writing-mode:vertical-rl] rotate-180 uppercase">
                 LACQUER

@@ -95,12 +95,7 @@ function getFaceNormalZ(rx: number, ry: number): number {
   return Math.cos((rx * Math.PI) / 180) * Math.cos((ry * Math.PI) / 180);
 }
 
-/**
- * Resolves the target face on a single tap/click:
- * - If a face is clearly visible (|nz| >= 0.35), flip to the opposite face.
- * - If the case is currently nearly edge-on while rotating, finish turning to
- *   the opposite of the last clearly visible face instead of snapping back.
- */
+/** 側面付近でタップした際に元の面へ戻らず反転を完了させるため、直近の安定面を基準に遷移先を決める。 */
 function resolveTapTargetFace(
   rx: number,
   ry: number,
@@ -202,7 +197,6 @@ function ShareCdShowcase({
     };
   }, []);
 
-  // Issue (or reuse cached) 8-char short URL for the back-face QR and jacket export
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
@@ -307,7 +301,6 @@ function ShareCdShowcase({
     []
   );
 
-  // Continuous turntable auto-rotation & shuttle hold
   useEffect(() => {
     if (!isAutoRotating && shuttleDir === 0) return;
 
@@ -428,7 +421,6 @@ function ShareCdShowcase({
     }
   };
 
-  // Drop-in entrance animation
   useEffect(() => {
     const initialRx = reducedMotion ? 0 : REST_TILT_X;
     const initialRy = reducedMotion ? 180 : INITIAL_QR_RY;
@@ -626,7 +618,6 @@ function ShareCdShowcase({
         saveStatusMessage={saveStatusMessage}
       />
 
-      {/* Full-Screen 3D Interactive Canvas */}
       <main
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -680,7 +671,6 @@ function ShareCdShowcase({
         }}
         className="[--cd-w:max(120px,min(520px,84vw,calc(100dvh-310px)))] sm:[--cd-w:max(120px,min(520px,78vw,calc(100dvh-330px)))] [@media(max-height:480px)]:[--cd-w:max(120px,min(520px,58vw,calc(100dvh-210px)))] relative z-0 isolate flex-1 min-h-0 lacquer-grid-bg px-4 pt-12 pb-24 sm:px-8 sm:pt-14 sm:pb-24 [@media(max-height:480px)]:pt-11 [@media(max-height:480px)]:pb-16 flex flex-col items-center justify-center overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing"
       >
-        {/* Top-Right Share Actions: [URLコピー | PNG保存] */}
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
@@ -787,7 +777,6 @@ function ShareCdShowcase({
             }}
             className="lacquer-cd3d-box lacquer-cd3d-qr-box aspect-[142/125] w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-[#111111]"
           >
-            {/* FRONT FACE: CD Jewel Case Cover */}
             <div
               aria-hidden={activeFace !== "front" ? true : undefined}
               className="lacquer-cd3d-front p-[3px] lacquer-jewel-shell flex overflow-hidden"
@@ -893,7 +882,6 @@ function ShareCdShowcase({
               </div>
             </div>
 
-            {/* BACK FACE: Scannable Short-URL QR Code Back Inlay */}
             <div
               aria-hidden={activeFace !== "back" ? true : undefined}
               className="lacquer-cd3d-back p-[3px] lacquer-jewel-shell flex overflow-hidden"
@@ -908,7 +896,6 @@ function ShareCdShowcase({
                   </span>
                 </div>
 
-                {/* High-Contrast QR Code Card (Short URL ONLY) */}
                 <div className="my-auto mx-auto bg-white border border-[#111111] p-2 sm:p-2.5 shadow-[2px_2px_0px_#111111]">
                   {qrModel ? (
                     <svg
@@ -977,7 +964,6 @@ function ShareCdShowcase({
               </div>
             </div>
 
-            {/* LEFT 3D SPINE */}
             <div
               aria-hidden="true"
               className="lacquer-cd3d-left flex flex-col items-center justify-between py-4 px-0.5 overflow-hidden select-none pointer-events-none"
@@ -1008,14 +994,12 @@ function ShareCdShowcase({
           </div>
         </div>
 
-        {/* Dynamic Contact Shadow beneath Floating CD */}
         <div
           ref={shadowRef}
           aria-hidden="true"
           className="lacquer-cd3d-shadow mt-6 sm:mt-8 [@media(max-height:480px)]:mt-3 w-[calc(var(--cd-w)*0.74)] h-4"
         />
 
-        {/* On-Canvas Guide Only beneath Floating CD */}
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
@@ -1036,7 +1020,6 @@ function ShareCdShowcase({
           </span>
         </div>
 
-        {/* Bottom-Center CD Player Transport Deck: [RW | Play/Pause | FF | Eject] */}
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}

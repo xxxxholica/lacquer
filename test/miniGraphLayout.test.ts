@@ -73,13 +73,12 @@ describe("computeMiniGraphLayout", () => {
     assert.equal(byId.get("b")?.layer, 1);
     assert.equal(byId.get("c")?.layer, 1);
     assert.equal(byId.get("d")?.layer, 2);
-    // e receives from c (layer 1) and d (layer 2), so longest-path layer is 3
+    // c(層1)とd(層2)の合流点のため最長パスで層3になる
     assert.equal(byId.get("e")?.layer, 3);
     assert.ok(res.rootSlot !== null);
     assert.equal(res.rootSlot?.y, byId.get("a")?.y);
     assert.equal(res.edges.length, 5);
 
-    // Ensure no two nodes overlap
     for (let i = 0; i < res.nodes.length; i += 1) {
       for (let j = i + 1; j < res.nodes.length; j += 1) {
         const n1 = res.nodes[i];
@@ -125,7 +124,7 @@ describe("computeMiniGraphLayout", () => {
       makeEdge("e2", "a", "c"),
       makeEdge("e3", "b", "d"),
     ];
-    // Open leaves: "d" (layer 2) and "c" (layer 1)
+    // 階層の異なる複数末端(d:層2, c:層1)を同時に指定する
     const res = layoutMod.computeMiniGraphLayout(nodes, edges, {
       showRootSlot: true,
       connectParentIds: ["d", "c"],
@@ -152,7 +151,6 @@ describe("computeMiniGraphLayout", () => {
     assert.equal(dSlot.edge.fromNodeId, "d");
     assert.equal(cSlot.edge.fromNodeId, "c");
 
-    // Ensure no connect slot overlaps any real node or another connect slot
     const boxes = [
       ...res.nodes,
       ...res.connectSlots,
@@ -259,7 +257,7 @@ describe("computeMiniGraphLayout", () => {
       }
     };
 
-    // Case 1: 3-column right-shift branching (reproduces overlapping corridor case)
+    // 3列右シフト分岐で配線回廊が重なる回帰ケース
     const nodes1 = [
       "root",
       "nyankobrq",
@@ -291,11 +289,10 @@ describe("computeMiniGraphLayout", () => {
       padX: 10,
       padY: 18,
     });
-    // Width stays compact at 3 columns
     assert.equal(res1.width, 104 * 3 + 14 * 2 + 20);
     assertZeroCrossingsBetweenParents(res1.edges);
 
-    // Case 2: 3-parent cascading shift (both right-leaning and left-leaning) + connect slots
+    // 左右両方向へ段ズレする3親連鎖と接続スロットの交差検証
     const nodes2 = [
       "r1",
       "r2",

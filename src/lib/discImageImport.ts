@@ -13,7 +13,7 @@ import {
 } from "./portableDisc.ts";
 import { resolveShortShareId } from "./shareApi.ts";
 
-const MAX_IMPORT_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
+const MAX_IMPORT_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_CANVAS_SIDE = 2400;
 const ALLOWED_IMPORT_MIME_TYPES = new Set([
   "image/png",
@@ -21,13 +21,10 @@ const ALLOWED_IMPORT_MIME_TYPES = new Set([
   "image/webp",
 ]);
 
-/**
- * Verify raster image magic bytes (PNG, JPEG, or WebP) before decoding to canvas,
- * rejecting SVG/HTML/arbitrary payloads up front.
- */
+// canvas デコード前にマジックバイトで PNG/JPEG/WebP を検証し、SVG や HTML 等の不正ペイロードを遮断する
 export function isSupportedRasterImageBytes(bytes: Uint8Array): boolean {
   if (isPngBytes(bytes)) return true;
-  // JPEG SOI marker: FF D8 FF
+  // JPEG SOI マーカー (FF D8 FF)
   if (
     bytes.byteLength >= 3 &&
     bytes[0] === 0xff &&
@@ -36,7 +33,7 @@ export function isSupportedRasterImageBytes(bytes: Uint8Array): boolean {
   ) {
     return true;
   }
-  // WebP: "RIFF" <4 bytes> "WEBP"
+  // WebP ヘッダ ("RIFF" + 4 バイト + "WEBP")
   if (
     bytes.byteLength >= 12 &&
     bytes[0] === 0x52 &&
@@ -58,10 +55,7 @@ export type ParsedQrTarget = {
   shortId: string;
 };
 
-/**
- * Strictly validate a QR code string against allowed same-origin Lacquer short URLs (`/s/<8-char>`).
- * Rejects all external origins, non-http(s) schemes, and arbitrary paths.
- */
+// 同一オリジンの /s/<8文字> 短縮 URL のみ許可し、外部オリジンや危険スキームへの誘導を防ぐ
 export function parseAllowedLacquerQrUrl(
   rawText: string,
   allowedOrigin: string
@@ -104,10 +98,7 @@ export function parseAllowedLacquerQrUrl(
   return { kind: "short-id", shortId: match[1] };
 }
 
-/**
- * Decode a QR code from raw RGBA pixels using the zero-dependency `qr/decode.js` decoder.
- * Exposed for unit testing and browser fallback.
- */
+// BarcodeDetector 非対応環境向けフォールバックおよびユニットテスト用に公開
 export function decodeQrFromRgba(
   data: Uint8Array | Uint8ClampedArray,
   width: number,
@@ -148,7 +139,7 @@ async function tryNativeBarcodeDetector(
       }
     }
   } catch {
-    // Fall back to pure-JS decoder
+    // 失敗時は純 JS デコーダへフォールバック
   }
   return null;
 }
@@ -177,8 +168,7 @@ async function decodeQrFromCanvasElement(
   const w = fullCanvas.width;
   const h = fullCanvas.height;
 
-  // Try targeted regions first (exported jacket places QR in the bottom-left avatar slot;
-  // legacy exports used bottom-right), then bottom strip, then full image.
+  // 現行ジャケット出力の左下・旧出力の右下・下部帯・全体画像の順に切り出して QR 検出率を上げる
   const candidates: HTMLCanvasElement[] = [];
 
   if (w >= 200 && h >= 200) {
@@ -267,10 +257,9 @@ export type DiscImageImportResult =
     };
 
 /**
- * Restore a Lacquer disc from an uploaded or dropped image file:
- * 1. First attempts lossless restoration from the PNG `iTXt` chunk (works offline & never expires).
- * 2. If metadata was stripped (e.g. re-encoded by SNS), decodes the QR code in the image,
- *    verifies it points to our own origin's `/s/<id>`, and resolves the short URL.
+ * 画像ファイルからディスクを復元する。
+ * 1. 期限切れせずオフラインで復元できる PNG iTXt チャンクを優先する。
+ * 2. SNS 再エンコード等でチャンクが欠落した場合は QR から同一オリジンの短縮 URL を解決する。
  */
 export async function importDiscFromImageFile(
   file: File,
@@ -302,7 +291,6 @@ export async function importDiscFromImageFile(
     };
   }
 
-  // Stage 1: Embedded PNG iTXt chunk (zero server dependency)
   const embeddedJson = extractPngITxtChunk(bytes, LACQUER_PNG_KEYWORD);
   if (embeddedJson !== null) {
     const validated = parsePortableDiscJson(embeddedJson);
@@ -322,7 +310,6 @@ export async function importDiscFromImageFile(
     };
   }
 
-  // Stage 2: QR fallback when PNG chunk was stripped or image was converted to JPEG/WebP
   let canvas: HTMLCanvasElement;
   try {
     canvas = await renderBlobToCanvas(file);

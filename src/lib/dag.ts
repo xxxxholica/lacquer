@@ -2,9 +2,6 @@ import type { LacquerEdge, TrackNode } from "@/types/lacquer";
 
 type EdgeRef = Pick<LacquerEdge, "fromNodeId" | "toNodeId">;
 
-/**
- * Check if `targetId` is reachable from `startId` following directed edges.
- */
 function canReach(
   edges: EdgeRef[],
   startId: string,
@@ -41,10 +38,7 @@ function canReach(
   return false;
 }
 
-/**
- * Adding edge `fromNodeId -> toNodeId` creates a cycle iff `fromNodeId` is
- * already reachable from `toNodeId` (or `fromNodeId === toNodeId`).
- */
+// from -> to の追加で循環が生じる必要十分条件は、既存グラフ上で to から from へ到達可能なこと
 export function wouldCreateCycle(
   edges: EdgeRef[],
   fromNodeId: string,
@@ -54,9 +48,6 @@ export function wouldCreateCycle(
   return canReach(edges, toNodeId, fromNodeId);
 }
 
-/**
- * Detect whether any cycle exists in the directed graph using Kahn's algorithm.
- */
 export function hasAnyCycle(
   nodes: Pick<TrackNode, "id">[],
   edges: EdgeRef[]
@@ -100,10 +91,7 @@ export function hasAnyCycle(
   return visitedCount !== nodeIds.size;
 }
 
-/**
- * Check whether moving `nodeId` (with its subtree) under `newParentId` is valid
- * in a single-parent tree model (no self-loop, no no-op duplicate parent, no cycle).
- */
+// 単一親ツリーモデルを前提に、既存親エッジを差し替えても自己ループ・重複・循環が起きないか判定する
 export function canReparentNode(
   edges: EdgeRef[],
   nodeId: string,
@@ -126,9 +114,8 @@ export function canReparentNode(
 }
 
 /**
- * Remove all edges attached to `removedNodeId` and bridge its primary parent
- * directly to each direct child that would otherwise become disconnected,
- * preserving single-parent lineage without creating merges or cycles.
+ * ノード削除時に直下の子が孤立しないよう一次親へ繋ぎ直す。
+ * 単一親系譜を保ち、合流や循環が発生する場合は橋渡ししない。
  */
 export function buildSplicedEdgesForNodeRemoval<T extends EdgeRef>(
   edges: T[],
@@ -158,10 +145,7 @@ export function buildSplicedEdgesForNodeRemoval<T extends EdgeRef>(
   return nextEdges;
 }
 
-/**
- * Promote any node with zero incoming edges to `isRoot: true` so deleting a
- * parent node never leaves an orphaned non-root track.
- */
+// 親削除で非ルート曲が孤立するのを防ぐため、入次数 0 のノードを原点へ昇格させる
 export function normalizeOrphanRoots(
   nodes: TrackNode[],
   edges: LacquerEdge[]

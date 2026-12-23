@@ -44,9 +44,9 @@ interface DiscWorkspaceProps {
   savedDiscId?: string;
   isNewDraft?: boolean;
   initialCatalogDisc?: LacquerDisc | null;
-  /** Pre-hydrated read-only disc restored from a shared URL hash or PNG jacket */
+  /** 共有ハッシュや PNG から事前復元済みの閲覧専用ディスク */
   sharedDisc?: LacquerDisc | null;
-  /** Encoded `v1.<b64url>` payload for preserving shared links in CD/QR switching */
+  /** CD / QR 切替時に共有リンクを保持するための v1.<b64url> 形式ペイロード */
   sharedPayload?: string;
 }
 
@@ -143,7 +143,6 @@ export function DiscWorkspace({
     const createdList = localStorageDiscRepository.listCreatedDiscs();
     const hasOwn = createdList.length > 0;
 
-    // 1. Fresh unsaved draft (`/disc?new=1`)
     if (isNewDraft) {
       const existingDraft = localStorageDiscRepository.findCreatedDiscById(draftId);
       if (existingDraft) {
@@ -175,7 +174,6 @@ export function DiscWorkspace({
       };
     }
 
-    // 2. Persisted created disc (`/disc?id=<id>`)
     if (createdDiscId) {
       const found = localStorageDiscRepository.findCreatedDiscById(createdDiscId);
       if (found) {
@@ -206,7 +204,6 @@ export function DiscWorkspace({
       };
     }
 
-    // 3. Saved external or starter sample disc (`/disc?s=<id>`)
     if (savedDiscId) {
       const foundSaved = localStorageDiscRepository.findSavedDiscById(savedDiscId);
       if (foundSaved) {
@@ -237,7 +234,6 @@ export function DiscWorkspace({
       };
     }
 
-    // 4. Sample or legacy `?u=<username>` / bare `/disc`
     if (initialCatalogDisc) {
       const savedSampleMatch =
         localStorageDiscRepository.findSavedDiscBySampleUsername(
@@ -354,8 +350,7 @@ export function DiscWorkspace({
     sharedPayload,
   ]);
 
-  // Sync resolved disc into editor store (avoid clobbering in-progress edits on the same created disc,
-  // and keep active plate/track when toggling save/unsave on the same read-only disc)
+  // 同一自作ディスクの編集中データを上書きせず、閲覧専用ディスクの保存切替時も表示位置を維持する
   useEffect(() => {
     if (!resolvedDisc) return;
     const current = useDiscStore.getState();
@@ -385,14 +380,14 @@ export function DiscWorkspace({
     }
   }, [resolvedDisc, resolvedReadOnly, resolvedDiscId, resolvedIsDraft, loadDiscForView]);
 
-  // Stop playback only when unmounting the workspace
+  // ワークスペースのアンマウント時のみ再生を停止
   useEffect(() => {
     return () => {
       stopPlayback();
     };
   }, [stopPlayback]);
 
-  // Upgrade `/disc?new=1` to `/disc?id=<id>` only after THIS draft has been saved
+  // この下書きが初回保存されたタイミングで URL を /disc?id=<id> へ昇格
   useEffect(() => {
     if (
       !isNewDraft ||
@@ -567,7 +562,7 @@ export function DiscWorkspace({
       Boolean(routeUsername && consumeSkipDiscIntro(routeUsername)),
   });
 
-  // `?profile=1` opens the profile modal once and removes the query flag
+  // リロード時に再表示されないよう ?profile=1 を開いた直後にクエリを除去
   useEffect(() => {
     if (!isReadyToMountWorkspace) return;
     const params = new URLSearchParams(window.location.search);
@@ -608,7 +603,6 @@ export function DiscWorkspace({
           <main className="flex-1 min-h-0 flex flex-col lg:flex-row relative z-0">
             {isDesktop ? (
               <>
-                {/* Left Pane (70% Desktop): Unified Interactive Lineage Canvas */}
                 <section
                   aria-label="系譜マップキャンバス"
                   className="lg:w-[70%] lg:flex-none h-full min-h-0"
@@ -626,7 +620,6 @@ export function DiscWorkspace({
                   />
                 </section>
 
-                {/* Right Pane (30% Desktop): Unified Context Player & Inline Editor */}
                 <section
                   aria-label="文脈プレイヤー・インスペクター"
                   className="lg:w-[30%] h-full min-h-0 border-l border-[#111111]"
@@ -639,7 +632,6 @@ export function DiscWorkspace({
                 </section>
               </>
             ) : (
-              /* Mobile Full-Viewport Interactive Correlation Map + Bottom Detail & Editor Sheet */
               <>
                 <section
                   aria-label="系譜マップキャンバス"

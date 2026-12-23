@@ -167,7 +167,7 @@ function CommandTrackSearchBody({
 
     setSearchNotice(res.notice ?? null);
 
-    // Clear the URL input after adding a single YouTube match so the next search starts clean
+    // 次の検索をすぐ始められるよう YouTube 単一追加時は入力をクリア
     if (cand.sourceType === "youtube") {
       clearDebounceTimer();
       lastQueriedRef.current = "";
@@ -277,7 +277,6 @@ function CommandTrackSearchBody({
     latestRunSearchRef.current = runTrackSearch;
   });
 
-  // Auto-search shortly after the user pauses typing (skipping IME composition)
   useEffect(() => {
     clearDebounceTimer();
     if (atTrackLimit || isComposing || isExiting) return;
@@ -323,7 +322,7 @@ function CommandTrackSearchBody({
     const trimmed = searchTerm.trim();
     if (!trimmed || atTrackLimit) return;
 
-    // Pressing Enter when a pasted YouTube candidate is already previewed adds it right away
+    // 取得済みの YouTube 単一候補は Enter で再検索せずそのまま追加
     if (
       isYouTubeUrlInput(trimmed) &&
       trimmed === lastQueriedRef.current &&
@@ -375,13 +374,11 @@ function CommandTrackSearchBody({
         onError={() => setAuditionId(null)}
       />
 
-      {/* Spotlight / Command Palette Card */}
       <div
         className={`${
           isExiting ? "lacquer-palette-exit" : "lacquer-palette-enter"
         } w-full max-w-xl bg-white border-2 border-[#111111] shadow-[6px_6px_0px_#111111] flex flex-col max-h-[calc(100dvh-1.5rem)] sm:max-h-[78dvh] overflow-hidden`}
       >
-        {/* Optional NEXT Context Strip (only when branching directly from a specific track) */}
         {targetParentNode ? (
           <div className="shrink-0 h-8 px-3 border-b border-[#E5E5E5] bg-[#FAFAFA] flex items-center justify-between gap-2">
             <div className="min-w-0 flex items-center gap-2">
@@ -402,7 +399,6 @@ function CommandTrackSearchBody({
           </div>
         ) : null}
 
-        {/* Single-Row Command Search Bar */}
         <form
           onSubmit={handleSubmit}
           className={`shrink-0 h-12 px-3 flex items-center gap-2 ${
@@ -475,14 +471,12 @@ function CommandTrackSearchBody({
           </button>
         </form>
 
-        {/* Inline Notice Strip */}
         {searchNotice ? (
           <div className="shrink-0 px-3 py-1.5 border-t border-[#111111] bg-[#111111] text-white text-[11px] font-bold truncate">
             {searchNotice}
           </div>
         ) : null}
 
-        {/* Expanding Results / Status Body (collapses cleanly when idle) */}
         {hasExpandedBody ? (
           <div
             ref={resultsScrollRef}
@@ -605,7 +599,6 @@ function CommandTrackSearchBody({
             )}
           </div>
         ) : (
-          /* Compact 1-Line Idle Hint (zero giant blank box) */
           <div className="shrink-0 px-3 py-2 border-t border-[#E5E5E5] bg-[#FAFAFA] text-[11px] text-[#767676] truncate">
             {targetParentNode
               ? `選んだ曲はそのまま ${targetParentNode.title} の次に繋がります`
@@ -613,7 +606,6 @@ function CommandTrackSearchBody({
           </div>
         )}
 
-        {/* Compact Staged Tray Dock (appears only once tracks are queued to place) */}
         {stagedTracks.length > 0 ? (
           <footer className="shrink-0 border-t-2 border-[#111111] bg-white px-3 py-2.5">
             <div className="flex items-center flex-wrap gap-2 pt-0.5">
@@ -666,10 +658,7 @@ function CommandTrackSearchBody({
   );
 }
 
-/**
- * Spotlight / command-palette track search overlay floating over the lineage
- * canvas so the user keeps spatial context while searching and staging tracks.
- */
+/** 盤面の位置関係を保ったまま楽曲検索・仮置きできるオーバーレイ。 */
 export function FullScreenTrackSearchOverlay(
   props: FullScreenTrackSearchOverlayProps
 ) {

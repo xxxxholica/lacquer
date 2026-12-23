@@ -47,11 +47,11 @@ export interface PortableTrackNode {
   id: string;
   r?: 1;
   m?: string;
-  /** Optional 3x3 structured fill-in liner-notes matrix (`[encounter, scene, highlight]`) */
+  /** 3x3 穴埋めライナーノーツ ([出会い, シーン, 惹かれた点]) */
   p?: TrackPhraseRows;
-  /** Optional iTunes track ID providing official square artwork for a YouTube track (`s === "y"`) */
+  /** YouTube 曲 (s === "y") のジャケット差し替え用 iTunes トラック ID */
   a?: string;
-  /** Optional 0-based disc plate index (`1` = DISC 2, `2` = DISC 3; omitted for DISC 1) */
+  /** 0 始まりの DISC 番号 (DISC 1 は省略、1=DISC 2, 2=DISC 3) */
   d?: 1 | 2;
 }
 
@@ -70,9 +70,9 @@ export interface PortableDiscV1 {
   a?: AvatarPresetId;
   cc?: CaseColorId;
   cv?: CoverStyleId;
-  /** Optional 0-based index of the favorite / lead track in `n` (omitted when 0) */
+  /** 代表曲の n 内インデックス (0 のときは省略) */
   ft?: number;
-  /** Optional editorial caption preset for the featured track (omitted when default) */
+  /** 代表曲キャプションのプリセット ID (デフォルト時は省略) */
   fl?: FeaturedLabelId;
   n: PortableTrackNode[];
   e: PortableEdge[];
@@ -135,10 +135,7 @@ function hasPortableCycle(nodeCount: number, edges: readonly PortableEdge[]): bo
   return visited !== nodeCount;
 }
 
-/**
- * Strictly validate and canonicalize a PortableDiscV1 object.
- * Rejects unknown keys, invalid source IDs, non-preset avatars, cycles, and size violations.
- */
+// 未知キー・不正 ID・非プリセットアバター・循環・サイズ超過を拒否し、正規化済み PortableDiscV1 を返す
 export function validatePortableDisc(input: unknown): PortableValidationResult {
   if (!isPlainObject(input)) {
     return { success: false, error: "ディスク形式はJSONオブジェクトである必要があります" };
@@ -399,7 +396,7 @@ export function validatePortableDisc(input: unknown): PortableValidationResult {
     return { success: false, error: "系譜グラフに循環参照が含まれています" };
   }
 
-  // Normalize roots per disc plate: nodes with no incoming edges are roots; nodes with incoming edges are derived.
+  // 入力の r フラグに依らず、各 DISC 内で入次数 0 の曲のみを原点へ正規化する
   const rootsPerPlate = [0, 0, 0];
   const normalizedTracks: PortableTrackNode[] = rawTracks.map((track, idx) => {
     const isRoot = incomingCounts[idx] === 0;
@@ -448,8 +445,8 @@ export function validatePortableDisc(input: unknown): PortableValidationResult {
 }
 
 /**
- * Convert an in-memory LacquerDisc into the minimal portable JSON format.
- * Strips titles, artists, years, artwork/preview URLs, and uploaded base64 avatars.
+ * LacquerDisc を共有用の最小 PortableDiscV1 へ変換する。
+ * 外部取得できる曲メタデータやアップロード済み Base64 アバターは除外する。
  */
 export function toPortableDisc(disc: LacquerDisc): PortableDiscV1 {
   const indexById = new Map<string, number>();
@@ -565,7 +562,7 @@ export function toPortableDisc(disc: LacquerDisc): PortableDiscV1 {
     return validated.data;
   }
 
-  // Fallback for edge cases (e.g. legacy corrupted state): return valid trackless/edge-stripped shell
+  // 破損した旧ローカル状態でも有効なペイロードを返せるよう、エッジを外した最小構成へフォールバックする
   return {
     v: PORTABLE_DISC_VERSION,
     u: candidate.u,
@@ -578,9 +575,6 @@ export function toPortableDisc(disc: LacquerDisc): PortableDiscV1 {
   };
 }
 
-/**
- * Parse and validate a JSON string into a canonical PortableDiscV1 object.
- */
 export function parsePortableDiscJson(jsonText: string): PortableValidationResult {
   const byteLength = new TextEncoder().encode(jsonText).byteLength;
   if (byteLength === 0 || byteLength > MAX_PORTABLE_JSON_BYTES) {
@@ -595,9 +589,6 @@ export function parsePortableDiscJson(jsonText: string): PortableValidationResul
   return validatePortableDisc(parsed);
 }
 
-/**
- * Serialize a validated PortableDiscV1 into canonical JSON text.
- */
 export function serializePortableDisc(portable: PortableDiscV1): string {
   const validated = validatePortableDisc(portable);
   if (!validated.success) {
@@ -688,16 +679,13 @@ async function inflateRawBytes(
     .write(new Uint8Array(input))
     .then(() => writer.close())
     .catch(() => {
-      // Stream errors are surfaced through the readable side
+      // 書き込み側のエラーは readable 側の読み込み失敗として検知するため握りつぶす
     });
   const readPromise = readStreamWithLimit(ds.readable, maxBytes);
   const [, output] = await Promise.all([writePromise, readPromise]);
   return output;
 }
 
-/**
- * Compress and Base64URL-encode a PortableDiscV1 into a URL-safe hash payload (`v1.<b64url>`).
- */
 export async function encodePortableDiscPayload(
   portable: PortableDiscV1
 ): Promise<string> {
@@ -711,9 +699,6 @@ export async function encodePortableDiscPayload(
   return encoded;
 }
 
-/**
- * Check whether a string looks syntactically like a versioned Lacquer hash payload.
- */
 export function isValidEncodedPayloadSyntax(value: string): boolean {
   const cleaned = value.trim().replace(/^#/, "");
   return (
@@ -722,9 +707,7 @@ export function isValidEncodedPayloadSyntax(value: string): boolean {
   );
 }
 
-/**
- * Decode, inflate (with decompression-bomb protection), and strictly validate a hash payload.
- */
+// 展開爆弾対策のサイズ上限付きで解凍し、スキーマ検証済みの PortableDiscV1 を返す
 export async function decodePortableDiscPayload(
   rawPayload: string
 ): Promise<PortableValidationResult> {

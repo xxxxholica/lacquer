@@ -299,7 +299,6 @@ export function IntroducePage() {
             <figure className="lacquer-demo-figure">
               <div className="lacquer-demo-stage lacquer-arch-stage">
                 <div className="lacquer-arch-grid" aria-hidden="true">
-                  {/* Left: Browser-first core */}
                   <div className="lacquer-arch-browser">
                     <div className="lacquer-arch-head lacquer-arch-head-dark">
                       <span className="lacquer-arch-tag">BROWSER</span>
@@ -327,7 +326,6 @@ export function IntroducePage() {
                     </div>
                   </div>
 
-                  {/* Center: Orthogonal branching arrows matching lacquer lineage */}
                   <svg
                     className="lacquer-arch-arrows"
                     viewBox="0 0 88 260"
@@ -335,7 +333,6 @@ export function IntroducePage() {
                     preserveAspectRatio="none"
                     focusable="false"
                   >
-                    {/* Upper branch: Browser -> Shortener (dashed, minimal/temporary) */}
                     <path
                       d="M 4 114 H 42 V 62 H 80"
                       stroke="#525252"
@@ -349,7 +346,6 @@ export function IntroducePage() {
                       strokeLinejoin="miter"
                     />
 
-                    {/* Lower branch: Browser <-> PNG Card (solid, permanent) */}
                     <path
                       d="M 8 146 H 42 V 198 H 80"
                       stroke="#111111"
@@ -369,7 +365,6 @@ export function IntroducePage() {
                     />
                   </svg>
 
-                  {/* Right: Minimal Shortener (top) + Permanent PNG Card (bottom) */}
                   <div className="lacquer-arch-right">
                     <div className="lacquer-arch-card lacquer-arch-card-minimal">
                       <div className="lacquer-arch-head lacquer-arch-head-muted">

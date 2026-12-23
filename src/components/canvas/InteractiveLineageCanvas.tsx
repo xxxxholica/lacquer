@@ -132,11 +132,6 @@ function truncateShort(text: string, maxChars = 14): string {
   return `${chars.slice(0, maxChars).join("")}…`;
 }
 
-/**
- * Unified correlation map canvas shared by desktop (vinyl jacket cards) and
- * mobile (compact cards), anchored by a persistent bottom track tray for owner
- * mode ("tray <-> canvas") and a full-screen search overlay when adding tracks.
- */
 export function InteractiveLineageCanvas({
   isDesktop,
   readOnly,
@@ -344,12 +339,12 @@ export function InteractiveLineageCanvas({
     [plateNodes, plateEdges, showInlineRootSlot, connectSlotParentIds, isDesktop]
   );
 
-  // Floating plate switcher visibility (mirrors DiscPlateSwitcher render guard)
+  // DiscPlateSwitcher の描画条件と揃えて余白や全体表示スケールを計算
   const showPlateSwitcher =
     usedPlates.length > 1 ||
     (!readOnly && (disc.nodes.length > 0 || activePlateIndex > 0));
 
-  // Keep cards at a readable size and let tall lineages scroll naturally vertically
+  // カードの視認性を保つため下限を設け、縦長系譜は縦スクロールさせる
   const readScale = useMemo(() => {
     if (viewportSize.width <= 0) return 1;
     const fitX = viewportSize.width / layout.width;
@@ -357,7 +352,6 @@ export function InteractiveLineageCanvas({
     return Math.max(minScale, Math.min(1, fitX));
   }, [viewportSize.width, layout.width, isDesktop]);
 
-  // Full-graph overview scale used only when desktop user explicitly toggles FIT
   const overviewScale = useMemo(() => {
     if (viewportSize.width <= 0 || viewportSize.height <= 0) return 1;
     const padY = 24 + (showPlateSwitcher ? 36 : 0);
@@ -588,7 +582,6 @@ export function InteractiveLineageCanvas({
       };
     }
 
-    // source === "canvas"
     const sourceNode = nodeMap.get(sourceId);
     if (!sourceNode) return null;
 
@@ -697,7 +690,6 @@ export function InteractiveLineageCanvas({
       return;
     }
 
-    // source === "canvas"
     if (target.kind === "tray") {
       returnCanvasNodeToTray(sourceId);
       return;
@@ -731,7 +723,6 @@ export function InteractiveLineageCanvas({
       return;
     }
 
-    // source === "canvas"
     if (!readOnly && activeSelectedStagedKey) {
       const staged = stagedMap.get(activeSelectedStagedKey);
       if (staged) {
@@ -767,7 +758,7 @@ export function InteractiveLineageCanvas({
     if (candidateStaged) placeStagedTrack(candidateStaged, parentNodeId);
   };
 
-  // Keep latest handlers in a ref updated in an effect (React 19 ESLint rule)
+  // React 19 の lint 制約に従い最新ハンドラを effect 経由で ref に同期
   const latestHandlersRef = useRef({
     commitDrop,
     handleTapInteraction,
@@ -833,7 +824,6 @@ export function InteractiveLineageCanvas({
     };
   }, [activeDrag]);
 
-  // Auto-scroll the canvas viewport smoothly when dragging near its edges
   const dragPointerRef = useRef<{
     x: number;
     y: number;
@@ -1016,7 +1006,6 @@ export function InteractiveLineageCanvas({
 
   return (
     <div className="h-full w-full flex flex-col overflow-hidden bg-[#FAFAFA] select-none">
-      {/* Main Canvas Stage (Seamless full-bleed grid with floating DISC tabs) */}
       <div className="flex-1 min-h-0 relative flex flex-col overflow-hidden">
         {showPlateSwitcher ? (
           <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-20 pointer-events-auto">
@@ -1024,7 +1013,6 @@ export function InteractiveLineageCanvas({
           </div>
         ) : null}
 
-        {/* Brief Action Error Banner */}
         {actionFeedback ? (
           <div
             role="status"
@@ -1043,7 +1031,6 @@ export function InteractiveLineageCanvas({
           </div>
         ) : null}
 
-        {/* Interactive Correlation Map Viewport */}
         <div
           ref={canvasViewportRef}
           onScroll={(e) => {
@@ -1063,7 +1050,6 @@ export function InteractiveLineageCanvas({
           }`}
         >
           {plateNodes.length === 0 && stagedTracks.length === 0 ? (
-            /* Empty Canvas Onboarding */
             <div
               key={`plate-${activePlateIndex}-empty`}
               className="lacquer-view-enter m-auto p-4 w-full max-w-sm"
@@ -1120,7 +1106,6 @@ export function InteractiveLineageCanvas({
               </div>
             </div>
           ) : plateNodes.length === 0 && stagedTracks.length > 0 ? (
-            /* Empty Canvas with Staged Tracks Ready for Same-Sized ROOT Drop */
             <div
               key={`plate-${activePlateIndex}-staged`}
               className="lacquer-view-enter m-auto p-4 flex items-center justify-center"
@@ -1142,7 +1127,6 @@ export function InteractiveLineageCanvas({
               </button>
             </div>
           ) : (
-            /* Populated Layered DAG Correlation Map */
             <div
               key={`plate-${activePlateIndex}-populated`}
               className={`lacquer-view-enter m-auto pb-6 sm:pb-12 flex items-center justify-center ${
@@ -1162,7 +1146,7 @@ export function InteractiveLineageCanvas({
                   }}
                   className="relative"
                 >
-                  {/* Pure Solid Orthogonal Arrows (focused edges painted on top of shared parent trunks) */}
+                  {/* 共有トランク上で選択・再生中の線を前面に描くため末尾へ並び替える */}
                   <svg
                     width={layout.width}
                     height={layout.height}
@@ -1217,7 +1201,6 @@ export function InteractiveLineageCanvas({
                         );
                       })}
 
-                    {/* Dashed Preview Arrows into Leaf "+ 繋ぐ" Slots */}
                     {layout.connectSlots.map((slot) => {
                       const isSlotHovered = Boolean(
                         activeDrag?.moved &&
@@ -1260,7 +1243,6 @@ export function InteractiveLineageCanvas({
                     })}
                   </svg>
 
-                  {/* Same-Sized "+ 原点" Drop Slot */}
                   {layout.rootSlot ? (
                     <button
                       type="button"
@@ -1286,7 +1268,6 @@ export function InteractiveLineageCanvas({
                     </button>
                   ) : null}
 
-                  {/* Same-Sized "+ 繋ぐ" Drop Slots Beneath All Open Leaf Tracks */}
                   {layout.connectSlots.map((slot) => {
                     const isSlotHovered = Boolean(
                       activeDrag?.moved &&
@@ -1331,7 +1312,6 @@ export function InteractiveLineageCanvas({
                     );
                   })}
 
-                  {/* Unified Vinyl Jacket Track Cards (Desktop 136×174 & Mobile 104×136) */}
                   {layout.nodes.map((nodeLayout) => {
                     const node = nodeMap.get(nodeLayout.id);
                     if (!node) return null;
@@ -1394,7 +1374,6 @@ export function InteractiveLineageCanvas({
                                       : "border border-[#CCCCCC] hover:border-[#111111]"
                         }`}
                       >
-                        {/* Square Vinyl Jacket */}
                         <div
                           className={`relative w-full border-b border-[#E5E5E5] bg-[#111111] overflow-hidden shrink-0 pointer-events-none ${
                             isDesktop ? "h-[132px]" : "h-[100px]"
@@ -1418,14 +1397,12 @@ export function InteractiveLineageCanvas({
                             </div>
                           )}
 
-                          {/* ROOT Micro-Badge */}
                           {nodeLayout.isRoot ? (
                             <span className="absolute top-1 left-1 px-1 py-0.5 bg-[#111111] text-white font-mono text-[8px] font-bold tracking-wider uppercase leading-none">
                               ROOT
                             </span>
                           ) : null}
 
-                          {/* Playing Indicator (Bottom-Right, read-only visual badge) */}
                           {isThisPlaying ? (
                             <span
                               aria-label="再生中"
@@ -1441,7 +1418,6 @@ export function InteractiveLineageCanvas({
                             </span>
                           ) : null}
 
-                          {/* Quick Branch "+" Trigger (Desktop owner hover/selected) */}
                           {isDesktop && !readOnly && !atTrackLimit ? (
                             <button
                               type="button"
@@ -1463,7 +1439,6 @@ export function InteractiveLineageCanvas({
                           ) : null}
                         </div>
 
-                        {/* Track Caption */}
                         <div
                           className={`flex-1 flex flex-col justify-center min-h-0 bg-white pointer-events-none ${
                             isDesktop ? "px-2 py-1" : "px-1.5 py-0.5"
@@ -1513,7 +1488,7 @@ export function InteractiveLineageCanvas({
           )}
         </div>
 
-        {/* Floating Tray-Delete Undo Toast (above the bottom dock, without resizing the dock) */}
+        {/* トレイ高さを変えないよう下部ドック上へ浮かせて表示 */}
         {!readOnly &&
         deletedStagedUndo &&
         deletedStagedUndo.plateIndex === activePlateIndex &&
@@ -1548,7 +1523,6 @@ export function InteractiveLineageCanvas({
           </div>
         ) : null}
 
-        {/* Desktop Subtle Zoom Controls */}
         {isDesktop && plateNodes.length > 0 ? (
           <div className="absolute bottom-3 right-3 z-20 pointer-events-auto hidden lg:flex items-center border border-[#111111] bg-white shadow-[2px_2px_0px_#111111]">
             <button
@@ -1606,7 +1580,6 @@ export function InteractiveLineageCanvas({
         ) : null}
       </div>
 
-      {/* Persistent Bottom Track Tray Dock (1:1 "+" Button + 1:1 Jacket Icon Queue + Return Drop Target) */}
       {!readOnly ? (
         <div
           data-drop-tray="true"
@@ -1620,7 +1593,6 @@ export function InteractiveLineageCanvas({
                   : "border-[#111111] bg-white text-[#111111]"
           }`}
         >
-          {/* Contextual 1-Line Guide (unified color, size, and leading icon across all states) */}
           {isDraggingCanvas ? (
             <div
               className={`mb-2 flex items-center gap-1.5 text-[11px] font-medium min-w-0 ${
@@ -1702,7 +1674,6 @@ export function InteractiveLineageCanvas({
             </p>
           ) : null}
 
-          {/* 1:1 Square "+" Trigger + 1:1 Jacket Icon Tray */}
           <div className="flex items-start flex-wrap gap-2.5 min-w-0">
             <button
               type="button"
@@ -1819,7 +1790,7 @@ export function InteractiveLineageCanvas({
                       {item.candidate.title}
                     </span>
 
-                    {/* Corner Remove Trigger (larger target + Undo toast; hidden on mobile unless selected to avoid thumb mis-taps) */}
+                    {/* モバイルの誤タップ防止のため選択時のみ削除ボタンを表示 */}
                     <button
                       type="button"
                       onPointerDown={(e) => e.stopPropagation()}
@@ -1843,7 +1814,6 @@ export function InteractiveLineageCanvas({
         </div>
       ) : null}
 
-      {/* Full-Screen Search Overlay (Opened only while searching/adding) */}
       {!readOnly ? (
         <FullScreenTrackSearchOverlay
           open={searchOpen}
@@ -1859,7 +1829,6 @@ export function InteractiveLineageCanvas({
         />
       ) : null}
 
-      {/* Fixed Drag Overlay: Floating Track Ghost + Live Verdict */}
       {activeDrag?.moved && draggedPreview ? (
         <div className="fixed inset-0 z-50 pointer-events-none">
           <div

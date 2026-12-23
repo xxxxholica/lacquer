@@ -20,21 +20,16 @@ describe("single-parent tree reparent & splice removal", () => {
       { id: "e3", fromNodeId: "x", toNodeId: "y" },
     ];
 
-    // Move B (with subtree C) under Y -> allowed
     assert.deepEqual(canReparentNode(edges, "b", "y"), { ok: true });
-    // Move root X under C -> allowed
     assert.deepEqual(canReparentNode(edges, "x", "c"), { ok: true });
-    // Self -> rejected
     assert.deepEqual(canReparentNode(edges, "b", "b"), {
       ok: false,
       reason: "self",
     });
-    // Already attached to A -> rejected
     assert.deepEqual(canReparentNode(edges, "b", "a"), {
       ok: false,
       reason: "already-parent",
     });
-    // Move B under its own descendant C -> cycle rejected
     assert.deepEqual(canReparentNode(edges, "b", "c"), {
       ok: false,
       reason: "cycle",

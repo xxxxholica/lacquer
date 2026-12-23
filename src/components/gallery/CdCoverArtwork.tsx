@@ -11,11 +11,7 @@ import type { TrackNode } from "@/types/lacquer";
 
 const CD_SPINDLE_ANGLES = Array.from({ length: 12 }, (_, idx) => idx * 30);
 
-/**
- * Extract up to `limit` unique safe https artwork URLs from a disc's tracks.
- * When `featuredNodeId` is specified, that track's artwork is prioritized first
- * so single / obi / framed / translucent-CD covers follow the user's favorite track.
- */
+/** 表紙スタイルが代表曲を先頭に参照できるよう、featuredNodeId を最優先して安全なアートワーク URL を最大 limit 件抽出する。 */
 export function extractDiscArtworks(
   nodes: readonly TrackNode[],
   limit = 4,
@@ -53,11 +49,6 @@ function EmptyMasterTray({ compact = false }: { compact?: boolean }) {
   );
 }
 
-/**
- * Showa Japanese paper-sleeve framed print:
- * Cream washi paper mat + double letterpress hairline border + tiny vermilion hanko seal
- * framing the disc's lead album artwork dead-center above the bottom obi.
- */
 function FramedPrintCover({
   coverSrc,
   imageEffectClass,
@@ -83,7 +74,6 @@ function FramedPrintCover({
           : "p-1.5"
       }`}
     >
-      {/* Pure washi paper mat + double letterpress hairline frame (zero filler text) */}
       <div className="w-full h-full border-[1.5px] border-[#181818]/85 p-[2px] flex flex-col bg-[#F4F0E6]">
         <div className="w-full h-full border border-[#181818]/28 flex items-center justify-center overflow-hidden relative">
           <span
@@ -93,7 +83,6 @@ function FramedPrintCover({
             }`}
           />
 
-          {/* Centered framed album artwork */}
           <div
             className={`w-full h-full flex items-center justify-center ${
               compact ? "p-1.5" : "p-3"
@@ -122,12 +111,6 @@ function FramedPrintCover({
   );
 }
 
-/**
- * Translucent Jewel-Case Picture CD ("透かしCD"):
- * Recessed clear/graphite CD tray well with the 12cm metallic optical compact disc
- * shining through — silver mirror outer rim, silk-screened album artwork label with
- * optical sheen, transparent clamping ring, and 12-tooth center rosette spindle.
- */
 function CdDiscCover({
   coverSrc,
   imageEffectClass,
@@ -149,7 +132,6 @@ function CdDiscCover({
           "radial-gradient(circle at 50% 50%, #2b303a 0%, #1d2128 60%, #13161b 100%)",
       }}
     >
-      {/* Subtle molded jewel-case tray well & corner retention detents spanning the full cavity */}
       <svg
         aria-hidden="true"
         viewBox="0 0 400 400"
@@ -172,7 +154,6 @@ function CdDiscCover({
           stroke="rgba(0,0,0,0.48)"
           strokeWidth="2"
         />
-        {/* 4 small molded plastic tray clips around the full-size disc recess */}
         {[45, 135, 225, 315].map((deg) => (
           <rect
             key={deg}
@@ -186,7 +167,6 @@ function CdDiscCover({
         ))}
       </svg>
 
-      {/* Full-scale 12cm Optical Compact Disc Plate (centered strictly concentric with tray well) */}
       <div
         className="relative w-[92cqmin] h-[92cqmin] aspect-square shrink-0 flex items-center justify-center"
         style={{
@@ -197,7 +177,6 @@ function CdDiscCover({
             "inset 0 0 0 1.5px rgba(255,255,255,0.85), inset 0 0 0 3px rgba(15,23,42,0.16), 0 4px 12px rgba(0,0,0,0.48)",
         }}
       >
-        {/* Ultra-subtle pearlescent CD diffraction tint on outer silver mirror rim */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
@@ -208,7 +187,6 @@ function CdDiscCover({
           }}
         />
 
-        {/* Silk-screened Picture-CD Album Artwork (inside metallic silver outer rim) */}
         <div
           className="relative w-[89%] h-[89%] overflow-hidden flex items-center justify-center"
           style={{
@@ -240,7 +218,6 @@ function CdDiscCover({
             />
           )}
 
-          {/* Translucent optical-disc metallic specular reflection over printed artwork */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0"
@@ -252,13 +229,11 @@ function CdDiscCover({
           />
         </div>
 
-        {/* Authentic Transparent Inner Clamping Hub + Silver Mirror Ring + 12-Tooth Spindle */}
         <svg
           aria-hidden="true"
           viewBox="0 0 120 120"
           className="pointer-events-none absolute w-[36%] h-[36%]"
         >
-          {/* Silver mirror stacking ring bordering the printed label */}
           <circle
             cx="60"
             cy="60"
@@ -275,7 +250,6 @@ function CdDiscCover({
             stroke="rgba(255, 255, 255, 0.45)"
             strokeWidth="1.5"
           />
-          {/* Inner polycarbonate clamping band */}
           <circle
             cx="60"
             cy="60"
@@ -285,7 +259,6 @@ function CdDiscCover({
             strokeWidth="1.2"
             strokeDasharray="4 2.5"
           />
-          {/* Center tray spindle housing + 12 gripping teeth */}
           <circle
             cx="60"
             cy="60"
@@ -321,7 +294,6 @@ function CdDiscCover({
   );
 }
 
-/** Compact Japanese vertical-obi preview used inside CoverStylePicker thumbnails (no filler text) */
 function JpObiThumbnailOverlay() {
   return (
     <div
@@ -348,9 +320,8 @@ interface CdCoverArtworkProps {
   username?: string;
   priority?: boolean;
   grayscaleHover?: boolean;
-  /** Render compact cover details for narrow live previews */
   compact?: boolean;
-  /** Render square picker thumbnail ornaments without bottom-obi padding */
+  /** サムネイル表示用: 下部帯の余白を省き、縦帯スタイルのみ簡易オーバーレイを描画する */
   showThumbnailObi?: boolean;
 }
 
@@ -418,7 +389,6 @@ export function CdCoverArtwork({
     );
   }
 
-  // Default: "collage" (1..4 track artwork mosaic)
   if (artworks.length === 0) {
     return <EmptyMasterTray compact={isCompact} />;
   }

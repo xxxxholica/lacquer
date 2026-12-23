@@ -26,10 +26,8 @@ interface ParentBusGroup {
 }
 
 /**
- * Assign non-crossing horizontal corridor lanes to parent bus groups between
- * adjacent layers. For any monotone single-parent tree, the vertical-stem and
- * drop-line avoidance constraints form a DAG, guaranteeing zero edge crossings
- * and zero overlapping horizontal segments without widening the layout.
+ * 隣接レイヤー間の水平バス配線に交差しないレーン番号を割り当てる。
+ * 単一親ツリーでは縦線回避の順序制約が DAG となるため、横幅を広げずに交差・重なりゼロを保証できる。
  */
 function assignCorridorLanes(groups: ParentBusGroup[]): {
   laneByParent: Map<string, number>;
@@ -90,7 +88,7 @@ function assignCorridorLanes(groups: ParentBusGroup[]): {
       } else if (bAboveA && !aAboveB) {
         addOrder(b.parentId, a.parentId);
       } else {
-        // Fallback for legacy multi-parent DAGs where two horizontal spans overlap
+        // 旧データ由来の多親 DAG で水平区間が重なる場合のフォールバック
         const spansOverlap =
           Math.max(a.minX, b.minX) <=
           Math.min(a.maxX, b.maxX) + INTERVAL_EPSILON;
@@ -105,7 +103,6 @@ function assignCorridorLanes(groups: ParentBusGroup[]): {
     }
   }
 
-  // Kahn longest-path topological lane assignment
   const queue: string[] = [];
   for (const g of horizontalGroups) {
     if ((inDeg.get(g.parentId) ?? 0) === 0) {
@@ -131,7 +128,7 @@ function assignCorridorLanes(groups: ParentBusGroup[]): {
     }
   }
 
-  // Safety fallback if a legacy multi-parent DAG creates a constraint cycle
+  // 旧多親 DAG で制約サイクルが生じた場合の安全側フォールバック
   for (const g of horizontalGroups) {
     if (!laneByParent.has(g.parentId)) {
       maxLane += 1;
@@ -191,7 +188,7 @@ export interface MiniGraphLayoutResult {
 
 export interface MiniGraphLayoutOptions {
   showRootSlot?: boolean;
-  /** Render same-sized "+ 繋ぐ" drop slots directly beneath each listed placed node */
+  /** 指定した配置済みノードの直下に同サイズの接続先ドロップ枠を仮想ノードとして配置する */
   connectParentIds?: readonly string[];
   nodeWidth?: number;
   nodeHeight?: number;
@@ -204,9 +201,8 @@ export interface MiniGraphLayoutOptions {
 }
 
 /**
- * Pure synchronous top-down layered DAG layout for up to 12 tracks.
- * Supports both compact mobile cards (136x44) and desktop vinyl cards (136x174)
- * with zero async flicker so positions smoothly CSS-transition as tracks change.
+ * 最大 12 曲のトップダウン階層レイアウトを同期計算する。
+ * 非同期レイアウトによる初回ちらつきを避け、曲追加・移動時の CSS トランジションを滑らかに保つ。
  */
 export function computeMiniGraphLayout(
   placedNodes: TrackNode[],
@@ -286,7 +282,6 @@ export function computeMiniGraphLayout(
     inDegree.set(edge.toNodeId, (inDegree.get(edge.toNodeId) ?? 0) + 1);
   }
 
-  // Kahn topological pass for longest-path layer assignment
   const layerMap = new Map<string, number>(nodeIds.map((id) => [id, 0]));
   const remaining = new Map(inDegree);
   const queue = nodeIds.filter((id) => (inDegree.get(id) ?? 0) === 0);
@@ -305,7 +300,6 @@ export function computeMiniGraphLayout(
     }
   }
 
-  // Group nodes by layer
   let maxLayer = 0;
   const layers = new Map<number, string[]>();
   for (const id of nodeIds) {
@@ -316,7 +310,7 @@ export function computeMiniGraphLayout(
     layers.set(layer, bucket);
   }
 
-  // Order each layer by parent barycenter to minimize edge crossings
+  // エッジ交差を減らすため、親ノードの重心 (barycenter) 順に各レイヤーを並べる
   const tempX = new Map<string, number>();
   for (let layer = 0; layer <= maxLayer; layer += 1) {
     const ids = layers.get(layer) ?? [];
@@ -352,7 +346,6 @@ export function computeMiniGraphLayout(
     layers.set(layer, ids);
   }
 
-  // Compute row widths (including optional "+ 原点" slot on layer 0)
   const layer0Count = (layers.get(0) ?? []).length;
   const layer0Width =
     layer0Count * nodeWidth +
@@ -373,7 +366,7 @@ export function computeMiniGraphLayout(
   const layoutNodes: MiniGraphNodeLayout[] = [];
   let rootSlot: MiniGraphRootSlotLayout | null = null;
 
-  // Assign X coordinates first (Y coordinates depend on dynamic corridor lane counts)
+  // Y 座標は後段のレーン数に応じて決まるため、先に X 座標のみ確定する
   for (let layer = 0; layer <= maxLayer; layer += 1) {
     const ids = layers.get(layer) ?? [];
 
@@ -425,8 +418,7 @@ export function computeMiniGraphLayout(
     }
   }
 
-  // Spread incoming arrows only for legacy multi-parent nodes; single-parent
-  // trees always connect cleanly to the top center of each card.
+  // 単一親はカード上端中央へ直結し、旧多親ノードのみ着点 X を分散させる
   const incomingOrder = new Map<string, string[]>();
   for (const edge of validEdges) {
     const inList = incomingOrder.get(edge.toNodeId) ?? [];
@@ -458,8 +450,7 @@ export function computeMiniGraphLayout(
     return to.x + to.width / 2 + (inIdx - (inList.length - 1) / 2) * inSpread;
   };
 
-  // Group adjacent-layer edges by parent so sibling branches share a clean
-  // central trunk and distinct parents receive non-crossing corridor lanes.
+  // 兄弟分岐で幹線を共有し別親同士の交差を防ぐため、隣接レイヤー間のエッジを親単位で集約する
   const groupsByLayer = new Map<number, Map<string, ParentBusGroup>>();
   for (const edge of validEdges) {
     const from = nodeLayoutMap.get(edge.fromNodeId);
@@ -516,7 +507,6 @@ export function computeMiniGraphLayout(
     layerY[layer + 1] = layerY[layer] + nodeHeight + gap;
   }
 
-  // Apply finalized Y coordinates to every node and the optional root slot
   for (const node of layoutNodes) {
     node.y = layerY[node.layer] ?? padY;
   }

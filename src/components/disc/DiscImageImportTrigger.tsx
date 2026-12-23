@@ -7,11 +7,7 @@ import { HASH_NAVIGATED_EVENT } from "@/components/disc/StaticDiscRouteView";
 import { importDiscFromImageFile } from "@/lib/discImageImport";
 import { formatSharedDiscPath } from "@/lib/handle";
 
-/**
- * Dropzone allowing users to restore a Lacquer disc from an exported jacket PNG
- * (lossless iTXt chunk) or from an SNS-re-encoded image containing a same-origin
- * short URL QR code.
- */
+/** 書き出し PNG の iTXt 情報、または SNS 再圧縮画像の QR から CD を復元するドロップゾーン。 */
 export function DiscImageImportTrigger() {
   const router = useRouter();
   const inputId = useId();

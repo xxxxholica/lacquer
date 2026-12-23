@@ -4,9 +4,7 @@ interface CdSpindleSvgProps {
   className?: string;
 }
 
-/**
- * Recessed 12-tooth CD tray center spindle rosette SVG (Server Component compatible).
- */
+/** Server Component から直接描画できる CD センタースピンドル SVG。 */
 export function CdSpindleSvg({ className = "w-20 h-20 opacity-85" }: CdSpindleSvgProps) {
   return (
     <svg aria-hidden="true" viewBox="0 0 120 120" className={className}>

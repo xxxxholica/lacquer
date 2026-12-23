@@ -147,11 +147,7 @@ interface ActiveBlankTarget {
   blankIndex: 0 | 1 | 2;
 }
 
-/**
- * Liner-notes NOTE card keyed by `node.id`:
- * - 3 balanced fill-in-the-blank items (出会い / シーン / 惹かれた点), 3 blanks each
- * - Every blank offers 12 one-tap presets plus an optional 16-char custom input
- */
+/** 曲切替時にローカル下書きを初期化するため、呼び出し側で node.id を key に指定すること。 */
 function InlineNoteCard({ node }: { node: TrackNode }) {
   const updateNodeMeta = useDiscStore((s) => s.updateNodeMeta);
   const [rowsDraft, setRowsDraft] = useState<TrackPhraseRows>(() =>
@@ -224,7 +220,7 @@ function InlineNoteCard({ node }: { node: TrackNode }) {
 
   const openBlankPicker = (rowIdx: 0 | 1 | 2, blankIdx: 0 | 1 | 2) => {
     const currentValue = rowsDraft[rowIdx][blankIdx].trim();
-    // Pre-fill custom input only when the blank currently holds custom (non-preset) text
+    // プリセット選択中の文言で自由入力欄を埋めないよう、自由入力値のみ初期表示する
     setCustomDraft(
       isCustomPhraseValue(rowIdx, blankIdx, currentValue) ? currentValue : ""
     );
@@ -287,7 +283,7 @@ function InlineNoteCard({ node }: { node: TrackNode }) {
       aria-label="曲のノート"
       className={`${DETAIL_CARD_SHELL_CLASS} focus-within:border-[#111111] transition-colors`}
     >
-      {/* In-place switch: single header bar so picker header never clashes with NOTE */}
+      {/* NOTE 見出しと重複しないようヘッダーごと選択 UI に切り替える */}
       {activeRowSpec !== null &&
       activeBlankSpec !== null &&
       activeBlank !== null ? (
@@ -455,10 +451,7 @@ function InlineNoteCard({ node }: { node: TrackNode }) {
   );
 }
 
-/**
- * Auto-growing wrapped textarea for single-line metadata fields (track title
- * and artist) so long titles remain fully visible while editing in place.
- */
+/** 長い曲名やアーティスト名を折り返して全文表示しつつインライン編集するための単一行用 textarea。 */
 function AutoResizeLineTextarea({
   id,
   value,
@@ -522,12 +515,7 @@ function AutoResizeLineTextarea({
   );
 }
 
-/**
- * Track media (YouTube embed or square artwork) paired with in-place credit
- * viewing/editing. Keeping the media element in a stable position across view
- * and edit modes ensures YouTube playback continues uninterrupted while
- * editing.
- */
+/** 編集切替時に YouTube 再生が途切れないよう、メディア要素の DOM 位置を固定したままクレジットのみ切り替える。 */
 function TrackHeaderBlock({
   node,
   readOnly,
@@ -854,7 +842,6 @@ export function ContextPlayerPane({
         key={selectedNode.id}
         className="lacquer-fade-enter flex-1 flex flex-col min-h-0"
       >
-        {/* Section 1: Artwork / YouTube Embed, Credits (or In-Place Editor) & Transport */}
         <div className="p-3.5 sm:p-4 border-b border-[#E5E5E5]">
         <TrackHeaderBlock
           key={selectedNode.id}
@@ -865,7 +852,7 @@ export function ContextPlayerPane({
           onAddNextFromNode={onAddNextFromNode}
         />
 
-        {/* Unboxed Transport Row (iTunes 30s preview only; YouTube uses embedded controls) */}
+        {/* YouTube は埋め込みコントロールを使うため iTunes 試聴時のみ表示 */}
         {selectedNode.sourceType === "itunes" ? (
           <>
             <div className="mt-3 flex items-center gap-2.5">
@@ -913,7 +900,6 @@ export function ContextPlayerPane({
         ) : null}
       </div>
 
-      {/* Section 2: Liner-Notes NOTE Card (3 Balanced Fill-in Rows) & Streaming Links */}
       <div className="flex-1 p-2.5 sm:p-3 bg-[#FAFAFA] flex flex-col gap-2.5 sm:gap-3">
         {!readOnly ? (
           <InlineNoteCard key={`note-${selectedNode.id}`} node={selectedNode} />

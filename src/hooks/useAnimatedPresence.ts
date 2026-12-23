@@ -2,11 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-/**
- * Keeps an overlay mounted briefly after `open` flips to `false` so a short
- * CSS exit animation can play cleanly, while skipping the delay immediately
- * when the user prefers reduced motion.
- */
+/** 終了 CSS アニメーション完了までアンマウントを遅延させ、視覚効果軽減時は遅延を省く。 */
 export function useAnimatedPresence(open: boolean, exitDurationMs = 140) {
   const [exiting, setExiting] = useState(false);
   const [prevOpen, setPrevOpen] = useState(open);

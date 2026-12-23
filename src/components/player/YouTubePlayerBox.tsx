@@ -14,10 +14,7 @@ interface YouTubePlayerBoxProps {
   className?: string;
 }
 
-/**
- * Lightweight official YouTube IFrame API wrapper playing full video length.
- * Stops cleanly on YT.PlayerState.ENDED without auto-advancing to another track.
- */
+/** 公式 YouTube IFrame API ラッパー。動画終了時は次曲へ自動遷移せず停止する。 */
 export function YouTubePlayerBox({
   nodeId,
   videoId,
@@ -44,7 +41,6 @@ export function YouTubePlayerBox({
     isPlayingRef.current = isPlayingThis;
   }, [isPlayingThis]);
 
-  // Mount YouTube player once per component lifecycle
   useEffect(() => {
     let cancelled = false;
     const container = hostRef.current;
@@ -131,16 +127,15 @@ export function YouTubePlayerBox({
         try {
           playerRef.current.destroy();
         } catch {
-          // Ignore teardown errors
+          // アンマウント時の破棄エラーは無視
         }
         playerRef.current = null;
       }
     };
-    // Intentionally initialize once; subsequent videoId changes use loadVideoById
+    // 初回のみプレイヤーを生成し、以降の videoId 変更は loadVideoById で切り替える
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Switch videoId cleanly without destroying player
   useEffect(() => {
     const player = playerRef.current;
     if (!player || !readyRef.current || !YOUTUBE_ID_REGEX.test(videoId)) return;
@@ -154,7 +149,6 @@ export function YouTubePlayerBox({
     }
   }, [videoId, isPlayingThis]);
 
-  // Sync play/pause transitions triggered by UI controls
   useEffect(() => {
     const player = playerRef.current;
     if (!player || !readyRef.current) return;
@@ -170,7 +164,6 @@ export function YouTubePlayerBox({
     }
   }, [isPlayingThis, videoId]);
 
-  // Sync scrub seeks
   useEffect(() => {
     const player = playerRef.current;
     if (!player || !readyRef.current || !seekTarget) return;
@@ -181,7 +174,7 @@ export function YouTubePlayerBox({
     player.seekTo(seekTarget.time, true);
   }, [seekTarget, nodeId]);
 
-  // Poll progress every 250ms while playing this YouTube video
+  // YouTube IFrame API に進捗通知イベントがないため再生中のみポーリングする
   useEffect(() => {
     if (!isPlayingThis) return;
     const interval = window.setInterval(() => {

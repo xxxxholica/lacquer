@@ -21,7 +21,7 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* Master Disc Spec Sheet: strict 0px default geometry */
+/* 設計方針としてデフォルトの角丸を 0px に統一する */
 *,
 *::before,
 *::after {
@@ -40,7 +40,6 @@ textarea:focus-visible {
   outline-offset: -1px;
 }
 
-/* Sharp range input for playback scrubber */
 input[type="range"].lacquer-scrubber {
   -webkit-appearance: none;
   appearance: none;
@@ -78,7 +77,6 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   border-radius: 0px;
 }
 
-/* Editorial grid & CD Jewel Case gallery surfaces */
 .lacquer-grid-bg {
   background-color: #fafafa;
   background-image:
@@ -488,7 +486,6 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.9);
 }
 
-/* Route & cross-document page cross-fade view transitions */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
@@ -537,7 +534,6 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   }
 }
 
-/* 3D CD Jewel Case Share Showcase */
 .lacquer-cd3d-scene {
   perspective: 1500px;
   perspective-origin: 50% 48%;
@@ -558,7 +554,7 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    /* Fallback for older engines without CSS linear() easing */
+    /* CSS linear() イージング未対応エンジン向けのフォールバック */
     transition: transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
     transition-timing-function: linear(
       0,
@@ -753,7 +749,7 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   transition: none;
 }
 
-/* 3D CD Jewel Case Loading Spinner (pure CSS, Server Component compatible) */
+/* Server Component 互換のため JS を使わず純粋 CSS で回転させる */
 .lacquer-cd3d-loading-box {
   --cd-depth: 14px;
   transition: none;
@@ -828,7 +824,6 @@ input[type="range"].lacquer-scrubber::-moz-range-thumb {
   }
 }
 
-/* High-contrast thin scrollbar for bounded lists */
 .lacquer-thin-scroll {
   --scrollbar-thumb: #555555;
   --scrollbar-track: #efefef;

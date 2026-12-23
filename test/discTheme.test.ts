@@ -81,7 +81,7 @@ describe("disc case color & cover style themes", () => {
     assert.equal(themeMod.resolveCaseColor("neon-pink"), "clear");
     assert.equal(themeMod.resolveCoverStyle("invalid-cover"), "collage");
 
-    // Retired cover IDs migrate safely to current artwork-first equivalents
+    // 廃止済みの旧カバーIDは現行の対応スタイルへ後方互換移行する
     assert.equal(themeMod.resolveCoverStyle("washi-wave"), "framed-print");
     assert.equal(themeMod.resolveCoverStyle("ukiyo-moon"), "framed-print");
     assert.equal(themeMod.resolveCoverStyle("showa-grid"), "framed-print");
@@ -89,7 +89,6 @@ describe("disc case color & cover style themes", () => {
     assert.equal(themeMod.resolveCoverStyle("vinyl-window"), "cd-disc");
     assert.equal(themeMod.resolveCoverStyle("promo-stamp"), "single");
 
-    // Random avatar preset helper returns a valid preset and avoids repeating current
     const firstAvatar = urlSafetyMod.pickRandomAvatarPreset();
     assert.equal(urlSafetyMod.isAvatarPresetValue(firstAvatar), true);
     const nextAvatar = urlSafetyMod.pickRandomAvatarPreset(firstAvatar);
@@ -121,14 +120,13 @@ describe("disc case color & cover style themes", () => {
       assert.deepEqual(decoded.data, portable);
     }
 
-    // Server validator matches client canonical JSON identically
     const serverOk = serverValidate(portable);
     assert.equal(serverOk.success, true);
     if (serverOk.success) {
       assert.equal(serverOk.canonicalJson, JSON.stringify(portable));
     }
 
-    // Legacy localStorage coverStyle migrates cleanly through schema validation
+    // 旧 localStorage に残る廃止済み coverStyle を後方互換のため移行受理する
     const legacyVinylOk = schemaMod.validateDiscObject(
       createBaseDisc({ coverStyle: "vinyl-window" as never })
     );
@@ -144,7 +142,7 @@ describe("disc case color & cover style themes", () => {
       assert.equal(legacyPromoOk.data.coverStyle, "single");
     }
 
-    // Default values ("clear" / "collage") are omitted for backwards-compatible compact payloads
+    // 後方互換とペイロード軽量化のためデフォルト値は省略する
     const defaultDisc = createBaseDisc({
       caseColor: "clear",
       coverStyle: "collage",
@@ -245,7 +243,7 @@ describe("disc case color & cover style themes", () => {
       assert.equal(serverOk.canonicalJson, JSON.stringify(portable));
     }
 
-    // Index 0 and default label ("favorite") are omitted for compact payloads
+    // ペイロード軽量化のため先頭インデックスとデフォルトラベルは省略する
     const defaultFeaturedPortable = portableMod.toPortableDisc({
       ...twoTrackDisc,
       featuredNodeId: "n1",
@@ -254,7 +252,6 @@ describe("disc case color & cover style themes", () => {
     assert.equal(defaultFeaturedPortable.ft, undefined);
     assert.equal(defaultFeaturedPortable.fl, undefined);
 
-    // Invalid featured track indices and labels are rejected by both client and server
     const invalidFeaturedPayloads: unknown[] = [
       { v: 1, u: "test", ft: -1, n: [{ s: "i", id: "123", r: 1 }], e: [] },
       { v: 1, u: "test", ft: 1, n: [{ s: "i", id: "123", r: 1 }], e: [] },

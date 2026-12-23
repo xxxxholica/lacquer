@@ -65,7 +65,6 @@ describe("trackPhrase 3x3 fill-in liner-notes items with per-blank custom text",
       }
     }
 
-    // Mix of presets and custom 16-char entries across all 3 items
     assert.equal(
       formatTrackPhraseRow(["高2の夏に", "文化祭の帰り道で", "鳥肌が立った"], 0),
       "高2の夏に文化祭の帰り道で鳥肌が立った"
@@ -127,7 +126,7 @@ describe("trackPhrase 3x3 fill-in liner-notes items with per-blank custom text",
     assert.equal(serverValid.success, true);
     assert.deepEqual(serverValid.data?.n[0].p, rows);
 
-    // Partial selection preserves sparse rows; all-empty omits `p`
+    // 一部入力時は3×3構造を保持し、全空時は軽量化のため p を省略する
     const partialRows: TrackPhraseRows = [
       ["", "友達に勧められて", ""],
       ["", "", ""],
@@ -145,7 +144,6 @@ describe("trackPhrase 3x3 fill-in liner-notes items with per-blank custom text",
     );
     assert.equal("p" in emptyPortable.n[0], false);
 
-    // Flat 1D array, wrong row count, or >16-char slot rejected on both client and server
     const flatLegacy = {
       ...portable,
       n: [{ ...portable.n[0], p: ["a", "b", "c"] }],
@@ -176,7 +174,6 @@ describe("trackPhrase 3x3 fill-in liner-notes items with per-blank custom text",
     assert.equal(validatePortableDisc(tooLongSlot).success, false);
     assert.equal(validatePortableDiscServer(tooLongSlot).success, false);
 
-    // Sparse arrays must be rejected identically on client and server
     const sparseOuter = {
       ...portable,
       n: [{ ...portable.n[0], p: new Array(3) }],
@@ -196,7 +193,6 @@ describe("trackPhrase 3x3 fill-in liner-notes items with per-blank custom text",
     assert.equal(validatePortableDisc(sparseInner).success, false);
     assert.equal(validatePortableDiscServer(sparseInner).success, false);
 
-    // Control chars and Unicode bidi override chars are stripped identically on client and server
     const withControlAndBidi = {
       ...portable,
       n: [
@@ -225,7 +221,6 @@ describe("trackPhrase 3x3 fill-in liner-notes items with per-blank custom text",
       );
     }
 
-    // Curated discs with phrase data validate cleanly within the 16-char limit
     for (const curated of CURATED_DISCS) {
       const checked = validateDiscObject(curated);
       assert.equal(checked.success, true, `${curated.username} failed schema validation`);

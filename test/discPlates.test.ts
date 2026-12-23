@@ -92,7 +92,6 @@ describe("multi-disc plate helpers & schema validation", () => {
       assert.equal(okRes.data.nodes[2].discIndex, 1);
     }
 
-    // Cross-disc edge must be rejected
     const crossDisc: LacquerDisc = {
       ...validMulti,
       edges: [
@@ -109,7 +108,6 @@ describe("multi-disc plate helpers & schema validation", () => {
     };
     assert.equal(schemaMod.validateDiscObject(crossDisc).success, false);
 
-    // 13 tracks on a single plate must be rejected
     const thirteenOnOne: LacquerDisc = {
       username: "too_full",
       nodes: Array.from({ length: 13 }, (_, idx) =>

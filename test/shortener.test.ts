@@ -100,7 +100,6 @@ describe("zero-dependency Lacquer short URL server", () => {
     assert.equal(created.path, `/s/${created.id}`);
     assert.ok(Date.parse(created.expiresAt) > Date.now());
 
-    // Redirect check (must be same-origin relative path, never external URL)
     const redirectRes = await fetch(`${baseUrl}${created.path}`, {
       redirect: "manual",
     });
@@ -109,7 +108,7 @@ describe("zero-dependency Lacquer short URL server", () => {
     assert.ok(location.startsWith("/disc#v1."));
     assert.equal(location.includes("://"), false);
 
-    // Cross-verify server deflateRawSync <-> client DecompressionStream interop
+    // サーバー側 deflateRawSync とクライアント側 DecompressionStream の相互運用を検証
     const hashPayload = location.slice("/disc#".length);
     const decoded = await portableMod.decodePortableDiscPayload(hashPayload);
     assert.equal(decoded.success, true);
@@ -117,7 +116,6 @@ describe("zero-dependency Lacquer short URL server", () => {
       assert.deepEqual(decoded.data, VALID_PORTABLE);
     }
 
-    // JSON lookup API check
     const apiRes = await fetch(`${baseUrl}/api/share/${created.id}`);
     assert.equal(apiRes.status, 200);
     const apiJson = (await apiRes.json()) as { id: string; payload: string };
@@ -128,7 +126,6 @@ describe("zero-dependency Lacquer short URL server", () => {
   it("任意URL・不正形式・サイズ超過・クロスサイトPOSTを拒否する", async () => {
     const { baseUrl } = await startTestServer();
 
-    // Arbitrary URL attempt
     const urlRes = await fetch(`${baseUrl}/api/share`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -136,7 +133,6 @@ describe("zero-dependency Lacquer short URL server", () => {
     });
     assert.equal(urlRes.status, 400);
 
-    // Extra fields (e.g. trying to smuggle title or URL)
     const smuggleRes = await fetch(`${baseUrl}/api/share`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -144,7 +140,7 @@ describe("zero-dependency Lacquer short URL server", () => {
     });
     assert.equal(smuggleRes.status, 400);
 
-    // Oversized body (> 40KB)
+    // リクエストボディ上限(40KB)超過
     const bigRes = await fetch(`${baseUrl}/api/share`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -155,7 +151,6 @@ describe("zero-dependency Lacquer short URL server", () => {
     });
     assert.equal(bigRes.status, 413);
 
-    // Non-JSON content type
     const plainRes = await fetch(`${baseUrl}/api/share`, {
       method: "POST",
       headers: { "Content-Type": "text/plain" },
@@ -163,7 +158,6 @@ describe("zero-dependency Lacquer short URL server", () => {
     });
     assert.equal(plainRes.status, 415);
 
-    // Cross-site Fetch Metadata rejection
     const crossSiteRes = await fetch(`${baseUrl}/api/share`, {
       method: "POST",
       headers: {
@@ -174,7 +168,7 @@ describe("zero-dependency Lacquer short URL server", () => {
     });
     assert.equal(crossSiteRes.status, 403);
 
-    // Cross-origin Origin header rejection even without Sec-Fetch-Site
+    // Sec-Fetch-Site が無くても Origin ヘッダでクロスオリジン POST を拒否する
     const crossOriginRes = await fetch(`${baseUrl}/api/share`, {
       method: "POST",
       headers: {
@@ -202,13 +196,11 @@ describe("zero-dependency Lacquer short URL server", () => {
     assert.equal(postRes.status, 201);
     const { id } = (await postRes.json()) as { id: string };
 
-    // Valid right before expiry
     fakeNow += ninetyDaysMs - 1000;
     const stillValid = await fetch(`${baseUrl}/s/${id}`, { redirect: "manual" });
     assert.equal(stillValid.status, 302);
     assert.ok((stillValid.headers.get("location") ?? "").startsWith("/disc#v1."));
 
-    // Expired right at TTL boundary
     fakeNow += 1000;
     const expiredRedirect = await fetch(`${baseUrl}/s/${id}`, {
       redirect: "manual",
@@ -222,7 +214,6 @@ describe("zero-dependency Lacquer short URL server", () => {
     const expiredApi = await fetch(`${baseUrl}/api/share/${id}`);
     assert.equal(expiredApi.status, 404);
 
-    // Non-existent / invalid short ID
     const missingRedirect = await fetch(`${baseUrl}/s/00000000`, {
       redirect: "manual",
     });
@@ -250,7 +241,6 @@ describe("zero-dependency Lacquer short URL server", () => {
     assert.equal(firstRes.status, 201);
     const first = (await firstRes.json()) as { id: string; expiresAt: string };
 
-    // 10 days later, posting the same disc reuses the same short ID and extends TTL
     fakeNow += 10 * 24 * 60 * 60 * 1000;
     const secondRes = await fetch(`${baseUrl}/api/share`, {
       method: "POST",
@@ -262,7 +252,6 @@ describe("zero-dependency Lacquer short URL server", () => {
     assert.equal(second.id, first.id);
     assert.ok(Date.parse(second.expiresAt) > Date.parse(first.expiresAt));
 
-    // Past the original 90-day expiry, the extended link is still valid
     fakeNow = Date.parse(first.expiresAt) + 1000;
     const extendedRedirect = await fetch(`${baseUrl}/s/${first.id}`, {
       redirect: "manual",

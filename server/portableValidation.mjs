@@ -1,4 +1,4 @@
-// Zero-dependency canonical validator for PortableDiscV1 (shared by the shortener server).
+// 短縮 URL サーバから直接参照するため外部依存を持たない PortableDiscV1 正規化バリデータ
 
 export const PORTABLE_DISC_VERSION = 1;
 export const PORTABLE_HASH_PREFIX = "v1.";
@@ -140,8 +140,7 @@ function hasPortableCycle(nodeCount, edges) {
 }
 
 /**
- * Strictly validate and canonicalize a PortableDiscV1 object on the server.
- * Rejects arbitrary URLs, extra keys, cycles, non-preset avatars, and oversized payloads.
+ * サーバ側で PortableDiscV1 を検証し正規化する。任意 URL・未許可キー・循環・非プリセットアバター・過大ペイロードを拒否する。
  * @param {unknown} input
  * @returns {{ success: true, data: object, canonicalJson: string } | { success: false, error: string }}
  */
