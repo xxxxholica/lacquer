@@ -147,13 +147,15 @@ export function IntroducePage() {
               <Link className="lacquer-intro-cta" href="/shelf">
                 棚をひらく
               </Link>
-              <span
-                className="lacquer-intro-cta lacquer-intro-cta-secondary is-disabled"
-                aria-disabled="true"
+              <a
+                className="lacquer-intro-cta lacquer-intro-cta-secondary"
+                href="https://github.com/xxxxholica/lacquer"
+                target="_blank"
+                rel="noopener noreferrer"
               >
                 <GitHubIcon size={16} />
                 <span>GitHub</span>
-              </span>
+              </a>
             </div>
             <span className="lacquer-intro-meta-note">
               登録不要・ブラウザ完結
@@ -445,6 +447,15 @@ export function IntroducePage() {
             rel="noopener noreferrer"
           >
             hinata.works
+          </a>
+          <a
+            className="lacquer-intro-footer-icon-link"
+            href="https://github.com/xxxxholica/lacquer"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="GitHub"
+          >
+            <GitHubIcon size={18} />
           </a>
         </footer>
       </div>
