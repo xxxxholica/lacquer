@@ -12,6 +12,7 @@ Environment=SHORTENER_PORT=8790
 Environment=SHORTENER_DB_PATH=/srv/lacquer/data/shares.sqlite
 Environment=SHARE_TTL_DAYS=90
 Environment=MAX_SHARE_RECORDS=100000
+Environment=ALLOWED_ORIGIN=https://lacquer.example.com
 ExecStart=/usr/local/bin/node /srv/lacquer/app/shortener.mjs
 Restart=on-failure
 RestartSec=3
