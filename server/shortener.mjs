@@ -23,7 +23,10 @@ const MAX_BODY_BYTES = 40_960;
 const DEFAULT_TTL_DAYS = 90;
 const DEFAULT_MAX_RECORDS = 100_000;
 const DEFAULT_POST_RATE_LIMIT = 30;
+const DEFAULT_POST_DAILY_LIMIT = 500;
 const RATE_WINDOW_MS = 60_000;
+const DAILY_WINDOW_MS = 24 * 60 * 60 * 1000;
+const MAX_RATE_TRACKED_IPS = 10_000;
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const LOOPBACK_REMOTE_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
@@ -50,6 +53,22 @@ function encodeCanonicalJsonToPayload(canonicalJson) {
     throw new Error("共有パラメータのサイズ上限を超えています");
   }
   return encoded;
+}
+
+function normalizeRateLimitKey(ip) {
+  if (!ip.includes(":")) return ip;
+  if (ip.startsWith("::ffff:") && ip.includes(".")) return ip.slice(7);
+  // IPv6 同一回線内でのアドレス変更によるレート制限回避を防ぐため /64 に丸める
+  const [addr] = ip.split("%");
+  const [head, tail] = addr.split("::");
+  const front = head ? head.split(":") : [];
+  if (tail !== undefined) {
+    const groups = front.length >= 4
+      ? front.slice(0, 4)
+      : [...front, ...Array(Math.max(0, 4 - front.length)).fill("0")].slice(0, 4);
+    return `${groups.map((g) => g.toLowerCase().padStart(4, "0")).join(":")}::/64`;
+  }
+  return `${front.slice(0, 4).map((g) => g.toLowerCase().padStart(4, "0")).join(":")}::/64`;
 }
 
 function getClientIp(req) {
@@ -162,6 +181,7 @@ function sendJson(req, res, statusCode, data, extraHeaders = {}, allowedOrigin =
  *   ttlMs?: number,
  *   maxRecords?: number,
  *   postRateLimitPerMinute?: number,
+ *   postDailyLimit?: number,
  *   allowedOrigin?: string,
  *   now?: () => number,
  * }} [options]
@@ -180,6 +200,9 @@ export function createShortenerServer(options = {}) {
     Math.max(100, Number(process.env.MAX_SHARE_RECORDS || DEFAULT_MAX_RECORDS));
   const postRateLimit =
     options.postRateLimitPerMinute ?? DEFAULT_POST_RATE_LIMIT;
+  const postDailyLimit =
+    options.postDailyLimit ??
+    Math.max(1, Number(process.env.POST_DAILY_LIMIT || DEFAULT_POST_DAILY_LIMIT));
   const allowedOrigin = (
     options.allowedOrigin ??
     process.env.ALLOWED_ORIGIN ??
@@ -193,6 +216,7 @@ export function createShortenerServer(options = {}) {
 
   const db = new DatabaseSync(dbPath);
   db.exec(`
+    PRAGMA auto_vacuum = INCREMENTAL;
     PRAGMA journal_mode = WAL;
     PRAGMA synchronous = NORMAL;
     PRAGMA busy_timeout = 3000;
@@ -230,39 +254,78 @@ export function createShortenerServer(options = {}) {
   const stmtDeleteExpired = db.prepare(
     "DELETE FROM shares WHERE expires_at <= ?"
   );
+  const stmtEvictOldest = db.prepare(
+    "DELETE FROM shares WHERE id IN (SELECT id FROM shares ORDER BY expires_at ASC, created_at ASC LIMIT ?)"
+  );
   const stmtCountActive = db.prepare(
     "SELECT COUNT(*) AS count FROM shares WHERE expires_at > ?"
   );
 
-  // Nginx の limit_req と併用する多層防御としての IP 単位レート制限
+  // Nginx の limit_req と併用する多層防御としての IP 単位（分次・日次）レート制限
   const postRateMap = new Map();
+  const postDailyMap = new Map();
 
-  function isRateLimited(ip, now) {
-    let timestamps = postRateMap.get(ip);
-    if (!timestamps) {
-      timestamps = [];
-      postRateMap.set(ip, timestamps);
-    }
-    const cutoff = now - RATE_WINDOW_MS;
-    while (timestamps.length > 0 && timestamps[0] <= cutoff) {
-      timestamps.shift();
-    }
-    if (timestamps.length >= postRateLimit) {
-      return true;
-    }
-    timestamps.push(now);
-    if (postRateMap.size > 10_000) {
-      for (const [key, list] of postRateMap) {
-        if (list.length === 0 || list[list.length - 1] <= cutoff) {
-          postRateMap.delete(key);
-        }
+  function pruneMapEntries(map, cutoff) {
+    if (map.size <= MAX_RATE_TRACKED_IPS) return;
+    for (const [key, list] of map) {
+      if (list.length === 0 || list[list.length - 1] <= cutoff) {
+        map.delete(key);
       }
     }
-    return false;
+    while (map.size > MAX_RATE_TRACKED_IPS) {
+      const oldestKey = map.keys().next().value;
+      if (oldestKey === undefined) break;
+      map.delete(oldestKey);
+    }
+  }
+
+  function checkAndRecordRateLimit(ip, now) {
+    const key = normalizeRateLimitKey(ip);
+    const minuteCutoff = now - RATE_WINDOW_MS;
+    const dailyCutoff = now - DAILY_WINDOW_MS;
+
+    let minuteList = postRateMap.get(key);
+    if (!minuteList) {
+      minuteList = [];
+      postRateMap.set(key, minuteList);
+    }
+    while (minuteList.length > 0 && minuteList[0] <= minuteCutoff) {
+      minuteList.shift();
+    }
+    if (minuteList.length >= postRateLimit) {
+      return { limited: true, retryAfterSec: 60 };
+    }
+
+    let dailyList = postDailyMap.get(key);
+    if (!dailyList) {
+      dailyList = [];
+      postDailyMap.set(key, dailyList);
+    }
+    while (dailyList.length > 0 && dailyList[0] <= dailyCutoff) {
+      dailyList.shift();
+    }
+    if (dailyList.length >= postDailyLimit) {
+      const waitMs = Math.max(60_000, dailyList[0] + DAILY_WINDOW_MS - now);
+      return { limited: true, retryAfterSec: Math.ceil(waitMs / 1000) };
+    }
+
+    minuteList.push(now);
+    dailyList.push(now);
+    pruneMapEntries(postRateMap, minuteCutoff);
+    pruneMapEntries(postDailyMap, dailyCutoff);
+    return { limited: false, retryAfterSec: 0 };
   }
 
   function purgeExpired() {
     stmtDeleteExpired.run(nowFn());
+    try {
+      db.exec("PRAGMA incremental_vacuum(200);");
+      if (dbPath !== ":memory:") {
+        db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+      }
+    } catch {
+      // クリーンアップ時の最適化失敗は次回に再試行するため無視
+    }
   }
 
   const cleanupTimer = setInterval(() => {
@@ -420,13 +483,14 @@ export function createShortenerServer(options = {}) {
 
         const now = nowFn();
         const ip = getClientIp(req);
-        if (isRateLimited(ip, now)) {
+        const rateStatus = checkAndRecordRateLimit(ip, now);
+        if (rateStatus.limited) {
           sendJson(
             req,
             res,
             429,
             { error: "短時間に発行が集中しています。少し時間をおいてお試しください。" },
-            { "Retry-After": "60" },
+            { "Retry-After": String(rateStatus.retryAfterSec) },
             allowedOrigin
           );
           return;
@@ -534,16 +598,11 @@ export function createShortenerServer(options = {}) {
         if (activeCount >= maxRecords) {
           purgeExpired();
           const refreshedRow = stmtCountActive.get(now);
-          if (Number(refreshedRow?.count ?? 0) >= maxRecords) {
-            sendJson(
-              req,
-              res,
-              503,
-              { error: "短縮URLの保管上限に達しています。時間をおいて再度お試しください。" },
-              {},
-              allowedOrigin
-            );
-            return;
+          const refreshedCount = Number(refreshedRow?.count ?? 0);
+          if (refreshedCount >= maxRecords) {
+            // 上限埋めによる長期 503 を防ぐため、期限が最も近い古いレコードから退避する
+            const evictCount = refreshedCount - maxRecords + 1;
+            stmtEvictOldest.run(evictCount);
           }
         }
 

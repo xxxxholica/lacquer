@@ -14,6 +14,7 @@ let createShortenerServer: (options?: {
   ttlMs?: number;
   maxRecords?: number;
   postRateLimitPerMinute?: number;
+  postDailyLimit?: number;
   allowedOrigin?: string;
   now?: () => number;
 }) => ShortenerInstance;
@@ -260,5 +261,72 @@ describe("zero-dependency Lacquer short URL server", () => {
     assert.ok(
       (extendedRedirect.headers.get("location") ?? "").startsWith("/disc#v1.")
     );
+  });
+
+  it("保管上限に達した場合は最も期限が古いレコードを退避し、新規発行を継続できる", async () => {
+    let fakeNow = Date.UTC(2026, 11, 20, 0, 0, 0);
+    const { baseUrl } = await startTestServer({
+      maxRecords: 2,
+      postRateLimitPerMinute: 100,
+      postDailyLimit: 100,
+      now: () => fakeNow,
+    });
+
+    const createDisc = async (bio: string) => {
+      const res = await fetch(`${baseUrl}/api/share`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...VALID_PORTABLE, b: bio }),
+      });
+      assert.equal(res.status, 201);
+      return (await res.json()) as { id: string };
+    };
+
+    const first = await createDisc("disc-1");
+    fakeNow += 1000;
+    const second = await createDisc("disc-2");
+    fakeNow += 1000;
+    const third = await createDisc("disc-3");
+
+    const evicted = await fetch(`${baseUrl}/api/share/${first.id}`);
+    assert.equal(evicted.status, 404);
+
+    const keptSecond = await fetch(`${baseUrl}/api/share/${second.id}`);
+    assert.equal(keptSecond.status, 200);
+
+    const keptThird = await fetch(`${baseUrl}/api/share/${third.id}`);
+    assert.equal(keptThird.status, 200);
+  });
+
+  it("IP単位の日次発行上限を超えると429を返し、同一IPv6 /64内でも制限を共有する", async () => {
+    let fakeNow = Date.UTC(2026, 11, 20, 0, 0, 0);
+    const { baseUrl } = await startTestServer({
+      postRateLimitPerMinute: 100,
+      postDailyLimit: 2,
+      now: () => fakeNow,
+    });
+
+    const postWithIp = (bio: string, ip: string) =>
+      fetch(`${baseUrl}/api/share`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": ip,
+        },
+        body: JSON.stringify({ ...VALID_PORTABLE, b: bio }),
+      });
+
+    const r1 = await postWithIp("d1", "2001:db8:abcd:1234::1");
+    assert.equal(r1.status, 201);
+    const r2 = await postWithIp("d2", "2001:db8:abcd:1234::2");
+    assert.equal(r2.status, 201);
+    const r3 = await postWithIp("d3", "2001:db8:abcd:1234::3");
+    assert.equal(r3.status, 429);
+    assert.ok(Number(r3.headers.get("retry-after")) >= 60);
+
+    // 24時間経過後は再び発行できる
+    fakeNow += 24 * 60 * 60 * 1000 + 1000;
+    const r4 = await postWithIp("d4", "2001:db8:abcd:1234::4");
+    assert.equal(r4.status, 201);
   });
 });
